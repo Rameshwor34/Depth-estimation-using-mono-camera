@@ -1,0 +1,23 @@
+# ---- Core data handling ----
+numpy
+pandas
+pillow
+
+# ---- Deep learning framework ----
+torch
+torchvision
+
+# ---- Visualization / sanity checks ----
+matplotlib
+
+# ---- Image processing (resize, color ops, optional augmentation) ----
+opencv-python
+
+# ---- ZoeDepth model dependencies ----
+timm==0.6.13
+huggingface_hub
+scipy
+tqdm
+
+# ---- Optional: experiment tracking (nice to have for report/evaluation) ----
+wandb
