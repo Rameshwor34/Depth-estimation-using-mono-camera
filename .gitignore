@@ -1,0 +1,11 @@
+depthvenv/
+dataset/
+checkpoints/
+outputs/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
