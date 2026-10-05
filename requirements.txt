@@ -22,3 +22,5 @@ tqdm
 # ---- Optional: experiment tracking (nice to have for report/evaluation) ----
 wandb
 
+# --- Streamlit for web app deployment---
+streamlit
