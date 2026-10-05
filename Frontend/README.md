@@ -2,7 +2,7 @@
 
 Real-time monocular depth estimation web application powered by neural vision transformers and metric estimation models.
 
-![DepthMap Studio Preview](./assets/demo_image.jpg)
+![DepthMap Studio Preview](./assets/depthmap_studio_ui.png)
 
 ## Core Features
 
