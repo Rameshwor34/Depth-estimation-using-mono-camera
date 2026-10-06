@@ -24,3 +24,6 @@ wandb
 
 # --- Streamlit for web app deployment---
 streamlit
+
+# backend
+fastapi
