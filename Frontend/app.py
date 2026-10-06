@@ -1,5 +1,6 @@
 import time
 import io
+import base64
 import requests
 import streamlit as st
 from PIL import Image
@@ -368,23 +369,43 @@ with right_col:
         
         with st.spinner(f"Processing tensor through {model_choice}..."):
             try:
-                # Prepare payload bytes for API endpoint
+                # 1. Convert active image to Base64 string for JSON payload
                 img_byte_arr = io.BytesIO()
                 st.session_state.active_image.save(img_byte_arr, format='PNG')
-                img_bytes = img_byte_arr.getvalue()
+                encoded_input_img = base64.b64encode(img_byte_arr.getvalue()).decode("utf-8")
 
-                files = {"file": ("input_frame.png", img_bytes, "image/png")}
-                params = {"model": model_choice, "resolution": processing_resolution}
-                
-                # --- LIVE BACKEND CONNECTION ---
-                # response = requests.post(backend_url, files=files, params=params, timeout=30)
-                # if response.status_code == 200:
-                #     depth_img = Image.open(io.BytesIO(response.content))
-                # else:
-                #     st.error("Backend model inference failed.")
+                # 2. Build JSON Payload
+                json_payload = {
+                    "img_byte": encoded_input_img,
+                    "model": model_choice,
+                    "resolution": processing_resolution
+                }
 
-                # Fallback preview display
-                depth_img = st.session_state.active_image 
+                # 3. Send request to FastAPI backend
+                try:
+                    response = requests.post(
+                        backend_url,
+                        json=json_payload,
+                        headers={"Content-Type": "application/json"},
+                        timeout=30
+                    )
+
+                    if response.status_code == 200:
+                        res_data = response.json()
+                        depth_b64 = res_data.get("depth_img_base64", "")
+                        
+                        if "," in depth_b64:
+                            depth_b64 = depth_b64.split(",")[1]
+
+                        depth_bytes = base64.b64decode(depth_b64)
+                        depth_img = Image.open(io.BytesIO(depth_bytes))
+                    else:
+                        st.error(f"Backend API Error [{response.status_code}]: {response.text}")
+                        depth_img = st.session_state.active_image
+
+                except Exception as net_err:
+                    st.warning(f"Backend unavailable ({net_err}). Rendering fallback preview.")
+                    depth_img = st.session_state.active_image 
                 
                 latency = round((time.time() - start_time) * 1000, 1)
 
