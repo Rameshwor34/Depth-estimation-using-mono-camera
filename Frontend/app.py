@@ -262,11 +262,10 @@ with st.sidebar:
     st.markdown('<div class="section-label">🤖 Architecture Selection</div>', unsafe_allow_html=True)
     
     model_choice = st.radio(
-        label="Select Depth Model Architecture",
-        options=["ZoeDepth", "MiDaS v3.1"],
-        index=0,
-        help="ZoeDepth offers metric-scale depth calibration; MiDaS produces robust relative scale estimates."
-    )
+    label="Select Depth Model Architecture",
+    options=["ZoeDepth", "DepthAnythingV2"],
+    index=0,
+    help="ZoeDepth: our baseline metric depth model. DepthAnythingV2: current SOTA reference.")
     
     st.divider()
     
@@ -387,7 +386,7 @@ with right_col:
                         backend_url,
                         json=json_payload,
                         headers={"Content-Type": "application/json"},
-                        timeout=30
+                        timeout=120
                     )
 
                     if response.status_code == 200:

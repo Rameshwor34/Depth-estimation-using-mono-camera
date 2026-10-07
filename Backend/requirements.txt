@@ -1,0 +1,9 @@
+torch
+torchvision
+timm
+transformers
+fastapi
+uvicorn
+pillow
+numpy
+matplotlib
