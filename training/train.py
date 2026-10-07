@@ -78,6 +78,6 @@ def train(
             "loss": avg_loss,
         }
         torch.save(checkpoint, os.path.join(checkpoint_dir, f"epoch_{epoch}.pth"))
-        torch.save(checkpoint, os.path.join(checkpoint_dir, "latest.pth"))  # always overwrite — easy resume point
+        torch.save(checkpoint, os.path.join(checkpoint_dir, "latest.pth")) 
 
     return model

@@ -2,7 +2,6 @@ depthvenv/
 venv/
 dataset/
 nyu_data/
-checkpoints/
 outputs/
 __pycache__/
 *.pyc
