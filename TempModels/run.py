@@ -27,7 +27,8 @@ CSV_COLUMNS = [
     "bbox_height_m",
 ]
 
-INPUT_PATH = Path(__file__).resolve().parent / "testImage.png"
+# INPUT_PATH = Path(__file__).resolve().parent / "testImage.png"
+INPUT_PATH = Path(__file__).resolve().parent / "real-world.png"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Estimate object sizes from one RGB image.")
@@ -37,7 +38,12 @@ def parse_args() -> argparse.Namespace:
         default=INPUT_PATH,
         help=f"Image path or image folder (default: {INPUT_PATH}).",
     )
-    parser.add_argument("--out", default=Path("outputs"), type=Path)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output directory (default: outputs/ beside the input image or folder).",
+    )
     parser.add_argument("--fx", type=float, default=config.DEFAULT_FX)
     parser.add_argument("--fy", type=float, default=config.DEFAULT_FY)
     parser.add_argument("--cx", type=float, default=config.DEFAULT_CX)
@@ -58,6 +64,12 @@ def input_images(input_path: Path) -> list[Path]:
     raise FileNotFoundError(f"Input path does not exist: {input_path}")
 
 
+def output_directory(input_path: Path, requested_output: Path | None) -> Path:
+    if requested_output is not None:
+        return requested_output
+    return input_path.parent / "outputs"
+
+
 def print_table(rows: list[dict]) -> None:
     columns = ["class", "confidence", "distance_m", "width_m", "height_m", "depth_m",
                "bbox_width_m", "bbox_height_m"]
@@ -73,7 +85,9 @@ def print_table(rows: list[dict]) -> None:
 def main() -> None:
     args = parse_args()
     images = input_images(args.input)
-    args.out.mkdir(parents=True, exist_ok=True)
+    output_dir = output_directory(args.input, args.out)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"Saving outputs to: {output_dir.resolve()}")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Using device: {device}")
 
@@ -105,10 +119,10 @@ def main() -> None:
 
         print_table(rows)
         stem = image_path.stem
-        save_annotated(image, measurements, args.out / f"{stem}_annotated.png")
-        save_depth_visualization(image, depth, args.out / f"{stem}_depth.png")
+        save_annotated(image, measurements, output_dir / f"{stem}_annotated.png")
+        save_depth_visualization(image, depth, output_dir / f"{stem}_depth.png")
 
-    with (args.out / "results.csv").open("w", newline="", encoding="utf-8") as csv_file:
+    with (output_dir / "results.csv").open("w", newline="", encoding="utf-8") as csv_file:
         writer = csv.DictWriter(csv_file, fieldnames=CSV_COLUMNS)
         writer.writeheader()
         writer.writerows(all_rows)
