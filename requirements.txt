@@ -27,3 +27,4 @@ streamlit
 
 # backend
 fastapi
+ultralytics
