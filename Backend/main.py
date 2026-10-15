@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import matplotlib.cm as cm
 
-from models.zoedepth_wrapper import load_zoedepth, predict as zoedepth_predict
+from models.zoedepth_wrapper import load_zoedepth, load_zoedepth_hf, predict_hf, predict as zoedepth_predict
 from models.depth_anything_wrapper import load_depth_anything_v2, predict as da_predict
 
 app = FastAPI()
@@ -22,6 +22,9 @@ MODELS = {}
 def load_models():
     print("Loading ZoeDepth baseline...")
     MODELS["ZoeDepth"] = {"model": load_zoedepth(device=DEVICE), "type": "zoedepth"}
+
+    print("Loading ZoeDepth fine-tuned (experiment A)...")
+    MODELS["ZoeDepth-FineTuned"] = {"model": load_zoedepth_hf("checkpoints/experiment_A_model_weights.pth", device=DEVICE), "type": "zoedepth_hf"}
 
     print("Loading Depth Anything V2...")
     da_model, da_processor = load_depth_anything_v2(device=DEVICE)
@@ -76,6 +79,11 @@ def predict(payload: ImageRequest):
         if entry["type"] == "zoedepth":
             rgb_tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).unsqueeze(0).float().to(DEVICE) / 255.0
             depth = zoedepth_predict(entry["model"], rgb_tensor)
+            depth = depth.squeeze().cpu().numpy()
+
+        elif entry["type"] == "zoedepth_hf":
+            rgb_tensor = torch.from_numpy(np.array(image.resize((512, 384)))).permute(2, 0, 1).unsqueeze(0).float().to(DEVICE) / 255.0
+            depth = predict_hf(entry["model"], rgb_tensor, out_size=(size, size))
             depth = depth.squeeze().cpu().numpy()
 
         elif entry["type"] == "depth_anything":

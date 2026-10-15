@@ -3,7 +3,7 @@ import numpy as np
 from utils.metrics import evaluate_all
 from training.edge_aware_loss import compute_edge_map
 
-def evaluate_model(model, dataloader, device="cuda"):
+def evaluate_model(model, dataloader, device="cuda", predict_fn=None):
     model.eval()
     all_results = []
 
@@ -11,7 +11,7 @@ def evaluate_model(model, dataloader, device="cuda"):
         for rgb, gt_depth, mask in dataloader:
             rgb, gt_depth, mask = rgb.to(device), gt_depth.to(device), mask.to(device)
 
-            pred = model(rgb)["metric_depth"]  # verify key name in Colab
+            pred = predict_fn(model, rgb, gt_depth.shape[-2:]) if predict_fn else model(rgb)["metric_depth"]
             edge_map = compute_edge_map(rgb)
 
             pred_np = pred.cpu().numpy()

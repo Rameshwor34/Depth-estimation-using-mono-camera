@@ -263,7 +263,7 @@ with st.sidebar:
     
     model_choice = st.radio(
     label="Select Depth Model Architecture",
-    options=["ZoeDepth", "DepthAnythingV2"],
+    options=["ZoeDepth", "ZoeDepth-FineTuned","DepthAnythingV2"],
     index=0,
     help="ZoeDepth: our baseline metric depth model. DepthAnythingV2: current SOTA reference.")
     
