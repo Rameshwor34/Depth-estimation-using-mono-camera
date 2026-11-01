@@ -1,0 +1,12 @@
+# Local configuration and generated backend data.
+.env
+data/uploads/*
+data/temp/*
+data/outputs_2d/*
+data/outputs_3d/*
+weights/zoedepth/*
+weights/yolo/*
+
+# Keep the directory structure visible in a fresh checkout.
+!.gitkeep
+!*/.gitkeep
