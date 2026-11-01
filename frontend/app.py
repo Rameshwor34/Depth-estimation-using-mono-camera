@@ -228,6 +228,7 @@ def default_result() -> dict[str, Any]:
     }
 
 
+
 def run_analysis(uploaded_file: Any) -> dict[str, Any]:
     """Send an image to YOLO and keep the existing dashboard data shape."""
     try:
