@@ -13,8 +13,11 @@ ultralytics
 opencv-python
 
 # Web application and API client
+fastapi
+python-multipart
 streamlit
 requests
+uvicorn
 
 # Visualization
 matplotlib
