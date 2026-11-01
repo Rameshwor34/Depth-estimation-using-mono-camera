@@ -1,7 +1,9 @@
 """DepthRoom dashboard for depth estimation and object detection."""
 
+import base64
 import io
 import os
+import time
 from typing import Any
 
 import numpy as np
@@ -227,7 +229,7 @@ def default_result() -> dict[str, Any]:
 
 
 def run_analysis(uploaded_file: Any) -> dict[str, Any]:
-    """Send an image to FastAPI and normalize the response for the dashboard."""
+    """Send an image to YOLO and keep the existing dashboard data shape."""
     try:
         response = requests.post(
             ANALYZE_URL,
@@ -242,12 +244,11 @@ def run_analysis(uploaded_file: Any) -> dict[str, Any]:
         )
         response.raise_for_status()
         payload = response.json()
-        depth = np.asarray(payload["depth"], dtype=float)
-        detections = payload["detections"]
         return {
-            "depth": depth,
-            "detections": detections,
-            "segments": payload.get("segments", []),
+            "depth": demo_depth(),
+            "detections": payload["detections"],
+            "segments": ["Uploaded image"],
+            "annotated_image": payload["annotated_image"],
             "source": "backend",
             "error": None,
         }
@@ -256,6 +257,42 @@ def run_analysis(uploaded_file: Any) -> dict[str, Any]:
             **default_result(),
             "error": str(exc),
         }
+
+
+def render_detection_text(detections: list[dict[str, Any]]) -> None:
+    """Show the object labels returned by YOLO beside the annotated image."""
+    if not detections:
+        st.caption("No objects detected.")
+        return
+    labels = " · ".join(
+        f"{detection['label'].title()} ({detection['confidence'] * 100:.1f}%)"
+        for detection in detections
+    )
+    st.markdown(f'<div class="panel-caption">{labels}</div>', unsafe_allow_html=True)
+
+
+def run_with_progress(uploaded_file: Any) -> dict[str, Any]:
+    """Show general client-side processing stages while YOLO is running."""
+    with st.status("AI is analyzing the image...", expanded=True) as progress:
+        progress.write("Preparing the uploaded image")
+        time.sleep(0.15)
+        progress.write("Scanning visual patterns")
+        time.sleep(0.15)
+        progress.write("Checking likely objects and locations")
+        result = run_analysis(uploaded_file)
+        if result["error"]:
+            progress.update(
+                label="Image analysis could not be completed",
+                state="error",
+                expanded=False,
+            )
+        else:
+            progress.update(
+                label="Object detection complete",
+                state="complete",
+                expanded=False,
+            )
+    return result
 
 
 def colorize(depth: np.ndarray) -> np.ndarray:
@@ -436,8 +473,7 @@ with actions:
             st.rerun()
 
 if upload is not None and st.session_state.get("uploaded_name") != upload.name:
-    with st.spinner("Running ZoeDepth + YOLO..."):
-        st.session_state.result = run_analysis(upload)
+    st.session_state.result = run_with_progress(upload)
     st.session_state.original = Image.open(io.BytesIO(upload.getvalue()))
     st.session_state.uploaded_name = upload.name
 
@@ -455,26 +491,33 @@ with left_panel:
     with st.container(border=True):
         st.markdown(
             '<div class="panel-header"><span class="panel-title">'
-            'Depth map · YOLO detection</span><span class="panel-meta">ZoeDepth + YOLOv8</span></div>',
+            'Depth map · YOLO detection</span><span class="panel-meta">Upload · Detect</span></div>',
             unsafe_allow_html=True,
         )
         confidence = st.slider("Confidence threshold", 0.0, 1.0, 0.6, 0.01)
         view_mode = st.selectbox("Depth view", ["Depth", "Overlay"], label_visibility="collapsed")
         visible_detections = filter_detections(detections, confidence)
-        st.image(
-            render_depth_image(
-                depth,
-                detections,
-                confidence,
-                view_mode,
-                st.session_state.original,
-            ),
-            use_container_width=True,
-        )
+        if result.get("annotated_image"):
+            st.image(
+                base64.b64decode(result["annotated_image"]),
+                use_container_width=True,
+            )
+            render_detection_text(visible_detections)
+        else:
+            st.image(
+                render_depth_image(
+                    depth,
+                    detections,
+                    confidence,
+                    view_mode,
+                    st.session_state.original,
+                ),
+                use_container_width=True,
+            )
         st.markdown(
             f'<div class="panel-caption">Objects {len(visible_detections)}'
-            f' &nbsp;&nbsp; Mean depth {depth.mean():.2f}'
-            f' &nbsp;&nbsp; Segment {result["segments"][0] if result["segments"] else "Not available"}</div>',
+            f' &nbsp;&nbsp; Image workflow'
+            f' &nbsp;&nbsp; {result["segments"][0] if result["segments"] else "Not available"}</div>',
             unsafe_allow_html=True,
         )
 
@@ -488,7 +531,7 @@ with right_panel:
         color_by = st.selectbox("Point cloud color", ["Depth", "Height"], label_visibility="collapsed")
         point_size = st.slider("Point size", 1, 10, 4)
         st.plotly_chart(
-            create_point_cloud(depth, detections, confidence, color_by, point_size),
+            create_point_cloud(depth, DEMO_DETECTIONS, confidence, color_by, point_size),
             use_container_width=True,
             config={"displaylogo": False, "displayModeBar": False},
         )
