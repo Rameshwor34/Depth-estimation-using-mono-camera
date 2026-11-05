@@ -1,18 +1,107 @@
-"""HTTP endpoints for uploading images and running YOLO detection."""
+"""HTTP endpoints for panorama projection and YOLO image detection."""
 
 import io
 import base64
 from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+import cv2
+import numpy as np
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from PIL import Image
 
-from app.core.config import ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES, OUTPUTS_2D_DIR, UPLOADS_DIR
+from app.core.config import (
+    ALLOWED_IMAGE_TYPES,
+    MAX_UPLOAD_BYTES,
+    OUTPUTS_2D_DIR,
+    OUTPUTS_3D_DIR,
+    UPLOADS_DIR,
+)
 from app.core.exceptions import InvalidUploadError
-from app.models.schemas import DetectionResult
+from app.models.schemas import (
+    DetectionResult,
+    PanoramaAnalysisFace,
+    PanoramaAnalysisResult,
+    PanoramaProjectionResult,
+    ProjectedFace,
+)
+from app.vision.panorama_projection import project_equirectangular
+from app.vision.depth_anything_v2 import estimate_depth
+from app.vision.pointcloud import (
+    preview_point_cloud,
+    preview_surface_mesh,
+    save_mesh_ply,
+    save_ply,
+    stitch_surface_mesh,
+)
+from app.vision.reconstruction_diagnostics import save_face_diagnostics
+from app.vision.room_layout import (
+    constrain_depth_maps_to_room,
+    diagnose_vertical_wall_planes,
+)
 from app.vision.yolo import detect_image
 
 router = APIRouter(prefix="/api", tags=["analysis"])
+
+
+def _encode_jpeg(image: Image.Image, quality: int = 88) -> str:
+    """Encode a Pillow image as a base64 JPEG for API responses."""
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=quality)
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _depth_preview(depth: np.ndarray) -> tuple[Image.Image, float, float]:
+    """Colorize one metric depth map for display without changing its values."""
+    near, far = np.percentile(depth, [2, 98]).astype(float)
+    if far - near < 1e-6:
+        normalized = np.zeros(depth.shape, dtype=np.uint8)
+    else:
+        normalized = np.clip((depth - near) / (far - near), 0, 1)
+        normalized = (normalized * 255).astype(np.uint8)
+    colored_bgr = cv2.applyColorMap(normalized, cv2.COLORMAP_TURBO)
+    colored_rgb = cv2.cvtColor(colored_bgr, cv2.COLOR_BGR2RGB)
+    return Image.fromarray(colored_rgb), float(depth.min()), float(depth.max())
+
+
+def _analyze_views(
+    views: dict[str, Image.Image],
+) -> tuple[list[PanoramaAnalysisFace], dict[str, np.ndarray]]:
+    """Run both local models and retain metric depth for reconstruction."""
+    results: list[PanoramaAnalysisFace] = []
+    depth_maps: dict[str, np.ndarray] = {}
+    for direction, view in views.items():
+        annotated_base64, detections = detect_image(view)
+        depth = estimate_depth(view)
+        depth_maps[direction] = depth
+        preview, min_depth, max_depth = _depth_preview(depth)
+        normalized_detections = [
+            {
+                **detection,
+                "box": [
+                    detection["box"][0] / view.width,
+                    detection["box"][1] / view.height,
+                    detection["box"][2] / view.width,
+                    detection["box"][3] / view.height,
+                ],
+            }
+            for detection in detections
+        ]
+        results.append(
+            PanoramaAnalysisFace(
+                direction=direction,
+                width=view.width,
+                height=view.height,
+                annotated_image_base64=annotated_base64,
+                depth_image_base64=_encode_jpeg(preview),
+                detections=normalized_detections,
+                min_depth_m=min_depth,
+                max_depth_m=max_depth,
+            )
+        )
+    return results, depth_maps
 
 def _validate_upload(file: UploadFile, data: bytes) -> None:
     """Reject unsupported, empty, or oversized image uploads."""
@@ -22,6 +111,139 @@ def _validate_upload(file: UploadFile, data: bytes) -> None:
         raise InvalidUploadError("The uploaded file is empty.")
     if len(data) > MAX_UPLOAD_BYTES:
         raise InvalidUploadError(f"Upload exceeds the {MAX_UPLOAD_BYTES} byte limit.")
+
+
+@router.post("/panorama/project", response_model=PanoramaProjectionResult)
+async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionResult:
+    """Convert an equirectangular upload into six perspective JPEG views."""
+    data = await file.read()
+    try:
+        _validate_upload(file, data)
+        filename = Path(file.filename or "panorama.jpg").name
+        with Image.open(io.BytesIO(data)) as image:
+            views = project_equirectangular(image.convert("RGB"))
+
+        faces = []
+        for direction, view in views.items():
+            encoded_view = io.BytesIO()
+            view.save(encoded_view, format="JPEG", quality=90)
+            faces.append(
+                ProjectedFace(
+                    direction=direction,
+                    filename=f"{Path(filename).stem}_{direction}.jpg",
+                    width=view.width,
+                    height=view.height,
+                    image_base64=base64.b64encode(encoded_view.getvalue()).decode("ascii"),
+                )
+            )
+        return PanoramaProjectionResult(filename=filename, faces=faces)
+    except InvalidUploadError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=f"Panorama projection failed: {exc}") from exc
+
+
+@router.post("/panorama/analyze", response_model=PanoramaAnalysisResult)
+async def analyze_panorama(
+    file: UploadFile = File(...),
+    room_height_m: float = Form(2.6, ge=2.0, le=5.0),
+) -> PanoramaAnalysisResult:
+    """Project a panorama, then run object detection and metric depth per view."""
+    data = await file.read()
+    try:
+        _validate_upload(file, data)
+        filename = Path(file.filename or "panorama.jpg").name
+        with Image.open(io.BytesIO(data)) as image:
+            views = project_equirectangular(image.convert("RGB"))
+        faces, depth_maps = await run_in_threadpool(_analyze_views, views)
+        raw_depth_maps = {
+            direction: depth.copy() for direction, depth in depth_maps.items()
+        }
+        # Keep the side-view metric scale, cap robust far-depth outliers, and
+        # estimate the room planes from up/down views plus the requested height.
+        depth_maps, room_layout_diagnostics = constrain_depth_maps_to_room(
+            depth_maps,
+            room_height_prior_m=room_height_m,
+        )
+        # Do not snap every ray that crosses the floor/ceiling height to an
+        # infinite plane. That operation flattened valid walls and furniture.
+        room_layout_diagnostics["room_plane_depth_caps_enabled"] = False
+        diagnostic_id = uuid4().hex[:8]
+        diagnostic_dir = OUTPUTS_3D_DIR / "face_diagnostics" / (
+            f"{Path(filename).stem}_{diagnostic_id}"
+        )
+        room_layout_diagnostics["face_diagnostics"] = save_face_diagnostics(
+            views,
+            raw_depth_maps,
+            depth_maps,
+            diagnostic_dir,
+            stride=3,
+        )
+        detections_by_direction = {
+            face.direction: face.detections for face in faces
+        }
+        room_layout_diagnostics["wall_plane_diagnostics"] = diagnose_vertical_wall_planes(
+            views,
+            depth_maps,
+            detections_by_direction,
+            room_layout_diagnostics,
+        )
+        depth_scale_factors = room_layout_diagnostics["vertical_depth_scale_factors"]
+        points, colors, triangles, welded_count = stitch_surface_mesh(
+            views,
+            depth_maps,
+            stride=3,
+        )
+        cloud_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_point_cloud.ply"
+        cloud_path = OUTPUTS_3D_DIR / cloud_filename
+        point_count = save_ply(points, colors, cloud_path)
+        mesh_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_surface_mesh.ply"
+        mesh_path = OUTPUTS_3D_DIR / mesh_filename
+        mesh_vertex_count, triangle_count = save_mesh_ply(
+            points,
+            colors,
+            triangles,
+            mesh_path,
+        )
+        return PanoramaAnalysisResult(
+            filename=filename,
+            faces=faces,
+            point_cloud_filename=cloud_filename,
+            point_cloud_url=f"/api/pointcloud/{cloud_filename}",
+            point_cloud_points=point_count,
+            point_cloud_preview=preview_point_cloud(points, colors),
+            surface_mesh_filename=mesh_filename,
+            surface_mesh_url=f"/api/pointcloud/{mesh_filename}",
+            surface_mesh_vertices=mesh_vertex_count,
+            surface_mesh_triangles=triangle_count,
+            surface_mesh_preview=preview_surface_mesh(
+                points,
+                colors,
+                triangles,
+            ),
+            depth_scale_factors=depth_scale_factors,
+            seam_vertices_welded=welded_count,
+            room_layout_diagnostics=room_layout_diagnostics,
+        )
+    except InvalidUploadError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=500, detail=f"Panorama analysis failed: {exc}") from exc
+
+
+@router.get("/pointcloud/{filename}", tags=["reconstruction"])
+def download_point_cloud(filename: str) -> FileResponse:
+    """Download a generated colored PLY point cloud from the outputs folder."""
+    if Path(filename).name != filename or not filename.lower().endswith(".ply"):
+        raise HTTPException(status_code=400, detail="Invalid point-cloud filename.")
+    cloud_path = OUTPUTS_3D_DIR / filename
+    if not cloud_path.is_file():
+        raise HTTPException(status_code=404, detail="Point-cloud file was not found.")
+    return FileResponse(
+        cloud_path,
+        media_type="application/octet-stream",
+        filename=filename,
+    )
 
 @router.post("/analyze", response_model=DetectionResult)
 async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
