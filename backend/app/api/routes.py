@@ -30,13 +30,12 @@ from app.models.schemas import (
 from app.vision.panorama_projection import project_equirectangular
 from app.vision.depth_anything_v2 import estimate_depth
 from app.vision.pointcloud import (
-    build_dense_point_cloud,
     preview_point_cloud,
     preview_surface_mesh,
     save_mesh_ply,
     save_ply,
-    stitch_surface_mesh,
 )
+from app.vision.reconstruction import reconstruct_room_surfaces
 from app.vision.reconstruction_diagnostics import save_face_diagnostics
 from app.vision.room_layout import (
     constrain_depth_maps_to_room,
@@ -155,6 +154,7 @@ async def analyze_panorama(
         _validate_upload(file, data)
         filename = Path(file.filename or "panorama.jpg").name
         with Image.open(io.BytesIO(data)) as image:
+            panorama_width = image.width
             views = project_equirectangular(image.convert("RGB"))
         faces, depth_maps = await run_in_threadpool(_analyze_views, views)
         raw_depth_maps = {
@@ -190,18 +190,21 @@ async def analyze_panorama(
             room_layout_diagnostics,
         )
         depth_scale_factors = room_layout_diagnostics["vertical_depth_scale_factors"]
-        points, colors, triangles, welded_count = stitch_surface_mesh(
+        # One mesh vertex per source panorama pixel: denser only repeats
+        # upsampled colors, sparser blurs them.
+        face_pixels_per_degree = views["front"].width / 90.0
+        mesh_stride = int(np.clip(np.floor(face_pixels_per_degree * 360.0 / panorama_width), 1, 3))
+        reconstruction = reconstruct_room_surfaces(
             views,
             depth_maps,
-            stride=3,
+            detections_by_direction,
+            mesh_stride=mesh_stride,
         )
+        room_layout_diagnostics.update(reconstruction["diagnostics"])
+        points, colors, triangles, welded_count = reconstruction["mesh"]
+        cloud_points, cloud_colors, cloud_normals = reconstruction["point_cloud"]
         cloud_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_point_cloud.ply"
         cloud_path = OUTPUTS_3D_DIR / cloud_filename
-        cloud_points, cloud_colors, cloud_normals, edge_samples_removed = build_dense_point_cloud(
-            views,
-            depth_maps,
-        )
-        room_layout_diagnostics["point_cloud_edge_samples_removed"] = edge_samples_removed
         point_count = save_ply(cloud_points, cloud_colors, cloud_path, normals=cloud_normals)
         mesh_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_surface_mesh.ply"
         mesh_path = OUTPUTS_3D_DIR / mesh_filename
@@ -213,11 +216,7 @@ async def analyze_panorama(
         )
         # Subsampling triangles leaves a hatched pattern of holes; a coarser
         # complete grid fits the web preview budget instead.
-        preview_points, preview_colors, preview_triangles, _ = stitch_surface_mesh(
-            views,
-            depth_maps,
-            stride=6,
-        )
+        preview_points, preview_colors, preview_triangles, _ = reconstruction["preview_mesh"]
         return PanoramaAnalysisResult(
             filename=filename,
             faces=faces,

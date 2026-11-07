@@ -43,6 +43,7 @@ def align_depth_maps(
     stride: int = 3,
     bins_per_edge: int = 8,
     gradient_damping: float = 1.0,
+    side_vertical_damping: float = 1e3,
 ) -> tuple[dict[str, np.ndarray], dict[str, float]]:
     """Fit per-face planar log-scale corrections so shared cube edges agree.
 
@@ -51,7 +52,8 @@ def align_depth_maps(
     normalized image coordinates, fitted to binned median range ratios along
     the 12 shared edges. The linear term absorbs smooth tilts in a face's
     prediction (e.g. a floor seen from above); ``gradient_damping`` keeps it
-    small when edges do not demand it. Returned factors are the center scales
+    small when edges do not demand it. Side faces may only tilt horizontally,
+    which keeps walls vertical. Returned factors are the center scales
     ``exp(a)`` with a geometric mean of one.
     """
     directions = ["front", "right", "back", "left", "up", "down"]
@@ -116,9 +118,12 @@ def align_depth_maps(
     gauge = np.zeros((1, 3 * len(directions)), dtype=np.float64)
     gauge[0, 0::3] = 1.0
     damping = np.zeros((2 * len(directions), 3 * len(directions)), dtype=np.float64)
-    for index in range(len(directions)):
+    for index, direction in enumerate(directions):
         damping[2 * index, 3 * index + 1] = gradient_damping
-        damping[2 * index + 1, 3 * index + 2] = gradient_damping
+        # A vertical ramp on a side face leans its walls off vertical (measured
+        # ~3.5 deg on the sample), so only up/down may tilt along v.
+        vertical_damping = gradient_damping if direction in ("up", "down") else side_vertical_damping
+        damping[2 * index + 1, 3 * index + 2] = vertical_damping
     parameters = np.linalg.lstsq(
         np.vstack((np.stack(equations), gauge, damping)),
         np.concatenate((targets, np.zeros(1 + len(damping)))),
@@ -215,6 +220,23 @@ def stitch_point_cloud(
     return np.concatenate(point_parts), np.concatenate(color_parts)
 
 
+def _smooth_depth_mask(depth: np.ndarray, valid: np.ndarray, max_neighbor_jump: float) -> np.ndarray:
+    """Valid pixels whose log-depth is within ``max_neighbor_jump`` of all 4-neighbors.
+
+    Monocular depth blurs object boundaries, so pixels failing this test sit on
+    the ray between foreground and background ("flying pixels").
+    """
+    log_depth = np.log(np.where(valid, depth, 1.0))
+    jump = np.zeros(depth.shape, dtype=np.float32)
+    for ahead, behind in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:, 1:], np.s_[:, :-1])):
+        step = np.abs(log_depth[ahead] - log_depth[behind])
+        # A missing neighbor also leaves the grid normal undefined.
+        step[~(valid[ahead] & valid[behind])] = np.inf
+        jump[ahead] = np.maximum(jump[ahead], step)
+        jump[behind] = np.maximum(jump[behind], step)
+    return valid & (jump <= max_neighbor_jump)
+
+
 def build_dense_point_cloud(
     views: Mapping[str, Image.Image],
     depth_maps: Mapping[str, np.ndarray],
@@ -252,14 +274,9 @@ def build_dense_point_cloud(
             raise ValueError(f"Depth and RGB dimensions do not match for {direction}")
 
         valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
-        log_depth = np.log(np.where(valid, depth, 1.0))
-        jump = np.zeros(depth.shape, dtype=np.float32)
-        for ahead, behind in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:, 1:], np.s_[:, :-1])):
-            step = np.abs(log_depth[ahead] - log_depth[behind])
-            jump[ahead] = np.maximum(jump[ahead], step)
-            jump[behind] = np.maximum(jump[behind], step)
-        smooth = valid & (jump <= max_neighbor_jump)
+        smooth = _smooth_depth_mask(depth, valid, max_neighbor_jump)
         removed += int(np.count_nonzero(valid & ~smooth))
+        depth = np.where(valid, depth, 0.0).astype(np.float32)
 
         x, y = np.meshgrid(
             (2.0 * (np.arange(width, dtype=np.float32) + 0.5) / width - 1.0) * tangent,
@@ -345,17 +362,22 @@ def stitch_surface_mesh(
     fov_degrees: float = 90.0,
     stride: int = 3,
     max_depth_m: float = 20.0,
-    edge_threshold_m: float = 0.25,
-    edge_threshold_ratio: float = 0.08,
+    max_neighbor_jump: float = 0.05,
     seam_tolerance_m: float = 0.15,
     seam_tolerance_ratio: float = 0.04,
+    max_stretch: float = 6.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
     """Create an edge-aware triangle mesh from the organized RGB-D face grids.
 
-    Adjacent pixels are connected only when their depth difference is modest.
-    This keeps triangles from stretching across likely object or wall edges.
-    Face boundaries remain separate patches; this function does not claim to
-    make a watertight volume.
+    Vertices on depth edges (see :func:`build_dense_point_cloud`) are dropped,
+    and a triangle is kept only if its log-depth span is at most
+    ``max_neighbor_jump`` per pixel of ``stride``. This scale-free test keeps
+    triangles from stretching across object or wall edges at any room scale.
+    Triangles whose longest edge exceeds ``max_stretch`` times their pixel
+    footprint (surfaces seen beyond ~80 deg from head-on) are dropped too:
+    blurred depth turns object boundaries into such sheets, and true grazing
+    surfaces have almost no image support. Face boundaries remain separate
+    patches; this function does not claim to make a watertight volume.
     """
     if set(views) != set(depth_maps):
         raise ValueError("RGB views and depth maps must have matching directions")
@@ -365,8 +387,8 @@ def stitch_surface_mesh(
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
     if not np.isfinite(max_depth_m) or max_depth_m <= 0:
         raise ValueError("max_depth_m must be positive and finite")
-    if edge_threshold_m < 0 or edge_threshold_ratio < 0:
-        raise ValueError("depth edge thresholds cannot be negative")
+    if not np.isfinite(max_neighbor_jump) or max_neighbor_jump <= 0:
+        raise ValueError("max_neighbor_jump must be positive and finite")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
     point_parts: list[np.ndarray] = []
@@ -386,11 +408,8 @@ def stitch_surface_mesh(
         columns = np.arange(0, width, stride, dtype=np.float32)
         column_grid, row_grid = np.meshgrid(columns, rows)
         sampled_depth = depth[::stride, ::stride]
-        valid = (
-            np.isfinite(sampled_depth)
-            & (sampled_depth > 0.05)
-            & (sampled_depth <= max_depth_m)
-        )
+        full_valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
+        valid = _smooth_depth_mask(depth, full_valid, max_neighbor_jump)[::stride, ::stride]
         if not valid.any():
             face_grids[direction] = np.full(sampled_depth.shape, -1, dtype=np.int64)
             continue
@@ -436,17 +455,24 @@ def stitch_surface_mesh(
         second = np.stack((top_left, top_right, bottom_right), axis=-1)
         first_depth = np.stack((depth_tl, depth_bl, depth_br), axis=-1)
         second_depth = np.stack((depth_tl, depth_br, depth_tr), axis=-1)
+        pixel_angle = 2.0 * tangent / width * stride
 
         def keep_local_triangles(indices: np.ndarray, depths: np.ndarray) -> np.ndarray:
             all_vertices_valid = np.all(indices >= 0, axis=-1)
-            finite_depths = np.all(np.isfinite(depths), axis=-1)
-            in_range = np.all((depths > 0.05) & (depths <= max_depth_m), axis=-1)
-            depth_span = np.max(depths, axis=-1) - np.min(depths, axis=-1)
-            tolerance = np.maximum(
-                edge_threshold_m,
-                edge_threshold_ratio * np.min(depths, axis=-1),
+            log_depths = np.log(np.where(all_vertices_valid[..., None], depths, 1.0))
+            log_span = np.max(log_depths, axis=-1) - np.min(log_depths, axis=-1)
+            local = np.where(all_vertices_valid[..., None], indices - vertex_offset, 0)
+            a, b, c = (xyz[local[..., i]] for i in range(3))
+            longest = np.maximum.reduce(
+                [np.linalg.norm(b - a, axis=-1), np.linalg.norm(c - b, axis=-1), np.linalg.norm(a - c, axis=-1)]
             )
-            keep = all_vertices_valid & finite_depths & in_range & (depth_span <= tolerance)
+            # Diagonal of a pixel cell at this range; a plane at angle theta stretches it by 1/cos(theta).
+            footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)
+            keep = (
+                all_vertices_valid
+                & (log_span <= max_neighbor_jump * stride)
+                & (longest <= max_stretch * np.maximum(footprint, 1e-9))
+            )
             return indices[keep]
 
         faces = np.concatenate(

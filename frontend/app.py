@@ -1,6 +1,7 @@
 """DepthRoom dashboard for depth estimation and object detection."""
 
 import base64
+import hashlib
 import io
 import os
 from typing import Any
@@ -9,23 +10,62 @@ import numpy as np
 import plotly.graph_objects as go
 import requests
 import streamlit as st
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
 PANORAMA_ANALYZE_URL = f"{BACKEND_URL}/api/panorama/analyze"
 
-GRID_HEIGHT, GRID_WIDTH = 120, 160
-OUTPUT_WIDTH, OUTPUT_HEIGHT = 960, 720
-COLOR_PALETTE = ["#5b4bdb", "#008f88", "#395b8a", "#8b6fbd", "#287a78", "#7567c8"]
-DEPTH_COLORS = ["#202044", "#5b4bdb", "#008f88", "#5b8c85", "#a9c8c0"]
-
-DEMO_DETECTIONS = [
-    {"label": "sofa", "confidence": 0.93, "box": [0.08, 0.52, 0.42, 0.90]},
-    {"label": "table", "confidence": 0.88, "box": [0.46, 0.60, 0.66, 0.82]},
-    {"label": "lamp", "confidence": 0.81, "box": [0.74, 0.22, 0.84, 0.60]},
-    {"label": "tv", "confidence": 0.76, "box": [0.10, 0.20, 0.36, 0.44]},
-    {"label": "plant", "confidence": 0.58, "box": [0.88, 0.45, 0.97, 0.90]},
-]
+CAMERA_PRESETS = {
+    "Free rotate": {
+        "eye": {"x": 1.6, "y": 1.1, "z": 1.6},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    # The model is a room seen from inside; outside views show wall backs.
+    "Inside · look front (+Z)": {
+        "eye": {"x": 0, "y": 0, "z": -0.05},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Inside · look back (−Z)": {
+        "eye": {"x": 0, "y": 0, "z": 0.05},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Inside · look right (+X)": {
+        "eye": {"x": -0.05, "y": 0, "z": 0},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Inside · look left (−X)": {
+        "eye": {"x": 0.05, "y": 0, "z": 0},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Dollhouse (top-down)": {
+        "eye": {"x": 0, "y": 2.4, "z": 0.01},
+        "up": {"x": 0, "y": 0, "z": -1},
+    },
+    "Front (+Z)": {
+        "eye": {"x": 0, "y": 0.15, "z": 2.2},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Back (−Z)": {
+        "eye": {"x": 0, "y": 0.15, "z": -2.2},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Right (+X)": {
+        "eye": {"x": 2.2, "y": 0.15, "z": 0},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Left (−X)": {
+        "eye": {"x": -2.2, "y": 0.15, "z": 0},
+        "up": {"x": 0, "y": 1, "z": 0},
+    },
+    "Top (+Y)": {
+        "eye": {"x": 0, "y": 2.2, "z": 0},
+        "up": {"x": 0, "y": 0, "z": -1},
+    },
+    "Bottom (−Y)": {
+        "eye": {"x": 0, "y": -2.2, "z": 0},
+        "up": {"x": 0, "y": 0, "z": 1},
+    },
+}
 
 CSS = """
 <style>
@@ -87,28 +127,6 @@ h1, h2, h3 { color: var(--navy); font-family: "Sora", sans-serif; }
 }
 .brand-subtitle { margin: 0; color: var(--navy); font-size: .85rem; }
 
-.pipeline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 5px;
-}
-
-.pipeline-step {
-    padding: 7px 13px;
-    border: 1px solid #e8e7f2;
-    border-radius: 999px;
-    color: var(--navy);
-    font-size: .78rem;
-    white-space: nowrap;
-}
-
-.pipeline-step.active {
-    border-color: #7edbd5;
-    color: var(--teal);
-}
-
 [data-testid="stVerticalBlockBorderWrapper"] {
     border: 0 !important;
     border-radius: 24px !important;
@@ -141,16 +159,6 @@ h1, h2, h3 { color: var(--navy); font-family: "Sora", sans-serif; }
 .metric-label { color: var(--navy); font-size: .82rem; }
 .metric-value { color: var(--navy); font-family: "Sora", sans-serif; font-size: 1.7rem; font-weight: 700; }
 .metric-unit { font-size: .9rem; font-weight: 500; }
-
-.segment-card {
-    padding: 1rem 1.2rem;
-    border-radius: 22px;
-    background: white;
-    box-shadow: 0 12px 30px rgba(32, 32, 68, .07);
-}
-
-.segment-title { color: var(--navy); font-weight: 700; }
-.segment-list { margin-top: .75rem; color: var(--muted); font-size: .85rem; }
 
 div[data-testid="stFileUploaderDropzone"] {
     min-height: 40px;
@@ -202,33 +210,6 @@ div[data-testid="stSlider"] [data-baseweb="slider"] > div:nth-child(2) {
 """
 
 
-def demo_depth() -> np.ndarray:
-    """Create a small deterministic depth map for the offline preview state."""
-    vertical, horizontal = np.mgrid[0:GRID_HEIGHT, 0:GRID_WIDTH]
-    vertical = vertical / (GRID_HEIGHT - 1)
-    horizontal = horizontal / (GRID_WIDTH - 1)
-    depth = 0.25 + 0.55 * (1 - vertical) + 0.02 * np.sin(horizontal * 2 * np.pi)
-
-    for detection in DEMO_DETECTIONS:
-        x0, y0, x1, y1 = detection["box"]
-        mask = (horizontal > x0) & (horizontal < x1) & (vertical > y0) & (vertical < y1)
-        depth[mask] -= 0.14
-    return np.clip(depth, 0, 1)
-
-
-def default_result() -> dict[str, Any]:
-    """Return the preview data shown before a panorama is uploaded."""
-    return {
-        "depth": demo_depth(),
-        "detections": DEMO_DETECTIONS,
-        "segments": ["Left wall", "Floor", "Sofa area", "Table area", "TV wall", "Window"],
-        "source": "demo",
-        "error": None,
-        "projected_faces": [],
-        "projection_error": None,
-    }
-
-
 def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str, Any]:
     """Request six projected views with real YOLO and metric-depth outputs."""
     try:
@@ -249,11 +230,33 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str,
         faces = payload["faces"]
         if len(faces) != 6:
             raise ValueError("The backend did not analyze all six panorama views.")
-        first_face = faces[0]
+        required_outputs = (
+            "point_cloud_preview",
+            "point_cloud_filename",
+            "point_cloud_url",
+            "point_cloud_points",
+            "surface_mesh_preview",
+            "surface_mesh_filename",
+            "surface_mesh_url",
+            "surface_mesh_triangles",
+        )
+        missing_outputs = [name for name in required_outputs if payload.get(name) is None]
+        if missing_outputs:
+            raise ValueError(
+                "The backend response is missing reconstruction output: "
+                + ", ".join(missing_outputs)
+            )
+        front_face = next(
+            (face for face in faces if face.get("direction") == "front"),
+            None,
+        )
+        if front_face is None:
+            raise ValueError("The backend response did not include a front-facing view.")
         return {
-            **default_result(),
-            "detections": first_face["detections"],
-            "annotated_image": first_face["annotated_image_base64"],
+            "source": "backend",
+            "error": None,
+            "detections": front_face["detections"],
+            "annotated_image": front_face["annotated_image_base64"],
             "projected_faces": faces,
             "point_cloud_preview": payload["point_cloud_preview"],
             "point_cloud_filename": payload["point_cloud_filename"],
@@ -265,22 +268,16 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str,
             "surface_mesh_vertices": payload["surface_mesh_vertices"],
             "surface_mesh_triangles": payload["surface_mesh_triangles"],
             "room_layout_diagnostics": payload["room_layout_diagnostics"],
-            "segments": [],
-            "source": "backend",
-            "error": None,
         }
     except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
-        return {
-            **default_result(),
-            "error": str(exc),
-        }
+        return {"source": "error", "error": str(exc)}
 
 
 
 def render_detection_text(detections: list[dict[str, Any]]) -> None:
     """Show the object labels returned by YOLO beside the annotated image."""
     if not detections:
-        st.caption("No objects detected.")
+        st.caption("No objects were detected in this view.")
         return
     labels = " · ".join(
         f"{detection['label'].title()} ({detection['confidence'] * 100:.1f}%)"
@@ -289,155 +286,10 @@ def render_detection_text(detections: list[dict[str, Any]]) -> None:
     st.markdown(f'<div class="panel-caption">{labels}</div>', unsafe_allow_html=True)
 
 
-def run_with_progress(uploaded_file: Any, room_height_m: float) -> dict[str, Any]:
-    """Show client-side stages while the six views are processed by both models."""
-    with st.status("AI is analyzing the panorama...", expanded=True) as progress:
-        progress.write("Preparing the uploaded image")
-        progress.write("Projecting the panorama into six views")
-        progress.write("Running YOLO detections and metric depth on each view")
-        result = run_panorama_analysis(uploaded_file, room_height_m)
-        if result["error"]:
-            progress.update(
-                label="Image analysis could not be completed",
-                state="error",
-                expanded=False,
-            )
-        else:
-            progress.update(
-                label="Six-view panorama analysis complete",
-                state="complete",
-                expanded=False,
-            )
-    return result
-
-
-def colorize(depth: np.ndarray) -> np.ndarray:
-    """Convert normalized depth values into the dashboard's warm color ramp."""
-    ramp = np.array(
-        [[int(color[index:index + 2], 16) for index in (1, 3, 5)] for color in DEPTH_COLORS],
-        dtype=float,
-    )
-    positions = np.linspace(0, 1, len(ramp))
-    channels = [np.interp(depth, positions, ramp[:, channel]) for channel in range(3)]
-    return np.stack(channels, axis=-1).astype(np.uint8)
-
-
-def render_depth_image(
-    depth: np.ndarray,
-    detections: list[dict[str, Any]],
-    confidence: float,
-    view_mode: str,
-    original: Image.Image | None,
-) -> Image.Image:
-    """Render the colorized depth map and draw confidence-filtered detections."""
-    image = Image.fromarray(colorize(1 - depth)).resize(
-        (OUTPUT_WIDTH, OUTPUT_HEIGHT),
-        Image.Resampling.BILINEAR,
-    )
-    if view_mode == "Overlay" and original is not None:
-        image = Image.blend(
-            original.convert("RGB").resize((OUTPUT_WIDTH, OUTPUT_HEIGHT)),
-            image,
-            0.45,
-        )
-
-    draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default()
-    visible = filter_detections(detections, confidence)
-    for index, detection in enumerate(visible):
-        x0, y0, x1, y1 = detection["box"]
-        box = [x0 * OUTPUT_WIDTH, y0 * OUTPUT_HEIGHT, x1 * OUTPUT_WIDTH, y1 * OUTPUT_HEIGHT]
-        color = COLOR_PALETTE[index % len(COLOR_PALETTE)]
-        draw.rectangle(box, outline=color, width=4)
-        label = f"{detection['label']} {detection['confidence'] * 100:.0f}%"
-        text_y = max(box[1] - 22, 0)
-        text_width = draw.textlength(label, font=font)
-        draw.rectangle([box[0], text_y, box[0] + text_width + 12, text_y + 20], fill=color)
-        draw.text((box[0] + 6, text_y + 4), label, fill="white", font=font)
-    return image
-
-
-def filter_detections(
-    detections: list[dict[str, Any]], confidence: float
-) -> list[dict[str, Any]]:
-    """Keep only detections that meet the confidence threshold."""
-    return [detection for detection in detections if detection["confidence"] >= confidence]
-
-
-def create_point_cloud(
-    depth: np.ndarray,
-    detections: list[dict[str, Any]],
-    confidence: float,
-    color_by: str,
-    point_size: int,
-) -> go.Figure:
-    """Build the interactive 3D point cloud and label visible detections."""
-    height, width = depth.shape
-    horizontal, vertical = np.meshgrid(
-        np.linspace(0, 1, width),
-        np.linspace(0, 1, height),
-    )
-    x = (horizontal - 0.5) * 3.4
-    y = (0.5 - vertical) * 2.6
-    z = -depth * 2.6
-    point_color = depth if color_by == "Depth" else vertical
-
-    figure = go.Figure(
-        go.Scatter3d(
-            x=x.ravel(),
-            y=y.ravel(),
-            z=z.ravel(),
-            mode="markers",
-            marker={
-                "size": point_size,
-                "color": point_color.ravel(),
-                "colorscale": [[0, "#e76f51"], [0.5, "#00a69a"], [1, "#6c5ce7"]],
-                "opacity": 0.9,
-            },
-            hoverinfo="skip",
-            name="Depth points",
-        )
-    )
-
-    for index, detection in enumerate(filter_detections(detections, confidence)):
-        x0, y0, x1, y1 = detection["box"]
-        center_x, center_y = (x0 + x1) / 2, (y0 + y1) / 2
-        row = min(int(center_y * (height - 1)), height - 1)
-        column = min(int(center_x * (width - 1)), width - 1)
-        figure.add_trace(
-            go.Scatter3d(
-                x=[(center_x - 0.5) * 3.4],
-                y=[(0.5 - center_y) * 2.6],
-                z=[-depth[row, column] * 2.6],
-                mode="markers+text",
-                text=[detection["label"]],
-                textposition="top center",
-                marker={"size": 10, "color": COLOR_PALETTE[index % len(COLOR_PALETTE)]},
-                name=detection["label"],
-            )
-        )
-
-    hidden_axis = {"visible": False}
-    figure.update_layout(
-        height=475,
-        margin={"l": 0, "r": 0, "t": 0, "b": 0},
-        showlegend=False,
-        paper_bgcolor="rgba(0,0,0,0)",
-        scene={
-            "xaxis": hidden_axis,
-            "yaxis": hidden_axis,
-            "zaxis": hidden_axis,
-            "bgcolor": "rgba(0,0,0,0)",
-            "camera": {
-                # Reconstruction coordinates use +Y as world up.
-                "up": {"x": 0, "y": 1, "z": 0},
-                "eye": {"x": 1.6, "y": 1.1, "z": 1.6},
-            },
-            "aspectmode": "manual",
-            "aspectratio": {"x": 1.3, "y": 1, "z": 0.9},
-        },
-    )
-    return figure
+def run_analysis_with_spinner(uploaded_file: Any, room_height_m: float) -> dict[str, Any]:
+    """Show an honest wait state while the backend performs inference."""
+    with st.spinner("Waiting for the backend to analyze the panorama…"):
+        return run_panorama_analysis(uploaded_file, room_height_m)
 
 
 def create_reconstructed_point_cloud(
@@ -491,15 +343,23 @@ def create_reconstructed_point_cloud(
     return figure
 
 
-def create_surface_mesh(preview: dict[str, Any], color_by: str) -> go.Figure:
+def create_surface_mesh(
+    preview: dict[str, Any], color_by: str, hide_above_y: float | None = None
+) -> go.Figure:
     """Render an indexed sample of the depth-derived room surface."""
+    i, j, k = preview["i"], preview["j"], preview["k"]
+    if hide_above_y is not None:
+        y = np.asarray(preview["y"])
+        triangles = np.stack((i, j, k), axis=1)
+        triangles = triangles[y[triangles].max(axis=1) < hide_above_y]
+        i, j, k = triangles.T.tolist()
     options: dict[str, Any] = {
         "x": preview["x"],
         "y": preview["y"],
         "z": preview["z"],
-        "i": preview["i"],
-        "j": preview["j"],
-        "k": preview["k"],
+        "i": i,
+        "j": j,
+        "k": k,
         "flatshading": False,
         "opacity": 1.0,
         "hoverinfo": "skip",
@@ -547,6 +407,21 @@ def create_surface_mesh(preview: dict[str, Any], color_by: str) -> go.Figure:
     return figure
 
 
+def apply_camera_view(figure: go.Figure, view_name: str, data_revision: str) -> go.Figure:
+    """Apply a camera preset while preserving manual orbit on ordinary reruns."""
+    base_camera = CAMERA_PRESETS.get(view_name, CAMERA_PRESETS["Free rotate"])
+    figure.update_layout(
+        scene={
+            "camera": base_camera,
+            "dragmode": "orbit",
+            # Changing the preset resets to its defined angle. Other reruns keep
+            # the user's manually rotated camera as long as the data is unchanged.
+            "uirevision": f"{data_revision}:{view_name}",
+        }
+    )
+    return figure
+
+
 def metric_card(label: str, value: str, unit: str = "") -> None:
     """Render one of the compact summary cards beneath the main panels."""
     st.markdown(
@@ -557,19 +432,30 @@ def metric_card(label: str, value: str, unit: str = "") -> None:
 
 
 def reset_dashboard() -> None:
-    """Clear the current upload and restore the initial preview state."""
-    st.session_state.result = default_result()
+    """Clear the uploaded panorama, analysis result, and associated display state."""
+    st.session_state.result = None
     st.session_state.original = None
+    st.session_state.uploaded_signature = None
+    st.session_state.uploaded_room_height_m = None
+    st.session_state.upload_widget_version += 1
 
 
 st.set_page_config(page_title="DepthRoom", page_icon="◎", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
 
-if "result" not in st.session_state:
-    st.session_state.result = default_result()
-    st.session_state.original = None
-    st.session_state.uploaded_name = None
-    st.session_state.uploaded_room_height_m = None
+if "result" not in st.session_state or (
+    isinstance(st.session_state.result, dict)
+    and st.session_state.result.get("source") == "demo"
+):
+    st.session_state.result = None
+for state_key, initial_value in (
+    ("original", None),
+    ("uploaded_signature", None),
+    ("uploaded_room_height_m", None),
+    ("upload_widget_version", 0),
+):
+    if state_key not in st.session_state:
+        st.session_state[state_key] = initial_value
 
 header, actions = st.columns([1.8, 1], vertical_alignment="center")
 with header:
@@ -580,21 +466,13 @@ with header:
         '</div></div>',
         unsafe_allow_html=True,
     )
-    st.markdown(
-        '<div class="pipeline"><span class="pipeline-step active">1 Upload</span>'
-        '<span class="pipeline-step active">2 Split</span>'
-        '<span class="pipeline-step">3 Depth Anything V2</span>'
-        '<span class="pipeline-step">4 YOLO</span>'
-        '<span class="pipeline-step">5 Surface mesh</span></div>',
-        unsafe_allow_html=True,
-    )
     room_height_m = st.slider(
-        "Room height prior (m)",
+        "Assumed room height (m)",
         min_value=2.0,
         max_value=5.0,
         value=2.6,
         step=0.1,
-        help="Used to constrain floor and ceiling geometry. Changing it reruns the panorama analysis.",
+        help="Used as a scale prior. The room height is not measured from the panorama.",
     )
 
 with actions:
@@ -604,75 +482,69 @@ with actions:
             "Upload panorama",
             type=["jpg", "jpeg", "png"],
             label_visibility="collapsed",
+            key=f"panorama_upload_{st.session_state.upload_widget_version}",
         )
     with reset_column:
         if st.button("Reset", width="stretch"):
             reset_dashboard()
             st.rerun()
 
-if upload is not None and (
-    st.session_state.get("uploaded_name") != upload.name
+if upload is None:
+    st.session_state.result = None
+    st.session_state.original = None
+    st.session_state.uploaded_signature = None
+    st.session_state.uploaded_room_height_m = None
+    st.info("Upload a 360° panorama to start.")
+    st.stop()
+
+uploaded_bytes = upload.getvalue()
+upload_signature = hashlib.sha256(uploaded_bytes).hexdigest()
+if (
+    st.session_state.get("uploaded_signature") != upload_signature
     or st.session_state.get("uploaded_room_height_m") != room_height_m
 ):
-    st.session_state.result = run_with_progress(upload, room_height_m)
-    st.session_state.original = Image.open(io.BytesIO(upload.getvalue()))
-    st.session_state.uploaded_name = upload.name
+    st.session_state.result = None
+    st.session_state.original = Image.open(io.BytesIO(uploaded_bytes)).convert("RGB")
+    st.session_state.uploaded_signature = upload_signature
     st.session_state.uploaded_room_height_m = room_height_m
+    st.session_state.result = run_analysis_with_spinner(upload, room_height_m)
 
 result = st.session_state.result
-depth = result["depth"]
-detections = result["detections"]
+if result.get("error"):
+    st.error(f"Backend analysis failed: {result['error']}")
+    st.image(st.session_state.original, caption="Uploaded panorama", width="stretch")
+    st.stop()
 
-if result["error"]:
-    st.warning(f"Object analysis unavailable; showing depth preview data. {result['error']}")
-elif result["source"] == "backend":
-    st.success("Analysis received from the FastAPI backend.")
-    layout = result.get("room_layout_diagnostics", {})
-    capped = sum(layout.get("far_depth_pixels_capped", {}).values())
-    capped_faces = [
-        f"{face}: {count:,}"
-        for face, count in layout.get("far_depth_pixels_capped", {}).items()
-        if count
-    ]
-    room_height_text = (
-        f"Room height prior {layout['room_height_prior_m']:.1f} m "
-        f"(seam-aligned model estimate {layout.get('raw_up_down_height_m', 0):.2f} m, "
-        f"global scale {layout.get('global_room_scale', 1.0):.2f}); "
-        if layout.get("room_height_prior_m") is not None
-        else ""
+st.success("Backend panorama analysis completed.")
+layout = result.get("room_layout_diagnostics", {})
+diagnostic_lines = []
+if "room_height_prior_m" in layout:
+    diagnostic_lines.append(f"Room-height assumption: {layout['room_height_prior_m']:.2f} m")
+if "raw_up_down_height_m" in layout:
+    diagnostic_lines.append(
+        f"Up/down depth-derived estimate before the assumption: {layout['raw_up_down_height_m']:.2f} m"
     )
-    capped_face_text = f" ({', '.join(capped_faces)})" if capped_faces else ""
-    st.caption(
-        f"{room_height_text}far-depth correction limited {capped:,} samples"
-        f"{capped_face_text}. Floor/ceiling ray snapping is disabled to preserve scene geometry."
+far_depth_caps = layout.get("far_depth_pixels_capped", {})
+far_depth_cap_count = sum(far_depth_caps.values())
+if far_depth_cap_count:
+    diagnostic_lines.append(
+        f"Far-depth samples limited: {far_depth_cap_count:,}"
     )
-    face_diagnostics = layout.get("face_diagnostics", {})
-    if face_diagnostics.get("directory"):
-        st.caption(f"Per-face diagnostic files saved locally: `{face_diagnostics['directory']}`")
-    wall_fit = layout.get("wall_plane_diagnostics", {})
-    with st.expander("Wall-plane fit diagnostics", expanded=False):
-        st.caption(
-            f"{wall_fit.get('status', 'not available')}; "
-            f"{wall_fit.get('sampled_points', 0):,} room-interior samples; "
-            f"{wall_fit.get('detection_samples_excluded', 0):,} samples inside detected-object boxes excluded."
+face_diagnostics = layout.get("face_diagnostics", {})
+if face_diagnostics.get("directory"):
+    diagnostic_lines.append(f"Backend diagnostic folder: {face_diagnostics['directory']}")
+wall_fit = layout.get("wall_plane_diagnostics", {})
+if wall_fit:
+    if wall_fit.get("status"):
+        diagnostic_lines.append(f"Wall-plane fit: {wall_fit['status']}")
+    if "candidate_walls" in wall_fit:
+        diagnostic_lines.append(
+            f"Wall-plane candidates: {len(wall_fit['candidate_walls'])}"
         )
-        candidates = wall_fit.get("candidate_walls", [])
-        if candidates:
-            st.dataframe(
-                [
-                    {
-                        "Candidate": index + 1,
-                        "Normal (X,Y,Z)": candidate["normal_xyz"],
-                        "Offset (m)": candidate["offset_m"],
-                        "Inliers": candidate["inliers"],
-                        "Support": f"{candidate['support_fraction']:.1%}",
-                        "Median residual (m)": candidate["median_residual_m"],
-                    }
-                    for index, candidate in enumerate(candidates)
-                ],
-                hide_index=True,
-                width="stretch",
-            )
+if diagnostic_lines:
+    with st.expander("Processing details", expanded=False):
+        for line in diagnostic_lines:
+            st.caption(line)
 left_panel, right_panel = st.columns(2, gap="large")
 with left_panel:
     with st.container(border=True):
@@ -681,7 +553,7 @@ with left_panel:
             'Panorama image view</span><span class="panel-meta">Source · Projection · Depth</span></div>',
             unsafe_allow_html=True,
         )
-        confidence = st.slider("Confidence threshold", 0.0, 1.0, 0.6, 0.01)
+        detections = result["detections"]
         front_face = next(
             (
                 face
@@ -690,17 +562,11 @@ with left_panel:
             ),
             None,
         )
-        image_view_options = (
-            ["Source panorama", "Front detections", "Front depth"]
-            if front_face
-            else ["Depth", "Overlay"]
-        )
         image_view = st.selectbox(
             "Image view",
-            image_view_options,
+            ["Source panorama", "Front detections", "Front depth"],
             label_visibility="collapsed",
         )
-        visible_detections = filter_detections(detections, confidence)
         if image_view == "Source panorama" and st.session_state.original is not None:
             st.image(st.session_state.original, width="stretch")
             st.caption(
@@ -711,42 +577,32 @@ with left_panel:
             st.image(
                 base64.b64decode(front_face["depth_image_base64"]),
                 caption=(
-                    f"Front perspective depth · {front_face['min_depth_m']:.2f}–"
+                    f"Front-view depth estimate · {front_face['min_depth_m']:.2f}–"
                     f"{front_face['max_depth_m']:.2f} m"
                 ),
                 width="stretch",
             )
-        elif result.get("annotated_image") and image_view in ("Front detections", "Depth"):
+        elif image_view == "Front detections":
             st.image(
                 base64.b64decode(result["annotated_image"]),
                 caption="Front-facing 90° perspective projection with object detections.",
                 width="stretch",
             )
-            if image_view == "Front detections":
-                render_detection_text(visible_detections)
+            render_detection_text(detections)
         else:
             st.image(
-                render_depth_image(
-                    depth,
-                    detections,
-                    confidence,
-                    image_view,
-                    st.session_state.original,
+                base64.b64decode(front_face["depth_image_base64"]),
+                caption=(
+                    f"Front-view depth estimate · {front_face['min_depth_m']:.2f}–"
+                    f"{front_face['max_depth_m']:.2f} m"
                 ),
                 width="stretch",
             )
-        st.markdown(
-            f'<div class="panel-caption">Objects {len(visible_detections)}'
-            f' &nbsp;&nbsp; Image workflow'
-            f' &nbsp;&nbsp; {result["segments"][0] if result["segments"] else "Not available"}</div>',
-            unsafe_allow_html=True,
-        )
-
 with right_panel:
     with st.container(border=True):
         st.markdown(
             '<div class="panel-header"><span class="panel-title">'
-            'Reconstructed room surface</span><span class="panel-meta">Drag · Scroll</span></div>',
+            'Reconstructed room surface</span><span class="panel-meta">Drag to orbit · Shift-drag to pan · Wheel to zoom</span></div>',
             unsafe_allow_html=True,
         )
         mesh_preview = result.get("surface_mesh_preview")
@@ -755,34 +611,64 @@ with right_panel:
             ["Surface", "Points"] if mesh_preview else ["Points"],
             label_visibility="collapsed",
         )
-        color_by = st.selectbox("Surface color", ["RGB", "Depth", "Height"], label_visibility="collapsed")
-        point_size = st.slider("Point size", 1, 10, 2)
+        color_by = st.selectbox("Color by", ["RGB", "Depth", "Height"], label_visibility="collapsed")
+        camera_view = st.selectbox(
+            "Camera view",
+            list(CAMERA_PRESETS),
+            key="reconstruction_camera_view",
+            help="Choose an axis-aligned view or Free rotate. Drag inside the model to rotate it.",
+        )
         point_cloud_preview = result.get("point_cloud_preview")
-        if representation == "Surface" and mesh_preview:
-            reconstruction_figure = create_surface_mesh(mesh_preview, color_by)
-        elif point_cloud_preview:
+        ceiling_y = layout.get("ceiling_y_m")
+        hide_ceiling = st.checkbox(
+            "Hide ceiling (see into the room from above)",
+            value=True,
+            disabled=ceiling_y is None,
+        )
+        hide_above_y = float(ceiling_y) - 0.25 if hide_ceiling and ceiling_y is not None else None
+        if representation == "Points":
+            point_size = st.slider("Point size", 1, 10, 2)
+            if hide_above_y is not None:
+                keep = [index for index, y in enumerate(point_cloud_preview["y"]) if y < hide_above_y]
+                point_cloud_preview = {
+                    key: [values[index] for index in keep]
+                    for key, values in point_cloud_preview.items()
+                }
             reconstruction_figure = create_reconstructed_point_cloud(
                 point_cloud_preview,
                 color_by,
                 point_size,
             )
         else:
-            reconstruction_figure = create_point_cloud(
-                depth,
-                DEMO_DETECTIONS,
-                confidence,
-                color_by,
-                point_size,
-            )
+            reconstruction_figure = create_surface_mesh(mesh_preview, color_by, hide_above_y)
+        camera_revision = (
+            f"{st.session_state.get('uploaded_signature', '')}:"
+            f"{st.session_state.get('uploaded_room_height_m', room_height_m)}"
+        )
+        reconstruction_figure = apply_camera_view(
+            reconstruction_figure,
+            camera_view,
+            camera_revision,
+        )
         st.plotly_chart(
             reconstruction_figure,
             width="stretch",
-            config={"displaylogo": False, "displayModeBar": False},
+            config={
+                "displaylogo": False,
+                "displayModeBar": True,
+                "scrollZoom": True,
+                "doubleClick": "reset",
+                "modeBarButtonsToAdd": [
+                    "orbitRotation",
+                    "tableRotation",
+                    "resetCameraDefault3d",
+                    "resetCameraLastSave3d",
+                ],
+            },
         )
-        point_count = result.get("point_cloud_points", depth.size)
+        point_count = result["point_cloud_points"]
         st.markdown(
-            f'<div class="panel-caption">{point_count:,} points'
-            f' &nbsp;&nbsp; Color {color_by}</div>',
+            f'<div class="panel-caption">{point_count:,} points · Color by {color_by}</div>',
             unsafe_allow_html=True,
         )
         if result.get("point_cloud_url"):
@@ -798,41 +684,18 @@ with right_panel:
                 width="stretch",
             )
 
-average_confidence = (
-    np.mean([detection["confidence"] for detection in visible_detections]) * 100
-    if visible_detections
-    else 0
-)
+metrics = []
+if result.get("surface_mesh_triangles") is not None:
+    metrics.append(("Surface mesh", f"{result['surface_mesh_triangles']:,}", "triangles"))
+metrics.append(("Front-view detections", str(len(detections)), "objects"))
+if detections:
+    mean_confidence = float(np.mean([item["confidence"] for item in detections])) * 100
+    metrics.append(("Mean front-view confidence", f"{mean_confidence:.1f}", "%"))
 st.write("")
-metric_columns = st.columns(4, gap="medium")
-with metric_columns[0]:
-    metric_card(
-        "Surface triangles",
-        f"{result['surface_mesh_triangles']:,}"
-        if result.get("surface_mesh_triangles")
-        else "Not generated",
-        "faces" if result.get("surface_mesh_triangles") else "",
-    )
-with metric_columns[1]:
-    metric_card("Detected objects", str(len(visible_detections)), "classes")
-with metric_columns[2]:
-    metric_card("Average confidence", f"{average_confidence:.0f}", "%")
-with metric_columns[3]:
-    point_count = result.get("point_cloud_points", depth.size)
-    metric_card("Point cloud", f"{point_count / 1000:.1f}", "k pts")
-
-st.write("")
-st.markdown(
-    '<div class="segment-card"><span class="segment-title">Room segmentation</span>'
-    '<span style="float:right;color:#667085;font-size:.8rem;font-weight:700;">Not implemented yet</span>',
-    unsafe_allow_html=True,
-)
-st.markdown(
-    '<div class="segment-list">The mesh connects neighboring depth samples and skips '
-    'large depth jumps. It is an open surface, not a watertight solid; room segmentation '
-    'is a future step.</div></div>',
-    unsafe_allow_html=True,
-)
+metric_columns = st.columns(len(metrics), gap="medium")
+for column, (label, value, unit) in zip(metric_columns, metrics):
+    with column:
+        metric_card(label, value, unit)
 
 if result.get("projected_faces"):
     st.write("")
@@ -854,9 +717,10 @@ if result.get("projected_faces"):
                 st.image(
                     base64.b64decode(face["depth_image_base64"]),
                     caption=(
-                        f"Metric-depth preview · {face['min_depth_m']:.2f}–"
+                        f"Predicted depth · {face['min_depth_m']:.2f}–"
                         f"{face['max_depth_m']:.2f} m"
                     ),
                     width="stretch",
                 )
-st.caption("DepthRoom · the colored surface and points come from the uploaded panorama. This depth-derived mesh is not a watertight solid.")
+if result.get("surface_mesh_triangles"):
+    st.caption("The displayed surface is depth-derived and is not a watertight solid.")
