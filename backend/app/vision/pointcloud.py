@@ -41,75 +41,102 @@ def align_depth_maps(
     *,
     fov_degrees: float = 90.0,
     stride: int = 3,
+    bins_per_edge: int = 8,
+    gradient_damping: float = 1.0,
 ) -> tuple[dict[str, np.ndarray], dict[str, float]]:
-    """Fit per-face scale corrections so shared cube edges agree in range.
+    """Fit per-face planar log-scale corrections so shared cube edges agree.
 
     The six views share camera position and their edge pixels point in nearly
-    the same world directions. Robust median range ratios at those edges let us
-    reconcile independent monocular predictions before meshing. A geometric
-    mean scale of one preserves the model's overall scale as far as possible.
+    the same world directions. Each face gets ``exp(a + b*u + c*v)`` over its
+    normalized image coordinates, fitted to binned median range ratios along
+    the 12 shared edges. The linear term absorbs smooth tilts in a face's
+    prediction (e.g. a floor seen from above); ``gradient_damping`` keeps it
+    small when edges do not demand it. Returned factors are the center scales
+    ``exp(a)`` with a geometric mean of one.
     """
-    expected = {name for name in ("front", "right", "back", "left", "up", "down")}
-    if set(depth_maps) != expected:
+    directions = ["front", "right", "back", "left", "up", "down"]
+    if set(depth_maps) != set(directions):
         raise ValueError("Depth maps must contain all six panorama directions")
     if stride < 1 or isinstance(stride, bool):
         raise ValueError("stride must be a positive integer")
     if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
+    if bins_per_edge < 1 or gradient_damping < 0:
+        raise ValueError("bins_per_edge must be positive and gradient_damping non-negative")
 
-    radial_grids: dict[str, np.ndarray] = {}
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
-    for direction, depth_map in depth_maps.items():
-        depth = np.asarray(depth_map, dtype=np.float32)[::stride, ::stride]
-        height, width = depth.shape
-        rows = np.arange(0, np.asarray(depth_maps[direction]).shape[0], stride, dtype=np.float32)
-        columns = np.arange(0, np.asarray(depth_maps[direction]).shape[1], stride, dtype=np.float32)
-        x, y = np.meshgrid(
-            (2.0 * (columns + 0.5) / np.asarray(depth_maps[direction]).shape[1] - 1.0) * tangent,
-            (1.0 - 2.0 * (rows + 0.5) / np.asarray(depth_maps[direction]).shape[0]) * tangent,
+    radial_grids: dict[str, np.ndarray] = {}
+    coordinate_grids: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+    for direction in directions:
+        full = np.asarray(depth_maps[direction], dtype=np.float32)
+        rows = np.arange(0, full.shape[0], stride, dtype=np.float32)
+        columns = np.arange(0, full.shape[1], stride, dtype=np.float32)
+        u, v = np.meshgrid(
+            2.0 * (columns + 0.5) / full.shape[1] - 1.0,
+            1.0 - 2.0 * (rows + 0.5) / full.shape[0],
         )
-        radial_grids[direction] = depth * np.sqrt(1.0 + x * x + y * y)
+        x, y = u * tangent, v * tangent
+        radial_grids[direction] = full[::stride, ::stride] * np.sqrt(1.0 + x * x + y * y)
+        coordinate_grids[direction] = (u, v)
 
-    directions = ["front", "right", "back", "left", "up", "down"]
     equations: list[np.ndarray] = []
     targets: list[float] = []
     for first, first_side, second, second_side, reverse_second in FACE_SEAMS:
         first_range = _face_edge(radial_grids[first], first_side)
         second_range = _face_edge(radial_grids[second], second_side)
+        first_u, first_v = (_face_edge(grid, first_side) for grid in coordinate_grids[first])
+        second_u, second_v = (_face_edge(grid, second_side) for grid in coordinate_grids[second])
         if reverse_second:
-            second_range = second_range[::-1]
+            second_range, second_u, second_v = second_range[::-1], second_u[::-1], second_v[::-1]
         valid = (
             np.isfinite(first_range)
             & np.isfinite(second_range)
             & (first_range > 0.05)
             & (second_range > 0.05)
         )
-        if np.count_nonzero(valid) < 8:
-            continue
-        log_ratio = np.log(second_range[valid] / first_range[valid])
-        equations.append(
-            np.asarray(
-                [int(direction == first) - int(direction == second) for direction in directions],
-                dtype=np.float64,
+        first_index = directions.index(first)
+        second_index = directions.index(second)
+        for segment in np.array_split(np.arange(len(first_range)), bins_per_edge):
+            segment = segment[valid[segment]]
+            if len(segment) < 4:
+                continue
+            row = np.zeros(3 * len(directions), dtype=np.float64)
+            row[3 * first_index : 3 * first_index + 3] += (
+                1.0, first_u[segment].mean(), first_v[segment].mean()
             )
-        )
-        targets.append(float(np.median(log_ratio)))
+            row[3 * second_index : 3 * second_index + 3] -= (
+                1.0, second_u[segment].mean(), second_v[segment].mean()
+            )
+            equations.append(row)
+            targets.append(float(np.median(np.log(second_range[segment] / first_range[segment]))))
 
     if len(equations) < len(directions) - 1:
         raise ValueError("Too few valid shared edges to align the six depth maps")
 
-    matrix = np.stack(equations)
-    target = np.asarray(targets, dtype=np.float64)
-    log_scales = np.linalg.lstsq(
-        np.vstack((matrix, np.ones((1, len(directions)), dtype=np.float64))),
-        np.concatenate((target, [0.0])),
+    gauge = np.zeros((1, 3 * len(directions)), dtype=np.float64)
+    gauge[0, 0::3] = 1.0
+    damping = np.zeros((2 * len(directions), 3 * len(directions)), dtype=np.float64)
+    for index in range(len(directions)):
+        damping[2 * index, 3 * index + 1] = gradient_damping
+        damping[2 * index + 1, 3 * index + 2] = gradient_damping
+    parameters = np.linalg.lstsq(
+        np.vstack((np.stack(equations), gauge, damping)),
+        np.concatenate((targets, np.zeros(1 + len(damping)))),
         rcond=None,
-    )[0]
-    log_scales -= log_scales.mean()
-    scale_factors = {direction: float(np.exp(log_scales[i])) for i, direction in enumerate(directions)}
-    aligned = {
-        direction: np.asarray(depth_map, dtype=np.float32) * scale_factors[direction]
-        for direction, depth_map in depth_maps.items()
+    )[0].reshape(len(directions), 3)
+    parameters[:, 0] -= parameters[:, 0].mean()
+
+    aligned: dict[str, np.ndarray] = {}
+    for index, direction in enumerate(directions):
+        full = np.asarray(depth_maps[direction], dtype=np.float32)
+        u, v = np.meshgrid(
+            2.0 * (np.arange(full.shape[1], dtype=np.float32) + 0.5) / full.shape[1] - 1.0,
+            1.0 - 2.0 * (np.arange(full.shape[0], dtype=np.float32) + 0.5) / full.shape[0],
+        )
+        offset, slope_u, slope_v = parameters[index]
+        aligned[direction] = (full * np.exp(offset + slope_u * u + slope_v * v)).astype(np.float32)
+    scale_factors = {
+        direction: float(np.exp(parameters[index, 0])) for index, direction in enumerate(directions)
     }
     return aligned, scale_factors
 
@@ -188,32 +215,110 @@ def stitch_point_cloud(
     return np.concatenate(point_parts), np.concatenate(color_parts)
 
 
-def save_ply(points: np.ndarray, colors: np.ndarray, output_path: Path) -> int:
-    """Write an XYZRGB binary PLY file and return its vertex count."""
+def build_dense_point_cloud(
+    views: Mapping[str, Image.Image],
+    depth_maps: Mapping[str, np.ndarray],
+    *,
+    fov_degrees: float = 90.0,
+    max_depth_m: float = 20.0,
+    max_neighbor_jump: float = 0.05,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+    """Back-project every depth pixel, dropping smeared depth-edge samples.
+
+    Monocular depth blurs object boundaries, so pixels there land on the ray
+    between foreground and background ("flying pixels"). A pixel is dropped
+    when its log-depth differs from any 4-neighbor by more than
+    ``max_neighbor_jump``. Normals come from the organized grid and are
+    oriented toward the capture point. Returns points, colors, normals and
+    the number of samples removed as depth-edge smear.
+    """
+    if set(views) != set(depth_maps):
+        raise ValueError("RGB views and depth maps must have matching directions")
+    if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
+        raise ValueError("fov_degrees must be between 0 and 180 degrees")
+    if not np.isfinite(max_neighbor_jump) or max_neighbor_jump <= 0:
+        raise ValueError("max_neighbor_jump must be positive and finite")
+
+    tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
+    point_parts: list[np.ndarray] = []
+    color_parts: list[np.ndarray] = []
+    normal_parts: list[np.ndarray] = []
+    removed = 0
+    for direction, image in views.items():
+        rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+        depth = np.asarray(depth_maps[direction], dtype=np.float32)
+        height, width = depth.shape
+        if (height, width) != rgb.shape[:2]:
+            raise ValueError(f"Depth and RGB dimensions do not match for {direction}")
+
+        valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
+        log_depth = np.log(np.where(valid, depth, 1.0))
+        jump = np.zeros(depth.shape, dtype=np.float32)
+        for ahead, behind in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:, 1:], np.s_[:, :-1])):
+            step = np.abs(log_depth[ahead] - log_depth[behind])
+            jump[ahead] = np.maximum(jump[ahead], step)
+            jump[behind] = np.maximum(jump[behind], step)
+        smooth = valid & (jump <= max_neighbor_jump)
+        removed += int(np.count_nonzero(valid & ~smooth))
+
+        x, y = np.meshgrid(
+            (2.0 * (np.arange(width, dtype=np.float32) + 0.5) / width - 1.0) * tangent,
+            (1.0 - 2.0 * (np.arange(height, dtype=np.float32) + 0.5) / height) * tangent,
+        )
+        forward, camera_right, camera_up = (
+            np.asarray(axis, dtype=np.float32) for axis in get_face_basis(direction)
+        )
+        grid = depth[..., None] * (
+            forward + x[..., None] * camera_right + y[..., None] * camera_up
+        )
+        along_rows, along_columns = np.gradient(grid, axis=(0, 1))
+        normals = np.cross(along_columns, along_rows)
+        normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
+        facing_away = np.sum(normals * grid, axis=2) > 0
+        normals[facing_away] *= -1.0
+
+        point_parts.append(grid[smooth].astype(np.float32, copy=False))
+        color_parts.append(rgb[smooth])
+        normal_parts.append(normals[smooth].astype(np.float32, copy=False))
+
+    points = np.concatenate(point_parts)
+    if len(points) == 0:
+        raise ValueError("No valid depth samples were available for the point cloud")
+    return points, np.concatenate(color_parts), np.concatenate(normal_parts), removed
+
+
+def save_ply(
+    points: np.ndarray,
+    colors: np.ndarray,
+    output_path: Path,
+    normals: np.ndarray | None = None,
+) -> int:
+    """Write an XYZRGB (optionally with normals) binary PLY and return its vertex count."""
     points = np.asarray(points, dtype=np.float32)
     colors = np.asarray(colors, dtype=np.uint8)
     if points.ndim != 2 or points.shape[1] != 3:
         raise ValueError("points must have shape (N, 3)")
     if colors.shape != points.shape:
         raise ValueError("colors must have shape (N, 3) to match points")
+    if normals is not None:
+        normals = np.asarray(normals, dtype=np.float32)
+        if normals.shape != points.shape or not np.isfinite(normals).all():
+            raise ValueError("normals must be finite with shape (N, 3) to match points")
     if len(points) == 0:
         raise ValueError("cannot write a PLY file with no vertices")
     if not np.isfinite(points).all():
         raise ValueError("points must all be finite")
 
-    vertex_data = np.empty(
-        len(points),
-        dtype=[
-            ("x", "<f4"),
-            ("y", "<f4"),
-            ("z", "<f4"),
-            ("red", "u1"),
-            ("green", "u1"),
-            ("blue", "u1"),
-        ],
-    )
+    fields = [("x", "<f4"), ("y", "<f4"), ("z", "<f4")]
+    if normals is not None:
+        fields += [("nx", "<f4"), ("ny", "<f4"), ("nz", "<f4")]
+    fields += [("red", "u1"), ("green", "u1"), ("blue", "u1")]
+    vertex_data = np.empty(len(points), dtype=fields)
     for coordinate, channel in zip(("x", "y", "z"), range(3)):
         vertex_data[coordinate] = points[:, channel]
+    if normals is not None:
+        for coordinate, channel in zip(("nx", "ny", "nz"), range(3)):
+            vertex_data[coordinate] = normals[:, channel]
     for color_name, channel in zip(("red", "green", "blue"), range(3)):
         vertex_data[color_name] = colors[:, channel]
 
@@ -223,7 +328,8 @@ def save_ply(points: np.ndarray, colors: np.ndarray, output_path: Path) -> int:
         "ply\nformat binary_little_endian 1.0\n"
         f"element vertex {len(points)}\n"
         "property float x\nproperty float y\nproperty float z\n"
-        "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+        + ("property float nx\nproperty float ny\nproperty float nz\n" if normals is not None else "")
+        + "property uchar red\nproperty uchar green\nproperty uchar blue\n"
         "end_header\n"
     )
     with output_path.open("wb") as ply_file:

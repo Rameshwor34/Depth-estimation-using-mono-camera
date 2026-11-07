@@ -30,6 +30,7 @@ from app.models.schemas import (
 from app.vision.panorama_projection import project_equirectangular
 from app.vision.depth_anything_v2 import estimate_depth
 from app.vision.pointcloud import (
+    build_dense_point_cloud,
     preview_point_cloud,
     preview_surface_mesh,
     save_mesh_ply,
@@ -159,8 +160,8 @@ async def analyze_panorama(
         raw_depth_maps = {
             direction: depth.copy() for direction, depth in depth_maps.items()
         }
-        # Keep the side-view metric scale, cap robust far-depth outliers, and
-        # estimate the room planes from up/down views plus the requested height.
+        # Cap robust far-depth outliers, reconcile per-face scale at cube seams,
+        # then set metric units with one global room-height scale.
         depth_maps, room_layout_diagnostics = constrain_depth_maps_to_room(
             depth_maps,
             room_height_prior_m=room_height_m,
@@ -196,7 +197,12 @@ async def analyze_panorama(
         )
         cloud_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_point_cloud.ply"
         cloud_path = OUTPUTS_3D_DIR / cloud_filename
-        point_count = save_ply(points, colors, cloud_path)
+        cloud_points, cloud_colors, cloud_normals, edge_samples_removed = build_dense_point_cloud(
+            views,
+            depth_maps,
+        )
+        room_layout_diagnostics["point_cloud_edge_samples_removed"] = edge_samples_removed
+        point_count = save_ply(cloud_points, cloud_colors, cloud_path, normals=cloud_normals)
         mesh_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_surface_mesh.ply"
         mesh_path = OUTPUTS_3D_DIR / mesh_filename
         mesh_vertex_count, triangle_count = save_mesh_ply(
@@ -205,21 +211,28 @@ async def analyze_panorama(
             triangles,
             mesh_path,
         )
+        # Subsampling triangles leaves a hatched pattern of holes; a coarser
+        # complete grid fits the web preview budget instead.
+        preview_points, preview_colors, preview_triangles, _ = stitch_surface_mesh(
+            views,
+            depth_maps,
+            stride=6,
+        )
         return PanoramaAnalysisResult(
             filename=filename,
             faces=faces,
             point_cloud_filename=cloud_filename,
             point_cloud_url=f"/api/pointcloud/{cloud_filename}",
             point_cloud_points=point_count,
-            point_cloud_preview=preview_point_cloud(points, colors),
+            point_cloud_preview=preview_point_cloud(cloud_points, cloud_colors, max_points=20000),
             surface_mesh_filename=mesh_filename,
             surface_mesh_url=f"/api/pointcloud/{mesh_filename}",
             surface_mesh_vertices=mesh_vertex_count,
             surface_mesh_triangles=triangle_count,
             surface_mesh_preview=preview_surface_mesh(
-                points,
-                colors,
-                triangles,
+                preview_points,
+                preview_colors,
+                preview_triangles,
             ),
             depth_scale_factors=depth_scale_factors,
             seam_vertices_welded=welded_count,

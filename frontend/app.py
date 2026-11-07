@@ -636,7 +636,8 @@ elif result["source"] == "backend":
     ]
     room_height_text = (
         f"Room height prior {layout['room_height_prior_m']:.1f} m "
-        f"(up/down estimate {layout.get('raw_up_down_height_m', 0):.2f} m); "
+        f"(seam-aligned model estimate {layout.get('raw_up_down_height_m', 0):.2f} m, "
+        f"global scale {layout.get('global_room_scale', 1.0):.2f}); "
         if layout.get("room_height_prior_m") is not None
         else ""
     )

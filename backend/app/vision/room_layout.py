@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image
 
 from app.vision.panorama_projection import get_face_basis
+from app.vision.pointcloud import align_depth_maps
 
 EXPECTED_DIRECTIONS = ("front", "right", "back", "left", "up", "down")
 
@@ -25,13 +26,13 @@ def constrain_depth_maps_to_room(
     """Limit unsupported far-depth tails and estimate room floor/ceiling planes.
 
     The per-face far bound uses a median/MAD estimate and only activates when
-    the tail is a small minority of that face. Floor and ceiling estimates are
-    taken from the central portions of the up/down maps. Those planes are only
-    enforced using an optional room-height prior. The up/down maps determine
-    the camera's relative height within the room; the prior determines the
-    absolute floor-to-ceiling span. Without a prior, only plausible raw spans
-    are reported. Apply the resulting plane limits to camera rays separately
-    with :func:`constrain_depth_maps_to_room_planes`.
+    the tail is a small minority of that face. Per-face scales are then
+    reconciled at shared cube edges with :func:`align_depth_maps`. Floor and
+    ceiling estimates come from the central portions of the aligned up/down
+    maps; an optional room-height prior sets one global scale for all six
+    faces, so the prior changes units but not shape. Without a prior, only
+    plausible raw spans are reported. Apply the resulting plane limits to
+    camera rays separately with :func:`constrain_depth_maps_to_room_planes`.
     """
     if set(depth_maps) != set(EXPECTED_DIRECTIONS):
         raise ValueError("Depth maps must contain all six panorama directions")
@@ -79,28 +80,29 @@ def constrain_depth_maps_to_room(
         else:
             far_capped_pixels[direction] = 0
 
+    # Each face is predicted independently, so per-face metric scale differs
+    # (up/down by 3-6x on the sample). Reconcile it at the shared cube edges.
+    corrected, seam_scale_factors = align_depth_maps(corrected, fov_degrees=fov_degrees)
+
     ceiling_patch = _central_region(corrected["up"])
     floor_patch = _central_region(corrected["down"])
     ceiling_y = float(np.median(ceiling_patch))
     floor_y = -float(np.median(floor_patch))
     raw_room_height = ceiling_y - floor_y
-    vertical_depth_scale_factors = {direction: 1.0 for direction in EXPECTED_DIRECTIONS}
+    global_room_scale = 1.0
     vertical_constraints_applied = bool(
         room_height_prior_m is not None
         and np.isfinite(raw_room_height)
         and raw_room_height >= 0.5
     )
     if vertical_constraints_applied:
-        # Preserve the model's estimate of camera height within the room while
-        # matching an explicit, adjustable floor-to-ceiling height prior.
-        ceiling_fraction = ceiling_y / raw_room_height
-        floor_fraction = -floor_y / raw_room_height
-        ceiling_y = float(room_height_prior_m * ceiling_fraction)
-        floor_y = -float(room_height_prior_m * floor_fraction)
-        vertical_depth_scale_factors["up"] = ceiling_y / max(float(np.median(ceiling_patch)), 1e-6)
-        vertical_depth_scale_factors["down"] = (-floor_y) / max(float(np.median(floor_patch)), 1e-6)
-        corrected["up"] *= vertical_depth_scale_factors["up"]
-        corrected["down"] *= vertical_depth_scale_factors["down"]
+        # One uniform scale for all faces is a similarity transform: it sets
+        # metric units from the prior without changing the reconstructed shape.
+        global_room_scale = float(room_height_prior_m / raw_room_height)
+        ceiling_y *= global_room_scale
+        floor_y *= global_room_scale
+        for depth in corrected.values():
+            depth *= global_room_scale
     else:
         vertical_constraints_applied = min_room_height_m <= raw_room_height <= max_room_height_m
 
@@ -122,9 +124,14 @@ def constrain_depth_maps_to_room(
         "estimated_room_height_m": round(estimated_height, 3),
         "raw_up_down_height_m": round(raw_room_height, 3),
         "room_height_prior_m": room_height_prior_m,
-        "vertical_depth_scale_factors": {
+        "seam_alignment_scale_factors": {
             direction: round(float(scale), 4)
-            for direction, scale in vertical_depth_scale_factors.items()
+            for direction, scale in seam_scale_factors.items()
+        },
+        "global_room_scale": round(global_room_scale, 4),
+        "vertical_depth_scale_factors": {
+            direction: round(float(seam_scale_factors[direction] * global_room_scale), 4)
+            for direction in EXPECTED_DIRECTIONS
         },
         "vertical_constraints_applied": vertical_constraints_applied,
         "vertical_constraint_reason": vertical_reason,
