@@ -10,7 +10,7 @@ transformers
 ultralytics
 
 # Image processing
-opencv-python
+opencv-python-headless
 
 # Web application and API client
 fastapi

@@ -1,0 +1,12 @@
+.git
+.gitignore
+.pytest_cache
+__pycache__
+*.py[cod]
+.venv
+venv
+dataset
+nyu_data
+outputs
+backend/data
+frontend/.streamlit
