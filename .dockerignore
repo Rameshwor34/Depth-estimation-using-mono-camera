@@ -10,3 +10,4 @@ nyu_data
 outputs
 backend/data
 frontend/.streamlit
+.venv-py312

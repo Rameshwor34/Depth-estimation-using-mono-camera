@@ -18,7 +18,6 @@ RUN pip uninstall -y opencv-python opencv-contrib-python || true \
 
 COPY backend ./backend
 COPY frontend ./frontend
-COPY models ./models
 COPY .streamlit ./.streamlit
 
 RUN mkdir -p backend/data/uploads backend/data/outputs_2d \
