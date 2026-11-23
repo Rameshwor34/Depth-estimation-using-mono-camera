@@ -2,6 +2,7 @@
 
 import io
 import base64
+import warnings
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ import numpy as np
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 from app.core.config import (
     ALLOWED_IMAGE_TYPES,
@@ -103,25 +104,75 @@ def _analyze_views(
         )
     return results, depth_maps
 
-def _validate_upload(file: UploadFile, data: bytes) -> None:
-    """Reject unsupported, empty, or oversized image uploads."""
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise InvalidUploadError("Only JPEG and PNG images are supported.")
+
+async def _read_upload(file: UploadFile) -> bytes:
+    """Read an upload within the configured application-level size limit."""
+    try:
+        if file.content_type not in ALLOWED_IMAGE_TYPES:
+            raise InvalidUploadError("Only JPEG and PNG images are supported.")
+
+        data = await file.read(MAX_UPLOAD_BYTES + 1)
+    finally:
+        await file.close()
+
     if not data:
         raise InvalidUploadError("The uploaded file is empty.")
     if len(data) > MAX_UPLOAD_BYTES:
-        raise InvalidUploadError(f"Upload exceeds the {MAX_UPLOAD_BYTES} byte limit.")
+        raise HTTPException(
+            status_code=413,
+            detail=f"Upload exceeds the {MAX_UPLOAD_BYTES} byte limit.",
+        )
+
+    return data
+
+
+def _decode_uploaded_image(data: bytes, content_type: str | None) -> Image.Image:
+    """Validate the actual image format and fully decode a safe RGB image."""
+    expected_formats = {
+        "image/jpeg": "JPEG",
+        "image/png": "PNG",
+    }
+
+    expected_format = expected_formats.get(content_type)
+    if expected_format is None:
+        raise InvalidUploadError("Only JPEG and PNG images are supported.")
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+
+            with Image.open(io.BytesIO(data)) as image:
+                if image.format != expected_format:
+                    raise InvalidUploadError(
+                        "Uploaded image content does not match its declared MIME type."
+                    )
+
+                image.load()
+                return image.convert("RGB")
+
+    except InvalidUploadError:
+        raise
+    except (
+        OSError,
+        ValueError,
+        SyntaxError,
+        Image.DecompressionBombError,
+        Image.DecompressionBombWarning,
+        UnidentifiedImageError,
+    ) as exc:
+        raise InvalidUploadError(
+            f"Invalid, truncated, or unsafe image: {exc}"
+        ) from exc
 
 
 @router.post("/panorama/project", response_model=PanoramaProjectionResult)
 async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionResult:
     """Convert an equirectangular upload into six perspective JPEG views."""
-    data = await file.read()
     try:
-        _validate_upload(file, data)
+        data = await _read_upload(file)
         filename = Path(file.filename or "panorama.jpg").name
-        with Image.open(io.BytesIO(data)) as image:
-            views = project_equirectangular(image.convert("RGB"))
+        image = _decode_uploaded_image(data, file.content_type)
+        views = project_equirectangular(image)
 
         faces = []
         for direction, view in views.items():
@@ -149,13 +200,12 @@ async def analyze_panorama(
     room_height_m: float = Form(2.6, ge=2.0, le=5.0),
 ) -> PanoramaAnalysisResult:
     """Project a panorama, then run object detection and metric depth per view."""
-    data = await file.read()
     try:
-        _validate_upload(file, data)
+        data = await _read_upload(file)
         filename = Path(file.filename or "panorama.jpg").name
-        with Image.open(io.BytesIO(data)) as image:
-            panorama_width = image.width
-            views = project_equirectangular(image.convert("RGB"))
+        image = _decode_uploaded_image(data, file.content_type)
+        panorama_width = image.width
+        views = project_equirectangular(image)
         faces, depth_maps = await run_in_threadpool(_analyze_views, views)
         raw_depth_maps = {
             direction: depth.copy() for direction, depth in depth_maps.items()
@@ -260,15 +310,14 @@ def download_point_cloud(filename: str) -> FileResponse:
 @router.post("/analyze", response_model=DetectionResult)
 async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
     """Save an uploaded image, run YOLO, and return annotated detections."""
-    data = await file.read()
     try:
-        _validate_upload(file, data)
+        data = await _read_upload(file)
         filename = Path(file.filename or "image.jpg").name
+        image = _decode_uploaded_image(data, file.content_type)
         upload_path = UPLOADS_DIR / filename
         if not upload_path.exists():
             upload_path.write_bytes(data)
-        with Image.open(io.BytesIO(data)) as image:
-            image_base64, detections = detect_image(image.convert("RGB"))
+        image_base64, detections = detect_image(image)
         output_path = OUTPUTS_2D_DIR / f"{upload_path.stem}_annotated.jpg"
         output_path.write_bytes(base64.b64decode(image_base64))
         return DetectionResult(
