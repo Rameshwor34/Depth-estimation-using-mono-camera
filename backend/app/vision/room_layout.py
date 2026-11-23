@@ -221,10 +221,31 @@ def diagnose_vertical_wall_planes(
     """
     if set(views) != set(EXPECTED_DIRECTIONS) or set(depth_maps) != set(EXPECTED_DIRECTIONS):
         raise ValueError("Wall-plane diagnostics require all six panorama directions")
-    if isinstance(stride, bool) or stride < 1:
-        raise ValueError("stride must be a positive integer")
-    if max_fit_points < 3 or ransac_iterations < 1 or max_planes < 1:
-        raise ValueError("Plane fitting limits must be positive")
+
+    if (
+        isinstance(fov_degrees, (bool, np.bool_))
+        or not np.isscalar(fov_degrees)
+        or not np.isfinite(fov_degrees)
+        or not 0.0 < fov_degrees < 180.0
+    ):
+        raise ValueError("fov_degrees must be finite and between 0 and 180 degrees")
+
+    integer_limits = {
+        "stride": (stride, 1),
+        "max_fit_points": (max_fit_points, 3),
+        "ransac_iterations": (ransac_iterations, 1),
+        "max_planes": (max_planes, 1),
+    }
+    for name, (value, minimum) in integer_limits.items():
+        if (
+            isinstance(value, (bool, np.bool_))
+            or not isinstance(value, (int, np.integer))
+            or value < minimum
+        ):
+            raise ValueError(
+                f"{name} must be an integer greater than or equal to {minimum}"
+            )
+
     if not np.isfinite(inlier_threshold_m) or inlier_threshold_m <= 0:
         raise ValueError("inlier_threshold_m must be positive and finite")
 
