@@ -96,7 +96,7 @@ def stitch_layered_surface_mesh(
     if not any(np.isfinite(depth).any() for depth in background_depths.values()):
         return points, colors, triangles, welded
     try:
-        back_points, back_colors, back_triangles, _ = stitch_surface_mesh(
+        back_points, back_colors, back_triangles, back_welded = stitch_surface_mesh(
             background_views, background_depths, stride=stride
         )
     except ValueError:
@@ -105,7 +105,7 @@ def stitch_layered_surface_mesh(
         np.concatenate((points, back_points)),
         np.concatenate((colors, back_colors)),
         np.concatenate((triangles, back_triangles + len(points))).astype(np.int32),
-        welded,
+        welded + back_welded,
     )
 
 
