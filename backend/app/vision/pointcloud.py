@@ -26,6 +26,106 @@ FACE_SEAMS = (
 )
 
 
+def _validated_rgb_colors(colors: np.ndarray) -> np.ndarray:
+    """Validate real numeric RGB channels and return uint8 values."""
+    values = np.asarray(colors)
+
+    if values.dtype.kind not in "iuf":
+        raise ValueError("colors must contain real numeric RGB channels")
+
+    if values.dtype.kind == "f":
+        if (
+            not np.isfinite(values).all()
+            or np.any(values < 0)
+            or np.any(values > 255)
+            or not np.equal(values, np.floor(values)).all()
+        ):
+            raise ValueError(
+                "colors must contain integer RGB channels in the range 0-255"
+            )
+    elif np.any(values < 0) or np.any(values > 255):
+        raise ValueError(
+            "colors must contain integer RGB channels in the range 0-255"
+        )
+
+    return values.astype(np.uint8)
+
+
+def _validated_triangle_indices(
+    triangles: np.ndarray,
+    vertex_count: int,
+    *,
+    max_index: int,
+    output_dtype: np.dtype,
+) -> np.ndarray:
+    """Validate real integral triangle indices before converting their dtype."""
+    values = np.asarray(triangles)
+
+    if values.ndim != 2 or values.shape[1] != 3:
+        raise ValueError("triangles must have shape (M, 3)")
+
+    if values.dtype.kind not in "iuf":
+        raise ValueError("triangle indices must be real numeric values")
+
+    if values.dtype.kind == "f":
+        if (
+            not np.isfinite(values).all()
+            or not np.equal(values, np.floor(values)).all()
+        ):
+            raise ValueError("triangle indices must be finite integers")
+
+    if (
+        np.any(values < 0)
+        or np.any(values >= vertex_count)
+        or np.any(values > max_index)
+    ):
+        raise ValueError(
+            "triangle indices are outside the vertex array or index range"
+        )
+
+    return values.astype(output_dtype)
+
+
+def _validate_positive_integer(value: int, name: str) -> None:
+    """Reject Boolean and non-integral values for count parameters."""
+    if (
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        or value < 1
+    ):
+        raise ValueError(f"{name} must be a positive integer")
+
+
+def _validated_depth_map(depth_map: np.ndarray, direction: str) -> np.ndarray:
+    """Convert a real numeric depth map to float32 and require non-empty 2D data."""
+    try:
+        values = np.asarray(depth_map)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Depth map for {direction} must be a non-empty 2D real numeric array"
+        ) from exc
+
+    if values.dtype.kind not in "iuf":
+        raise ValueError(
+            f"Depth map for {direction} must contain real numeric values"
+        )
+
+    try:
+        with np.errstate(over="ignore", invalid="ignore"):
+            depth = values.astype(np.float32, copy=False)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Depth map for {direction} must be a non-empty 2D real numeric array"
+        ) from exc
+
+    if depth.ndim != 2 or depth.shape[0] == 0 or depth.shape[1] == 0:
+        raise ValueError(
+            f"Depth map for {direction} must be a non-empty 2D array"
+        )
+
+    return depth
+
+
 def _face_edge(array: np.ndarray, side: str) -> np.ndarray:
     """Extract one edge from a sampled face grid."""
     return {
@@ -59,18 +159,20 @@ def align_depth_maps(
     directions = ["front", "right", "back", "left", "up", "down"]
     if set(depth_maps) != set(directions):
         raise ValueError("Depth maps must contain all six panorama directions")
-    if stride < 1 or isinstance(stride, bool):
-        raise ValueError("stride must be a positive integer")
+    _validate_positive_integer(stride, "stride")
     if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
-    if bins_per_edge < 1 or gradient_damping < 0:
-        raise ValueError("bins_per_edge must be positive and gradient_damping non-negative")
+    _validate_positive_integer(bins_per_edge, "bins_per_edge")
+    if not np.isfinite(gradient_damping) or gradient_damping < 0:
+        raise ValueError("gradient_damping must be finite and non-negative")
+    if not np.isfinite(side_vertical_damping) or side_vertical_damping < 0:
+        raise ValueError("side_vertical_damping must be finite and non-negative")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
     radial_grids: dict[str, np.ndarray] = {}
     coordinate_grids: dict[str, tuple[np.ndarray, np.ndarray]] = {}
     for direction in directions:
-        full = np.asarray(depth_maps[direction], dtype=np.float32)
+        full = _validated_depth_map(depth_maps[direction], direction)
         rows = np.arange(0, full.shape[0], stride, dtype=np.float32)
         columns = np.arange(0, full.shape[1], stride, dtype=np.float32)
         u, v = np.meshgrid(
@@ -133,7 +235,7 @@ def align_depth_maps(
 
     aligned: dict[str, np.ndarray] = {}
     for index, direction in enumerate(directions):
-        full = np.asarray(depth_maps[direction], dtype=np.float32)
+        full = _validated_depth_map(depth_maps[direction], direction)
         u, v = np.meshgrid(
             2.0 * (np.arange(full.shape[1], dtype=np.float32) + 0.5) / full.shape[1] - 1.0,
             1.0 - 2.0 * (np.arange(full.shape[0], dtype=np.float32) + 0.5) / full.shape[0],
@@ -162,8 +264,7 @@ def stitch_point_cloud(
     """
     if set(views) != set(depth_maps):
         raise ValueError("RGB views and depth maps must have matching directions")
-    if isinstance(stride, bool) or stride < 1:
-        raise ValueError("stride must be a positive integer")
+    _validate_positive_integer(stride, "stride")
     if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
     if not np.isfinite(max_depth_m) or max_depth_m <= 0:
@@ -175,7 +276,7 @@ def stitch_point_cloud(
 
     for direction, image in views.items():
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
-        depth = np.asarray(depth_maps[direction], dtype=np.float32)
+        depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
         if (height, width) != rgb.shape[:2]:
             raise ValueError(f"Depth and RGB dimensions do not match for {direction}")
@@ -268,7 +369,7 @@ def build_dense_point_cloud(
     removed = 0
     for direction, image in views.items():
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
-        depth = np.asarray(depth_maps[direction], dtype=np.float32)
+        depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
         if (height, width) != rgb.shape[:2]:
             raise ValueError(f"Depth and RGB dimensions do not match for {direction}")
@@ -288,7 +389,23 @@ def build_dense_point_cloud(
         grid = depth[..., None] * (
             forward + x[..., None] * camera_right + y[..., None] * camera_up
         )
-        along_rows, along_columns = np.gradient(grid, axis=(0, 1))
+        if height >= 2:
+            along_rows = np.gradient(grid, axis=0)
+        else:
+            along_rows = (
+                depth[..., None]
+                * (-2.0 * tangent / height)
+                * camera_up
+            )
+
+        if width >= 2:
+            along_columns = np.gradient(grid, axis=1)
+        else:
+            along_columns = (
+                depth[..., None]
+                * (2.0 * tangent / width)
+                * camera_right
+            )
         normals = np.cross(along_columns, along_rows)
         normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
         facing_away = np.sum(normals * grid, axis=2) > 0
@@ -312,11 +429,12 @@ def save_ply(
 ) -> int:
     """Write an XYZRGB (optionally with normals) binary PLY and return its vertex count."""
     points = np.asarray(points, dtype=np.float32)
-    colors = np.asarray(colors, dtype=np.uint8)
+    colors = np.asarray(colors)
     if points.ndim != 2 or points.shape[1] != 3:
         raise ValueError("points must have shape (N, 3)")
     if colors.shape != points.shape:
         raise ValueError("colors must have shape (N, 3) to match points")
+    colors = _validated_rgb_colors(colors)
     if normals is not None:
         normals = np.asarray(normals, dtype=np.float32)
         if normals.shape != points.shape or not np.isfinite(normals).all():
@@ -381,14 +499,20 @@ def stitch_surface_mesh(
     """
     if set(views) != set(depth_maps):
         raise ValueError("RGB views and depth maps must have matching directions")
-    if isinstance(stride, bool) or stride < 1:
-        raise ValueError("stride must be a positive integer")
+    _validate_positive_integer(stride, "stride")
     if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
     if not np.isfinite(max_depth_m) or max_depth_m <= 0:
         raise ValueError("max_depth_m must be positive and finite")
     if not np.isfinite(max_neighbor_jump) or max_neighbor_jump <= 0:
         raise ValueError("max_neighbor_jump must be positive and finite")
+    if not np.isfinite(seam_tolerance_m) or seam_tolerance_m < 0:
+        raise ValueError("seam_tolerance_m must be finite and non-negative")
+    if not np.isfinite(seam_tolerance_ratio) or seam_tolerance_ratio < 0:
+        raise ValueError("seam_tolerance_ratio must be finite and non-negative")
+    # Positive infinity is intentionally supported by comparison scripts.
+    if np.isnan(max_stretch) or max_stretch <= 0:
+        raise ValueError("max_stretch must be positive and not NaN")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
     point_parts: list[np.ndarray] = []
@@ -399,7 +523,7 @@ def stitch_surface_mesh(
 
     for direction, image in views.items():
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
-        depth = np.asarray(depth_maps[direction], dtype=np.float32)
+        depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
         if (height, width) != rgb.shape[:2]:
             raise ValueError(f"Depth and RGB dimensions do not match for {direction}")
@@ -595,14 +719,19 @@ def save_mesh_ply(
 ) -> tuple[int, int]:
     """Write an indexed colored triangle mesh as a binary little-endian PLY."""
     points = np.asarray(points, dtype=np.float32)
-    colors = np.asarray(colors, dtype=np.uint8)
-    triangles = np.asarray(triangles, dtype=np.int32)
+    colors = np.asarray(colors)
+    triangles = np.asarray(triangles)
     if points.ndim != 2 or points.shape[1] != 3:
         raise ValueError("points must have shape (N, 3)")
     if colors.shape != points.shape:
         raise ValueError("colors must have shape (N, 3) to match points")
-    if triangles.ndim != 2 or triangles.shape[1] != 3:
-        raise ValueError("triangles must have shape (M, 3)")
+    colors = _validated_rgb_colors(colors)
+    triangles = _validated_triangle_indices(
+        triangles,
+        len(points),
+        max_index=np.iinfo(np.int32).max,
+        output_dtype=np.int32,
+    )
     if len(points) == 0 or len(triangles) == 0:
         raise ValueError("a surface mesh requires vertices and triangles")
     if not np.isfinite(points).all():
@@ -658,8 +787,7 @@ def preview_point_cloud(
     max_points: int = 6000,
 ) -> dict[str, list]:
     """Return a bounded-size colored point sample suitable for Plotly."""
-    if max_points < 1:
-        raise ValueError("max_points must be positive")
+    _validate_positive_integer(max_points, "max_points")
     if len(points) != len(colors):
         raise ValueError("points and colors must contain the same number of items")
     # Regularly sampling the flattened face grids creates visible stripes. A
@@ -688,12 +816,17 @@ def preview_surface_mesh(
     max_triangles: int = 100000,
 ) -> dict[str, list]:
     """Return a compact indexed sample of mesh triangles for a web viewer."""
-    if max_triangles < 1:
-        raise ValueError("max_triangles must be positive")
+    _validate_positive_integer(max_triangles, "max_triangles")
     if len(points) != len(colors):
         raise ValueError("points and colors must contain the same number of items")
     if len(triangles) == 0:
         raise ValueError("mesh preview requires at least one triangle")
+    triangles = _validated_triangle_indices(
+        triangles,
+        len(points),
+        max_index=np.iinfo(np.int64).max,
+        output_dtype=np.int64,
+    )
 
     face_indices = np.linspace(
         0,

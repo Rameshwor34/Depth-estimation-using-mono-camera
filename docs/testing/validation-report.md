@@ -1,0 +1,181 @@
+# Validation Report
+
+## 1. Validation snapshot
+
+- Date: 2026-11-22
+- Project: DepthRoom
+- Branch: main
+- Validation scope: upload-hardening milestone
+- Environment: Windows, project virtual environment, Python 3.12.10
+
+This report records the observed local validation results for the
+upload-hardening changes. It is a historical snapshot, not a claim
+that the entire project is production-ready.
+
+## 2. Automated test results
+
+| Test suite | Result |
+|---|---:|
+| Backend tests | 23 passed |
+| EXIF tests | 36 passed |
+| Total | 59 passed |
+
+The combined regression run collected 59 tests and completed
+successfully in 9.27 seconds on 2026-11-22.
+
+The successful upload persistence test was also run independently:
+1 passed. It verifies that the original upload is saved byte-for-byte
+and that the annotated output is created in isolated temporary
+directories. At the time of that independent test, the runtime data directory remained free of generated
+test files.
+
+A subsequent combined regression run on 2026-11-22 also passed all
+59 tests in 8.91 seconds. The four successful upload test cases were
+verified independently after introducing a shared temporary storage
+helper: 4 passed.
+
+The final runtime storage audit confirmed that all four directories
+(uploads, outputs_2d, outputs_3d, and temp) contained only
+their tracked .gitkeep files. No generated test artifacts remained
+in the repository data directories.
+
+The successful upload persistence test verifies that the original
+upload is saved byte-for-byte and that the annotated output is
+created in isolated temporary directories.
+
+The final corrected integrity audit on 2026-11-22 also passed
+all 59 tests, completing in 9.09 seconds. Python syntax compilation,
+dependency consistency, runtime storage cleanliness, and Git diff
+checks also passed during that audit.
+## 3. Additional checks
+
+| Check | Result |
+|---|---|
+| Python syntax compilation | Passed |
+| `pip check` | No broken requirements |
+| `git diff --check` | Passed |
+
+The backend test run emitted one Starlette deprecation warning:
+using HTTPX with `starlette.testclient` is deprecated in the installed
+Starlette version. The warning did not fail the test suite.
+
+The warning remains a separate compatibility investigation. No
+dependency migration was performed as part of upload hardening.
+
+## 4. Upload-hardening scope
+
+The verified changes cover the three image-upload endpoints:
+
+- `POST /api/analyze`
+- `POST /api/panorama/project`
+- `POST /api/panorama/analyze`
+
+The shared upload reader enforces the configured application-level
+read limit. The image decoder checks the actual format, fully loads
+the image, and converts it to RGB before processing.
+
+## 5. Git state at the time of validation
+
+The work was performed on the `main` branch, tracking `origin/main`.
+
+The upload-hardening source changes were not committed at the time
+this report was prepared.
+
+The documentation and `.gitattributes` additions are also intended
+to remain uncommitted until the complete change set has been reviewed.
+
+## 6. Limitations and outstanding validation at original upload-hardening baseline
+
+This section preserves the limitations recorded for the original upload-hardening snapshot. Subsequent validation is documented in the final results section below.
+
+These results do not establish:
+
+- Production readiness or complete security assurance.
+- A network-level or reverse-proxy request-body limit; only the
+  application-level ASGI middleware has been locally validated.
+- Safety under concurrent large uploads.
+- Docker Python 3.11 runtime compatibility.
+- Successful inference with every production checkpoint.
+- Representative real-world reconstruction quality.
+- Performance improvements under a controlled benchmark.
+
+These areas require dedicated tests or measurements before they can
+be reported as validated.
+
+## 7. Report status
+
+Historical validation snapshot for the upload-hardening milestone.
+Subsequent changes must receive their own regression results and
+should update the engineering records with dated evidence.
+
+## 8. Follow-up validation — request-body middleware
+
+**Date:** 2026-11-22
+
+A subsequent application-level request-body guard was added for the
+three upload POST routes. Its configured request limit is the per-file
+`MAX_UPLOAD_BYTES` value plus a 64 KiB multipart-overhead allowance.
+
+The middleware regression suite passed all 11 tests. The complete backend
+suite subsequently passed all 179 tests in 9.30 seconds. `git diff --check`
+also passed.
+
+The backend run emitted one Starlette deprecation warning concerning
+HTTPX integration with `starlette.testclient`. No dependency migration
+was performed.
+
+This follow-up verifies local ASGI middleware behavior. It does not
+establish network-ingress or reverse-proxy limits, concurrent-upload
+safety, Docker Python 3.11 compatibility, or production deployment
+readiness. The original sections above remain the historical
+upload-hardening validation snapshot.
+
+## Final validation results — 2026-11-22
+
+This section records the final regression results after the point-cloud
+parametrization restoration and singleton-dimension normal fallback. Earlier
+validation sections, including the original 59-test upload-hardening snapshot,
+are retained as historical records.
+
+### Host Python 3.12
+
+| Validation | Result |
+|---|---:|
+| Point-cloud suite | 145 passed |
+| Backend suite | 179 passed |
+| Backend plus EXIF suite | 223 passed |
+
+The latest combined backend and EXIF run completed in 18.56 seconds. One
+non-blocking Starlette deprecation warning was reported.
+
+### Docker Python 3.11
+
+| Validation | Result |
+|---|---:|
+| Backend plus EXIF suite | 223 passed |
+
+The run completed in 13.13 seconds using the `depthroom:py311-audit` image
+(Python 3.11.18). The repository mount was read-only. EXIF output used a
+separate temporary writable mount, which was cleaned after the run.
+
+### Repository and environment checks
+
+- `git diff --check` passed during the repository integrity audit.
+- The point-cloud test restoration retained CRLF line endings and its audited
+  SHA-256 was
+  `e9e9b1f5912e2726f6b0210e4341ae582e50c3107aeb2b3548006344f4c362e7`.
+- The Docker container reported `torch.cuda.is_available() == False`;
+  GPU passthrough was not validated.
+- The Docker image uses `opencv-python-headless`, while Ultralytics package
+  metadata declares `opencv-python`. The `cv2` import and regression suite
+  passed; the metadata difference remains documented as a compatibility note.
+
+### Scope of the evidence
+
+These results establish passing application-level regression suites in the
+specified host and Docker Python environments. They do not establish GPU
+execution, reverse-proxy or external network-ingress limits, concurrent-upload
+safety, or production deployment readiness.
+
+No staging, commit, push, branch change, or Git history modification was
+performed for this documentation update.

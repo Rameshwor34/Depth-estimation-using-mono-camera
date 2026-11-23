@@ -3,11 +3,16 @@
 from fastapi import FastAPI
 
 from app.api.routes import router
-from app.core.config import ensure_storage_directories
+from app.core.config import MAX_REQUEST_BODY_BYTES, ensure_storage_directories
+from app.middleware import RequestBodyLimitMiddleware
 
 ensure_storage_directories()
 
 app = FastAPI(title="DepthRoom API", version="0.1.0")
+app.add_middleware(
+    RequestBodyLimitMiddleware,
+    max_bytes=MAX_REQUEST_BODY_BYTES,
+)
 app.include_router(router)
 
 
