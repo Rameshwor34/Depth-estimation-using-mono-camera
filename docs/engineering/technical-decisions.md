@@ -1,0 +1,147 @@
+# Technical Decisions
+
+This document records implementation decisions and their rationale.
+Decisions may be revisited when new test results or deployment evidence
+justify a change.
+
+---
+
+## TD-001 — Centralize upload reading and image decoding
+
+**Decision:** Use shared `_read_upload` and `_decode_uploaded_image`
+helpers for all image-upload endpoints.
+
+**Rationale:** Consistent validation reduces duplicated logic and makes
+the upload behavior easier to test and maintain.
+
+**Trade-off:** These helpers enforce per-file validation. They are
+complemented by the application-level ASGI request-body guard documented
+in TD-009. Neither mechanism replaces network-ingress or reverse-proxy
+controls.
+
+## TD-002 — Read one byte beyond the configured upload limit
+
+**Decision:** Read at most `MAX_UPLOAD_BYTES + 1` bytes.
+
+**Rationale:** Reading one extra byte distinguishes a file exactly at
+the configured limit from one that exceeds it, without reading the
+entire oversized file into the helper's byte buffer.
+
+**Behavior:** Empty files are rejected. Files larger than the configured
+limit receive HTTP 413.
+
+## TD-003 — Validate both declared MIME type and decoded format
+
+**Decision:** Accept only the configured JPEG and PNG MIME types, and
+verify that Pillow identifies the corresponding actual image format.
+
+**Rationale:** A client-provided MIME type alone does not establish the
+format of the uploaded content.
+
+## TD-004 — Fully decode images before downstream processing
+
+**Decision:** Load the image before passing it to inference or panorama
+processing, then convert it to RGB.
+
+**Rationale:** This surfaces many malformed or truncated image errors
+during validation rather than later in the processing pipeline.
+
+## TD-005 — Treat Pillow decompression-bomb warnings as errors
+
+**Decision:** Elevate `Image.DecompressionBombWarning` to an exception
+within the image-decoding operation.
+
+**Rationale:** Images with excessive decoded dimensions should not
+silently proceed through the normal processing path.
+
+**Limitation:** This is not a complete image-decoder resource-governance
+or request-concurrency strategy.
+
+## TD-006 — Validate before persisting uploaded image bytes
+
+**Decision:** The `/api/analyze` endpoint validates and decodes the
+uploaded image before saving its original bytes.
+
+**Rationale:** Invalid image content should not be persisted as an
+accepted upload.
+
+## TD-007 — Keep repository line-ending rules local to the repository
+
+**Decision:** Add a repository `.gitattributes` file rather than
+changing the user's global Git configuration.
+
+**Rationale:** Repository behavior should be reproducible without
+altering unrelated projects on the machine.
+
+**Status:** Initial text and binary-file classification rules added.
+Their impact on existing tracked files must be reviewed before staging.
+
+## TD-008 — Separate engineering records from product documentation
+
+**Decision:** Keep implementation history, technical decisions, test
+strategy, and validation evidence under `docs/`. Keep the root README
+focused on explaining the project, setup, usage, architecture, and
+limitations to users and contributors.
+
+**Rationale:** This keeps the product overview readable while preserving
+the engineering evidence needed to understand the modernization work.
+
+## TD-009 — Enforce request-body limits before multipart processing
+
+**Decision:** Register `RequestBodyLimitMiddleware` for the three image
+upload POST routes.
+
+**Configuration:**
+
+- `MAX_UPLOAD_BYTES` defaults to 100 MiB and remains the per-file limit.
+- `MULTIPART_OVERHEAD_BYTES` adds a fixed 64 KiB allowance for multipart
+  framing and form data.
+- `MAX_REQUEST_BODY_BYTES` is the sum used by the middleware.
+
+**Rationale:** A bounded file read alone does not constrain the complete
+HTTP request body consumed by multipart parsing. The middleware counts
+streamed request bytes and rejects requests exceeding the body limit.
+
+**Trade-off:** The middleware is application-level protection for the
+configured routes. It does not configure a network server or reverse
+proxy, and it does not establish upload-concurrency safety. The multipart
+allowance must be revisited if request structure becomes more complex.
+
+## TD-010 — Point-cloud normals for singleton image dimensions
+
+**Date:** 2026-11-22
+**Status:** Implemented and regression-tested
+
+### Context
+
+`numpy.gradient` cannot estimate a derivative along an axis containing only
+one sample. Point-cloud construction must nevertheless handle depth maps
+whose height or width is one pixel.
+
+### Decision
+
+Use the regular numerical gradient on each axis with at least two samples.
+For an axis of length one, calculate the corresponding tangent from the
+camera-ray geometry and the depth values, using the local constant-depth
+assumption along that axis.
+
+The existing normal cross-product, normalization, and inward-facing
+orientation correction are retained.
+
+### Consequences and limitations
+
+- Singleton-height and singleton-width depth maps no longer fail solely
+  because a gradient is requested along an undersized axis.
+- The fallback provides a geometric tangent under a locally constant-depth
+  assumption; it cannot infer the missing depth derivative.
+- Consequently, normals for singleton dimensions remain an approximation
+  where depth would otherwise vary along the unobserved dimension.
+- Regression coverage includes the singleton-dimension cases across all six
+  projected faces.
+
+### Verification
+
+The point-cloud suite collected and passed 145 cases under host Python 3.12.
+The latest full backend plus EXIF suite passed 223 cases under host Python 3.12
+and 223 cases under Docker Python 3.11. The runs completed in 18.56 seconds
+(host) and 13.13 seconds (Docker).
