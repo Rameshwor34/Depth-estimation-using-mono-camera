@@ -1,0 +1,17 @@
+# Detect and normalize text files in the Git index.
+* text=auto
+
+# Preserve binary assets without text conversion.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.pth binary
+*.pt binary
+*.onnx binary
+*.npy binary
+*.npz binary
+*.ply binary
