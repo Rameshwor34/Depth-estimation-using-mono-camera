@@ -1,6 +1,7 @@
 """HTTP endpoints for panorama projection and YOLO image detection."""
 
 import io
+import shutil
 import base64
 import warnings
 from pathlib import Path
@@ -192,6 +193,13 @@ async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionRe
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (OSError, ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=f"Panorama projection failed: {exc}") from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Panorama projection failed.",
+        ) from exc
 
 
 @router.post("/panorama/analyze", response_model=PanoramaAnalysisResult)
@@ -200,6 +208,10 @@ async def analyze_panorama(
     room_height_m: float = Form(2.6, ge=2.0, le=5.0),
 ) -> PanoramaAnalysisResult:
     """Project a panorama, then run object detection and metric depth per view."""
+    created_artifacts: list[Path] = []
+    diagnostic_parent: Path | None = None
+    diagnostic_parent_preexisting = False
+    completed = False
     try:
         data = await _read_upload(file)
         filename = Path(file.filename or "panorama.jpg").name
@@ -223,6 +235,8 @@ async def analyze_panorama(
         diagnostic_dir = OUTPUTS_3D_DIR / "face_diagnostics" / (
             f"{Path(filename).stem}_{diagnostic_id}"
         )
+        diagnostic_parent = diagnostic_dir.parent
+        diagnostic_parent_preexisting = diagnostic_parent.exists()
         room_layout_diagnostics["face_diagnostics"] = save_face_diagnostics(
             views,
             raw_depth_maps,
@@ -230,6 +244,7 @@ async def analyze_panorama(
             diagnostic_dir,
             stride=3,
         )
+        created_artifacts.append(diagnostic_dir)
         detections_by_direction = {
             face.direction: face.detections for face in faces
         }
@@ -255,9 +270,15 @@ async def analyze_panorama(
         cloud_points, cloud_colors, cloud_normals = reconstruction["point_cloud"]
         cloud_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_point_cloud.ply"
         cloud_path = OUTPUTS_3D_DIR / cloud_filename
+        if cloud_path.exists():
+            raise RuntimeError("Generated point-cloud filename already exists")
+        created_artifacts.append(cloud_path)
         point_count = save_ply(cloud_points, cloud_colors, cloud_path, normals=cloud_normals)
         mesh_filename = f"{Path(filename).stem}_{uuid4().hex[:8]}_surface_mesh.ply"
         mesh_path = OUTPUTS_3D_DIR / mesh_filename
+        if mesh_path.exists():
+            raise RuntimeError("Generated surface-mesh filename already exists")
+        created_artifacts.append(mesh_path)
         mesh_vertex_count, triangle_count = save_mesh_ply(
             points,
             colors,
@@ -267,7 +288,7 @@ async def analyze_panorama(
         # Subsampling triangles leaves a hatched pattern of holes; a coarser
         # complete grid fits the web preview budget instead.
         preview_points, preview_colors, preview_triangles, _ = reconstruction["preview_mesh"]
-        return PanoramaAnalysisResult(
+        result = PanoramaAnalysisResult(
             filename=filename,
             faces=faces,
             point_cloud_filename=cloud_filename,
@@ -287,10 +308,37 @@ async def analyze_panorama(
             seam_vertices_welded=welded_count,
             room_layout_diagnostics=room_layout_diagnostics,
         )
+        completed = True
+        return result
+    except HTTPException:
+        raise
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (OSError, ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=500, detail=f"Panorama analysis failed: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Panorama analysis failed.",
+        ) from exc
+
+    finally:
+        if not completed:
+            for artifact_path in reversed(created_artifacts):
+                if artifact_path.is_dir():
+                    shutil.rmtree(artifact_path, ignore_errors=True)
+                else:
+                    try:
+                        artifact_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+
+            if diagnostic_parent is not None and not diagnostic_parent_preexisting:
+                try:
+                    diagnostic_parent.rmdir()
+                except OSError:
+                    # Keep it if another request has populated or is using it.
+                    pass
 
 
 @router.get("/pointcloud/{filename}", tags=["reconstruction"])
@@ -310,22 +358,51 @@ def download_point_cloud(filename: str) -> FileResponse:
 @router.post("/analyze", response_model=DetectionResult)
 async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
     """Save an uploaded image, run YOLO, and return annotated detections."""
+    created_upload_path: Path | None = None
+    temporary_output_path: Path | None = None
+    completed = False
+
     try:
         data = await _read_upload(file)
         filename = Path(file.filename or "image.jpg").name
         image = _decode_uploaded_image(data, file.content_type)
-        upload_path = UPLOADS_DIR / filename
-        if not upload_path.exists():
-            upload_path.write_bytes(data)
         image_base64, detections = detect_image(image)
-        output_path = OUTPUTS_2D_DIR / f"{upload_path.stem}_annotated.jpg"
-        output_path.write_bytes(base64.b64decode(image_base64))
-        return DetectionResult(
+        result = DetectionResult(
             filename=filename,
             annotated_image=image_base64,
             detections=detections,
         )
+
+        upload_path = UPLOADS_DIR / filename
+        if not upload_path.exists():
+            created_upload_path = upload_path
+            upload_path.write_bytes(data)
+
+        output_path = OUTPUTS_2D_DIR / f"{upload_path.stem}_annotated.jpg"
+        temporary_output_path = OUTPUTS_2D_DIR / (
+            f".{output_path.name}.{uuid4().hex}.tmp"
+        )
+        temporary_output_path.write_bytes(base64.b64decode(image_base64))
+        temporary_output_path.replace(output_path)
+        temporary_output_path = None
+        completed = True
+        return result
+    except HTTPException:
+        raise
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except (OSError, ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=500, detail=f"YOLO processing failed: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="YOLO processing failed.",
+        ) from exc
+    finally:
+        if not completed:
+            for artifact_path in (temporary_output_path, created_upload_path):
+                if artifact_path is not None:
+                    try:
+                        artifact_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass

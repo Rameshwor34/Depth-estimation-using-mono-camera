@@ -2,7 +2,9 @@
 
 import asyncio
 from io import BytesIO
+from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -65,6 +67,200 @@ def test_analyze_returns_annotated_image_and_detections(monkeypatch, tmp_path) -
     assert response.json()["detections"][0]["label"] == "person"
     assert (uploads_dir / "sample.png").read_bytes() == image_data
     assert (outputs_dir / "sample_annotated.jpg").is_file()
+
+
+
+def test_invalid_detection_result_preserves_existing_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_payload = b"previous valid annotated image"
+    existing_output = outputs_dir / "invalid_detection_annotated.jpg"
+    existing_output.write_bytes(original_payload)
+
+    monkeypatch.setattr(
+        routes,
+        "detect_image",
+        lambda image: (
+            "encoded-image",
+            [{"label": "person", "confidence": 1.5, "box": [1, 2, 3, 4]}],
+        ),
+    )
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("invalid_detection.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert existing_output.read_bytes() == original_payload
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == [existing_output]
+
+
+def test_yolo_failure_does_not_leave_partial_upload_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    def fail_detection(image):
+        raise RuntimeError("Simulated model inference failure")
+
+    monkeypatch.setattr(routes, "detect_image", fail_detection)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("failure.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
+
+def test_annotated_output_write_failure_removes_new_upload(
+    monkeypatch, tmp_path
+) -> None:
+    _mock_detection(monkeypatch)
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_write_bytes = Path.write_bytes
+
+    def fail_annotated_output(path, data):
+        if path.parent == outputs_dir:
+            raise OSError("Simulated annotated-output disk-write failure")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_annotated_output)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("output_failure.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
+
+
+def test_annotated_output_failure_preserves_preexisting_upload(
+    monkeypatch, tmp_path
+) -> None:
+    _mock_detection(monkeypatch)
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_payload = b"pre-existing upload must remain unchanged"
+    existing_upload = uploads_dir / "existing.png"
+    existing_upload.write_bytes(original_payload)
+
+    original_write_bytes = Path.write_bytes
+
+    def fail_annotated_output(path, data):
+        if path.parent == outputs_dir:
+            raise OSError("Simulated annotated-output disk-write failure")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", fail_annotated_output)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("existing.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert existing_upload.read_bytes() == original_payload
+    assert list(uploads_dir.iterdir()) == [existing_upload]
+    assert list(outputs_dir.iterdir()) == []
+
+
+def test_partial_annotated_output_write_is_cleaned_up(
+    monkeypatch, tmp_path
+) -> None:
+    _mock_detection(monkeypatch)
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_write_bytes = Path.write_bytes
+
+    def partially_write_annotated_output(path, data):
+        if path.parent == outputs_dir:
+            original_write_bytes(path, b"partial annotated output")
+            raise OSError("Simulated interrupted annotated-output write")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", partially_write_annotated_output)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("partial_output.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
+
+
+def test_partial_annotated_output_write_preserves_existing_output(
+    monkeypatch, tmp_path
+) -> None:
+    _mock_detection(monkeypatch)
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_payload = b"previous valid annotated image"
+    existing_output = outputs_dir / "preserve_output_annotated.jpg"
+    existing_output.write_bytes(original_payload)
+
+    original_write_bytes = Path.write_bytes
+
+    def partially_write_annotated_output(path, data):
+        if path.parent == outputs_dir and path != existing_output:
+            original_write_bytes(path, b"partial replacement")
+            raise OSError("Simulated interrupted annotated-output replacement")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", partially_write_annotated_output)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("preserve_output.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert existing_output.read_bytes() == original_payload
+    assert list(outputs_dir.iterdir()) == [existing_output]
+    assert list(uploads_dir.iterdir()) == []
+
+
+def test_partial_upload_write_is_cleaned_up(
+    monkeypatch, tmp_path
+) -> None:
+    _mock_detection(monkeypatch)
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    original_write_bytes = Path.write_bytes
+
+    def partially_write_upload(path, data):
+        if path.parent == uploads_dir:
+            original_write_bytes(path, b"partial uploaded image")
+            raise OSError("Simulated interrupted upload write")
+        return original_write_bytes(path, data)
+
+    monkeypatch.setattr(Path, "write_bytes", partially_write_upload)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("partial_upload.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
 
 
 def test_rejects_unsupported_upload_type() -> None:
@@ -217,6 +413,202 @@ def test_invalid_image_is_not_persisted(monkeypatch, tmp_path) -> None:
     assert list(tmp_path.iterdir()) == []
 
 
+
+def test_panorama_face_serialization_failure_returns_400(monkeypatch) -> None:
+    class FailingView:
+        width = 64
+        height = 64
+
+        def save(self, output, format, quality):
+            raise OSError("Simulated JPEG serialization failure")
+
+    monkeypatch.setattr(
+        routes,
+        "project_equirectangular",
+        lambda image: {"front": FailingView()},
+    )
+
+    response = client.post(
+        "/api/panorama/project",
+        files={"file": ("serialization_failure.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Panorama projection failed: Simulated JPEG serialization failure"
+    )
+
+
+def test_unexpected_projection_exception_returns_server_error(monkeypatch) -> None:
+    def fail_projection(image):
+        raise TypeError("Simulated unexpected projection failure")
+
+    monkeypatch.setattr(routes, "project_equirectangular", fail_projection)
+
+    test_client = TestClient(app, raise_server_exceptions=False)
+    response = test_client.post(
+        "/api/panorama/project",
+        files={"file": ("unexpected_failure.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Panorama projection failed."
+
+
+def test_panorama_projection_failure_returns_400(monkeypatch) -> None:
+    def fail_projection(image):
+        raise ValueError("Simulated panorama projection failure")
+
+    monkeypatch.setattr(routes, "project_equirectangular", fail_projection)
+
+    response = client.post(
+        "/api/panorama/project",
+        files={"file": ("projection_failure.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == (
+        "Panorama projection failed: Simulated panorama projection failure"
+    )
+
+
+def test_panorama_model_failure_returns_500_without_reconstruction_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    def fail_models(views):
+        raise RuntimeError("Simulated panorama model failure")
+
+    monkeypatch.setattr(routes, "_analyze_views", fail_models)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("failed_room.png", panorama, "image/png")},
+        data={"room_height_m": "2.6"},
+    )
+
+    assert response.status_code == 500
+    assert "Panorama analysis failed" in response.json()["detail"]
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_reconstruction_failure_removes_published_face_diagnostics(
+    monkeypatch, tmp_path
+) -> None:
+    def publish_fake_diagnostics(
+        views, raw_depth_maps, used_depth_maps, output_dir, *, stride=3
+    ):
+        output_dir.mkdir(parents=True)
+        (output_dir / "partial-marker.txt").write_text(
+            "diagnostics published", encoding="utf-8"
+        )
+        return {"directory": str(output_dir), "faces": {}}
+
+    def fail_reconstruction(*args, **kwargs):
+        raise RuntimeError("Simulated reconstruction failure")
+
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    monkeypatch.setattr(
+        routes, "save_face_diagnostics", publish_fake_diagnostics
+    )
+    monkeypatch.setattr(
+        routes, "reconstruct_room_surfaces", fail_reconstruction
+    )
+    monkeypatch.setattr(
+        routes,
+        "_analyze_views",
+        lambda views: (
+            [],
+            {
+                direction: np.full(
+                    (view.height, view.width), 2.0, dtype=np.float32
+                )
+                for direction, view in views.items()
+            },
+        ),
+    )
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("reconstruction_failure.png", panorama, "image/png")},
+        data={"room_height_m": "2.6"},
+    )
+
+    assert response.status_code == 500
+    assert "Panorama analysis failed" in response.json()["detail"]
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_mesh_write_failure_removes_all_panorama_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    from test_room_shell import _box_depths
+
+    def fake_models(views):
+        depths = _box_depths(size=views["front"].width, noise=0.01)
+        faces = [
+            routes.PanoramaAnalysisFace(
+                direction=direction,
+                width=view.width,
+                height=view.height,
+                annotated_image_base64="",
+                depth_image_base64="",
+                detections=[],
+                min_depth_m=float(depths[direction].min()),
+                max_depth_m=float(depths[direction].max()),
+            )
+            for direction, view in views.items()
+        ]
+        return faces, depths
+
+    def publish_fake_diagnostics(
+        views, raw_depth_maps, used_depth_maps, output_dir, *, stride=3
+    ):
+        output_dir.mkdir(parents=True)
+        (output_dir / "diagnostics-marker.txt").write_text(
+            "published", encoding="utf-8"
+        )
+        return {"directory": str(output_dir), "faces": {}}
+
+    def fail_mesh_write(points, colors, triangles, output_path):
+        output_path.write_bytes(b"partial mesh")
+        raise OSError("Simulated mesh disk-write failure")
+
+    monkeypatch.setattr(routes, "_analyze_views", fake_models)
+    monkeypatch.setattr(
+        routes, "save_face_diagnostics", publish_fake_diagnostics
+    )
+    monkeypatch.setattr(routes, "save_mesh_ply", fail_mesh_write)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("mesh_write_failure.png", panorama, "image/png")},
+        data={"room_height_m": "2.6"},
+    )
+
+    assert response.status_code == 500
+    assert "Panorama analysis failed" in response.json()["detail"]
+    assert list(tmp_path.rglob("*")) == []
+
 def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path) -> None:
     from test_room_shell import _box_depths
 
@@ -237,7 +629,46 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
         ]
         return faces, depths
 
+    captured_depth_maps = {}
+    original_constrain = routes.constrain_depth_maps_to_room
+    original_reconstruct = routes.reconstruct_room_surfaces
+
+    def capture_constrained_depth_maps(depth_maps, **kwargs):
+        corrected, diagnostics = original_constrain(depth_maps, **kwargs)
+        captured_depth_maps["constrained"] = {
+            direction: depth.copy()
+            for direction, depth in corrected.items()
+        }
+        return corrected, diagnostics
+
+    def capture_reconstruction_inputs(
+        views,
+        depth_maps,
+        detections_by_direction,
+        **kwargs,
+    ):
+        captured_depth_maps["reconstruction"] = {
+            direction: depth.copy()
+            for direction, depth in depth_maps.items()
+        }
+        return original_reconstruct(
+            views,
+            depth_maps,
+            detections_by_direction,
+            **kwargs,
+        )
+
     monkeypatch.setattr(routes, "_analyze_views", fake_models)
+    monkeypatch.setattr(
+        routes,
+        "constrain_depth_maps_to_room",
+        capture_constrained_depth_maps,
+    )
+    monkeypatch.setattr(
+        routes,
+        "reconstruct_room_surfaces",
+        capture_reconstruction_inputs,
+    )
     monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
     panorama = BytesIO()
     Image.new("RGB", (720, 360), color=(180, 170, 160)).save(panorama, format="PNG")
@@ -252,9 +683,119 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
     assert body["surface_mesh_triangles"] > 10000
     assert body["point_cloud_points"] > 10000
     shell = body["room_layout_diagnostics"]["room_shell"]
+    directions = {"front", "right", "back", "left", "up", "down"}
+    factors = body["depth_scale_factors"]
+    diagnostics = body["room_layout_diagnostics"]
+
+    assert set(factors) == directions
+    assert set(diagnostics["vertical_depth_scale_factors"]) == directions
+    assert factors == diagnostics["vertical_depth_scale_factors"]
+    assert all(np.isfinite(value) and value > 0 for value in factors.values())
+
+    assert set(captured_depth_maps) == {"constrained", "reconstruction"}
+    assert set(captured_depth_maps["constrained"]) == directions
+    assert set(captured_depth_maps["reconstruction"]) == directions
+
+    for direction in directions:
+        np.testing.assert_array_equal(
+            captured_depth_maps["reconstruction"][direction],
+            captured_depth_maps["constrained"][direction],
+            err_msg=f"{direction} depth map changed before reconstruction",
+        )
+
     assert {plane["label"] for plane in shell["planes"]} == {"floor", "ceiling", "wall"}
     assert (tmp_path / body["surface_mesh_filename"]).is_file()
     assert (tmp_path / body["point_cloud_filename"]).is_file()
+
+
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "..\\\\outside.ply",
+        "nested\\\\outside.ply",
+        "invalid.txt",
+        "cloud.ply.exe",
+    ],
+)
+def test_pointcloud_download_rejects_invalid_filenames(
+    monkeypatch, tmp_path, filename
+) -> None:
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    response = client.get(f"/api/pointcloud/{filename}")
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid point-cloud filename."
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/pointcloud/../outside.ply",
+        "/api/pointcloud/nested/outside.ply",
+    ],
+)
+def test_pointcloud_download_rejects_multi_segment_paths(path) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 404
+
+
+def test_pointcloud_download_returns_404_for_missing_file(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    response = client.get("/api/pointcloud/missing.ply")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Point-cloud file was not found."
+
+
+def test_pointcloud_download_returns_ply_file(
+    monkeypatch, tmp_path
+) -> None:
+    filename = "room_surface_mesh.ply"
+    payload = b"ply\nformat ascii 1.0\nelement vertex 0\nend_header\n"
+    (tmp_path / filename).write_bytes(payload)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    response = client.get(f"/api/pointcloud/{filename}")
+
+    assert response.status_code == 200
+    assert response.content == payload
+    assert response.headers["content-type"] == "application/octet-stream"
+    assert filename in response.headers["content-disposition"]
+
+
+@pytest.mark.parametrize(
+    "room_height",
+    ["1.9", "5.1", "not-a-number"],
+)
+def test_panorama_analyze_rejects_invalid_room_height_before_processing(
+    monkeypatch, tmp_path, room_height
+) -> None:
+    def unexpected_model_call(views):
+        raise AssertionError("Panorama processing must not start for invalid input")
+
+    monkeypatch.setattr(routes, "_analyze_views", unexpected_model_call)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("invalid_height.png", panorama, "image/png")},
+        data={"room_height_m": room_height},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]
+    assert list(tmp_path.iterdir()) == []
 
 def test_rejects_decompression_bomb_warning(monkeypatch) -> None:
     image_data = _image_bytes().getvalue()
@@ -262,6 +803,46 @@ def test_rejects_decompression_bomb_warning(monkeypatch) -> None:
 
     with pytest.raises(InvalidUploadError):
         routes._decode_uploaded_image(image_data, "image/png")
+
+
+def test_analyze_stream_read_failure_returns_500_and_leaves_no_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    async def fail_upload_read(file):
+        raise OSError("Simulated upload stream read failure")
+
+    monkeypatch.setattr(routes, "_read_upload", fail_upload_read)
+
+    response = client.post(
+        "/api/analyze",
+        files={"file": ("endpoint_read_failure.png", b"valid-looking-upload", "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert "YOLO processing failed" in response.json()["detail"]
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
+
+
+def test_upload_is_closed_when_stream_read_fails() -> None:
+    class FailingReadStream(BytesIO):
+        def read(self, size=-1):
+            raise OSError("Simulated upload stream read failure")
+
+    stream = FailingReadStream(b"valid-looking-upload")
+    upload = UploadFile(
+        file=stream,
+        filename="read_failure.png",
+        headers=Headers({"content-type": "image/png"}),
+    )
+
+    with pytest.raises(OSError, match="Simulated upload stream read failure"):
+        asyncio.run(routes._read_upload(upload))
+
+    assert stream.closed
+    assert upload.file.closed
 
 
 def test_upload_is_closed_when_mime_validation_fails() -> None:
@@ -276,3 +857,52 @@ def test_upload_is_closed_when_mime_validation_fails() -> None:
         asyncio.run(routes._read_upload(upload))
 
     assert stream.closed
+
+def test_unexpected_image_analysis_exception_returns_sanitized_500(
+    monkeypatch, tmp_path
+) -> None:
+    uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
+
+    def fail_detection(image):
+        raise TypeError("Simulated unexpected detection failure")
+
+    monkeypatch.setattr(routes, "detect_image", fail_detection)
+
+    test_client = TestClient(app, raise_server_exceptions=False)
+    response = test_client.post(
+        "/api/analyze",
+        files={"file": ("unexpected_detection.png", _image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "YOLO processing failed."
+    assert list(uploads_dir.iterdir()) == []
+    assert list(outputs_dir.iterdir()) == []
+
+
+def test_unexpected_panorama_analysis_exception_returns_sanitized_500(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    def fail_projection(image):
+        raise TypeError("Simulated unexpected panorama failure")
+
+    monkeypatch.setattr(routes, "project_equirectangular", fail_projection)
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    test_client = TestClient(app, raise_server_exceptions=False)
+    response = test_client.post(
+        "/api/panorama/analyze",
+        files={"file": ("unexpected_panorama.png", panorama, "image/png")},
+        data={"room_height_m": "2.6"},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Panorama analysis failed."
+    assert list(tmp_path.iterdir()) == []
