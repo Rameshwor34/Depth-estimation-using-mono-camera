@@ -257,7 +257,7 @@ def test_room_constraint_preserves_seam_alignment_when_applying_global_scale():
     assert diagnostics["estimated_room_height_m"] == pytest.approx(2.6)
     assert after < before * 0.1
 
-    global_scale = diagnostics["global_room_scale"]
+    global_scale = diagnostics["global_room_scale_exact"]
     assert global_scale > 0
     for direction in EXPECTED_DIRECTIONS:
         assert corrected[direction].shape == depths[direction].shape
@@ -266,7 +266,7 @@ def test_room_constraint_preserves_seam_alignment_when_applying_global_scale():
         np.testing.assert_allclose(
             corrected[direction],
             aligned[direction] * global_scale,
-            rtol=1e-4,  # global_room_scale is reported rounded to 4 decimals
+            rtol=1e-5,
             atol=1e-6,
         )
         np.testing.assert_array_equal(depths[direction], originals[direction])

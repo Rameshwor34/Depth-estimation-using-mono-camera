@@ -129,6 +129,7 @@ def constrain_depth_maps_to_room(
             for direction, scale in seam_scale_factors.items()
         },
         "global_room_scale": round(global_room_scale, 4),
+        "global_room_scale_exact": float(global_room_scale),
         "vertical_depth_scale_factors": {
             direction: round(float(seam_scale_factors[direction] * global_room_scale), 4)
             for direction in EXPECTED_DIRECTIONS
