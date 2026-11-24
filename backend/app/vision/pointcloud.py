@@ -97,7 +97,7 @@ def _validate_positive_integer(value: int, name: str) -> None:
 
 
 def _validated_depth_map(depth_map: np.ndarray, direction: str) -> np.ndarray:
-    """Convert a real numeric depth map to float32 and require non-empty 2D data."""
+    """Convert a real numeric depth map to float32 without losing finite values."""
     try:
         values = np.asarray(depth_map)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -110,17 +110,25 @@ def _validated_depth_map(depth_map: np.ndarray, direction: str) -> np.ndarray:
             f"Depth map for {direction} must contain real numeric values"
         )
 
-    try:
-        with np.errstate(over="ignore", invalid="ignore"):
-            depth = values.astype(np.float32, copy=False)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(
-            f"Depth map for {direction} must be a non-empty 2D real numeric array"
-        ) from exc
-
-    if depth.ndim != 2 or depth.shape[0] == 0 or depth.shape[1] == 0:
+    if values.ndim != 2 or values.shape[0] == 0 or values.shape[1] == 0:
         raise ValueError(
             f"Depth map for {direction} must be a non-empty 2D array"
+        )
+
+    try:
+        with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+            depth = values.astype(np.float32, copy=False)
+            finite_source = np.isfinite(values)
+            lost_finite_values = finite_source & ~np.isfinite(depth)
+            underflowed_values = finite_source & (values != 0) & (depth == 0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(
+            f"Depth map for {direction} must contain values representable safely as float32"
+        ) from exc
+
+    if np.any(lost_finite_values) or np.any(underflowed_values):
+        raise ValueError(
+            f"Depth map for {direction} contains finite values not representable safely as float32"
         )
 
     return depth
@@ -159,12 +167,23 @@ def align_depth_maps(
     directions = ["front", "right", "back", "left", "up", "down"]
     if set(depth_maps) != set(directions):
         raise ValueError("Depth maps must contain all six panorama directions")
+
+    face_shapes = {
+        direction: _validated_depth_map(depth_maps[direction], direction).shape
+        for direction in directions
+    }
+    if len(set(face_shapes.values())) != 1 or len(next(iter(face_shapes.values()))) != 2:
+        raise ValueError("All six depth maps must share one square shape")
+    face_shape = next(iter(face_shapes.values()))
+    if face_shape[0] != face_shape[1]:
+        raise ValueError("All six depth maps must share one square shape")
+
     _validate_positive_integer(stride, "stride")
     if not np.isfinite(fov_degrees) or not 0 < fov_degrees < 180:
         raise ValueError("fov_degrees must be between 0 and 180 degrees")
     _validate_positive_integer(bins_per_edge, "bins_per_edge")
-    if not np.isfinite(gradient_damping) or gradient_damping < 0:
-        raise ValueError("gradient_damping must be finite and non-negative")
+    if not np.isfinite(gradient_damping) or gradient_damping <= 0:
+        raise ValueError("gradient_damping must be positive and finite")
     if not np.isfinite(side_vertical_damping) or side_vertical_damping < 0:
         raise ValueError("side_vertical_damping must be finite and non-negative")
 
@@ -180,7 +199,11 @@ def align_depth_maps(
             1.0 - 2.0 * (rows + 0.5) / full.shape[0],
         )
         x, y = u * tangent, v * tangent
-        radial_grids[direction] = full[::stride, ::stride] * np.sqrt(1.0 + x * x + y * y)
+        # Promote before radial multiplication: valid float32 depths near
+        # their maximum can overflow when multiplied by the ray-length factor.
+        radial_grids[direction] = full[::stride, ::stride].astype(
+            np.float64
+        ) * np.sqrt(1.0 + x.astype(np.float64) ** 2 + y.astype(np.float64) ** 2)
         coordinate_grids[direction] = (u, v)
 
     equations: list[np.ndarray] = []
@@ -212,7 +235,12 @@ def align_depth_maps(
                 1.0, second_u[segment].mean(), second_v[segment].mean()
             )
             equations.append(row)
-            targets.append(float(np.median(np.log(second_range[segment] / first_range[segment]))))
+            # Keep ratios and logarithms in float64 as well; float32 division
+            # can overflow even when both radial ranges are finite.
+            ratio = second_range[segment].astype(np.float64) / first_range[segment].astype(
+                np.float64
+            )
+            targets.append(float(np.median(np.log(ratio))))
 
     if len(equations) < len(directions) - 1:
         raise ValueError("Too few valid shared edges to align the six depth maps")
@@ -226,14 +254,67 @@ def align_depth_maps(
         # ~3.5 deg on the sample), so only up/down may tilt along v.
         vertical_damping = gradient_damping if direction in ("up", "down") else side_vertical_damping
         damping[2 * index + 1, 3 * index + 2] = vertical_damping
-    parameters = np.linalg.lstsq(
-        np.vstack((np.stack(equations), gauge, damping)),
-        np.concatenate((targets, np.zeros(1 + len(damping)))),
-        rcond=None,
-    )[0].reshape(len(directions), 3)
-    parameters[:, 0] -= parameters[:, 0].mean()
+    design_matrix = np.vstack((np.stack(equations), gauge, damping))
+    target_vector = np.concatenate((targets, np.zeros(1 + len(damping))))
+
+    if side_vertical_damping == 0.0:
+        # With no side-face vertical damping, the seam system has one
+        # unidentifiable mode coupling the four side slopes to up/down
+        # offsets. Fix that mode symmetrically without penalizing seam fit:
+        # the four side-face vertical slopes must sum to zero.
+        parameter_count = 3 * len(directions)
+        dependent_index = 3 * directions.index("left") + 2
+        free_indices = [
+            index for index in range(parameter_count)
+            if index != dependent_index
+        ]
+        free_columns = {
+            parameter_index: column
+            for column, parameter_index in enumerate(free_indices)
+        }
+
+        transform = np.zeros(
+            (parameter_count, len(free_indices)),
+            dtype=np.float64,
+        )
+        transform[free_indices, np.arange(len(free_indices))] = 1.0
+
+        side_vertical_indices = [
+            3 * directions.index(direction) + 2
+            for direction in ("front", "right", "back")
+        ]
+        for index in side_vertical_indices:
+            transform[dependent_index, free_columns[index]] = -1.0
+
+        reduced_parameters = np.linalg.lstsq(
+            design_matrix @ transform,
+            target_vector,
+            rcond=None,
+        )[0]
+        parameters = (transform @ reduced_parameters).reshape(
+            len(directions), 3
+        )
+    else:
+        # Preserve the existing full-parameter solve whenever side-face
+        # vertical damping is positive.
+        parameters = np.linalg.lstsq(
+            design_matrix,
+            target_vector,
+            rcond=None,
+        )[0].reshape(len(directions), 3)
+    if not np.isfinite(parameters).all():
+        raise ValueError("Depth alignment produced non-finite correction parameters")
+
+    # Scale before averaging so summing large finite offsets cannot overflow.
+    offset_mean = np.sum(parameters[:, 0] / len(directions))
+    parameters[:, 0] -= offset_mean
+    if not np.isfinite(parameters).all():
+        raise ValueError("Depth alignment produced non-finite centered parameters")
 
     aligned: dict[str, np.ndarray] = {}
+    scale_factors: dict[str, float] = {}
+    float32_max = np.finfo(np.float32).max
+
     for index, direction in enumerate(directions):
         full = _validated_depth_map(depth_maps[direction], direction)
         u, v = np.meshgrid(
@@ -241,10 +322,45 @@ def align_depth_maps(
             1.0 - 2.0 * (np.arange(full.shape[0], dtype=np.float32) + 0.5) / full.shape[0],
         )
         offset, slope_u, slope_v = parameters[index]
-        aligned[direction] = (full * np.exp(offset + slope_u * u + slope_v * v)).astype(np.float32)
-    scale_factors = {
-        direction: float(np.exp(parameters[index, 0])) for index, direction in enumerate(directions)
-    }
+        log_correction = offset + slope_u * u + slope_v * v
+
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            correction = np.exp(log_correction)
+
+        if not np.isfinite(correction).all() or np.any(correction <= 0.0):
+            raise ValueError(
+                f"Depth alignment correction for {direction} is numerically unsafe"
+            )
+
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            corrected_values = full.astype(np.float64) * correction
+            corrected_float32 = corrected_values.astype(np.float32)
+
+        finite_input = np.isfinite(full)
+        if (
+            np.any(finite_input & ~np.isfinite(corrected_values))
+            or np.any(finite_input & (np.abs(corrected_values) > float32_max))
+            or np.any(finite_input & ~np.isfinite(corrected_float32))
+            or np.any(
+                finite_input
+                & (full != 0.0)
+                & (corrected_float32 == 0.0)
+            )
+        ):
+            raise ValueError(
+                f"Aligned depth map for {direction} cannot be represented safely as float32"
+            )
+
+        aligned[direction] = corrected_float32
+
+        with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+            center_scale = float(np.exp(offset))
+        if not np.isfinite(center_scale) or center_scale <= 0.0:
+            raise ValueError(
+                f"Depth alignment scale factor for {direction} is not finite and positive"
+            )
+        scale_factors[direction] = center_scale
+
     return aligned, scale_factors
 
 
@@ -489,8 +605,11 @@ def stitch_surface_mesh(
 
     Vertices on depth edges (see :func:`build_dense_point_cloud`) are dropped,
     and a triangle is kept only if its log-depth span is at most
-    ``max_neighbor_jump`` per pixel of ``stride``. This scale-free test keeps
-    triangles from stretching across object or wall edges at any room scale.
+    ``max_neighbor_jump`` per cardinal pixel step. The triangle-scale
+    log-depth limit is conservatively ``2 * stride * max_neighbor_jump``:
+    the longest diagonal can accumulate changes across both image axes.
+    This scale-free test keeps triangles from stretching across object
+    or wall edges at any room scale.
     Triangles whose longest edge exceeds ``max_stretch`` times their pixel
     footprint (surfaces seen beyond ~80 deg from head-on) are dropped too:
     blurred depth turns object boundaries into such sheets, and true grazing
@@ -506,6 +625,10 @@ def stitch_surface_mesh(
         raise ValueError("max_depth_m must be positive and finite")
     if not np.isfinite(max_neighbor_jump) or max_neighbor_jump <= 0:
         raise ValueError("max_neighbor_jump must be positive and finite")
+    # A diagonal triangle spans stride pixels along each image axis.
+    # With a four-neighbour per-pixel bound, the conservative path length
+    # is 2*stride, not sqrt(2)*stride.
+    jump_limit = max_neighbor_jump * stride * 2.0
     if not np.isfinite(seam_tolerance_m) or seam_tolerance_m < 0:
         raise ValueError("seam_tolerance_m must be finite and non-negative")
     if not np.isfinite(seam_tolerance_ratio) or seam_tolerance_ratio < 0:
@@ -594,7 +717,7 @@ def stitch_surface_mesh(
             footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)
             keep = (
                 all_vertices_valid
-                & (log_span <= max_neighbor_jump * stride)
+                & (log_span <= jump_limit)
                 & (longest <= max_stretch * np.maximum(footprint, 1e-9))
             )
             return indices[keep]

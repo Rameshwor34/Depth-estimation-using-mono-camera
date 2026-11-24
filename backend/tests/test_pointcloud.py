@@ -10,6 +10,7 @@ from app.vision.pointcloud import (
     save_mesh_ply, save_ply, stitch_point_cloud, stitch_surface_mesh,
     _validated_depth_map,
 )
+from app.vision.panorama_projection import get_face_basis
 
 DIRECTIONS = ("front", "right", "back", "left", "up", "down")
 
@@ -642,6 +643,27 @@ def test_validated_depth_map_preserves_invalid_pixel_values():
 
 
 @pytest.mark.parametrize(
+    "depth_map",
+    [
+        pytest.param(
+            np.array([[np.finfo(np.float64).max]], dtype=np.float64),
+            id="finite-overflow",
+        ),
+        pytest.param(
+            np.array([[np.nextafter(0.0, 1.0)]], dtype=np.float64),
+            id="finite-underflow-to-zero",
+        ),
+    ],
+)
+def test_validated_depth_map_rejects_finite_values_not_representable_as_float32(
+    depth_map,
+):
+    with pytest.raises(ValueError, match="safely as float32"):
+        _validated_depth_map(depth_map, "front")
+
+
+
+@pytest.mark.parametrize(
     'depth_map',
     [
         pytest.param(np.array([['1.0', '2.0']], dtype=np.dtype('<U3')).reshape((1, 2)), id='numeric-strings'),
@@ -791,3 +813,180 @@ def test_align_depth_maps_reduces_seam_mismatch_for_face_scale_biases():
     )
     assert geometric_mean_center_scale == pytest.approx(1.0, abs=1e-6)
 
+
+
+def test_stitch_surface_mesh_analytic_sphere_at_stride_3_is_seamless():
+    """Regression: smooth sphere at stride=3 must not drop interior triangles.
+
+    ``max_neighbor_jump`` is per cardinal pixel step. A stride-N triangle's
+    diagonal can accumulate changes across both image axes, so its
+    conservative log-depth bound is 2*N*max_neighbor_jump.
+    """
+    size, radius = 25, 2.0
+    idx = np.arange(size, dtype=np.float64)
+    cg, rg = np.meshgrid(idx, idx)
+    x = 2.0 * (cg + 0.5) / size - 1.0
+    y = 1.0 - 2.0 * (rg + 0.5) / size
+    sphere_depth = (radius / np.sqrt(1.0 + x**2 + y**2)).astype(np.float32)
+
+    views = {d: Image.new("RGB", (size, size), (40, 100, 180)) for d in DIRECTIONS}
+    depth_maps = {d: sphere_depth.copy() for d in DIRECTIONS}
+
+    points, colors, triangles, _ = stitch_surface_mesh(
+        views, depth_maps, stride=3,
+        seam_tolerance_m=0.15, seam_tolerance_ratio=0.0,
+    )
+    assert len(triangles) > 0
+
+    edges = np.concatenate(
+        [triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]],
+        axis=0,
+    )
+    sorted_edges = np.sort(edges, axis=1)
+    unique_edges, edge_inverse, counts = np.unique(
+        sorted_edges,
+        axis=0,
+        return_inverse=True,
+        return_counts=True,
+    )
+    boundary_edges = int((counts == 1).sum())
+    non_manifold = int((counts > 2).sum())
+
+    assert non_manifold == 0, f"non-manifold edges: {non_manifold}"
+    assert boundary_edges == 0, f"boundary edges: {boundary_edges}"
+
+    # No two triangles should describe the same face, regardless of winding.
+    canonical_faces = np.sort(triangles, axis=1)
+    _, face_counts = np.unique(
+        canonical_faces, axis=0, return_counts=True
+    )
+    duplicate_faces = int(np.sum(face_counts - 1))
+    assert duplicate_faces == 0, f"duplicate faces: {duplicate_faces}"
+
+    # Each shared edge must be traversed in opposite directions by its faces.
+    edge_directions = np.where(
+        edges[:, 0] < edges[:, 1], 1, -1
+    )
+    direction_sums = np.bincount(
+        edge_inverse,
+        weights=edge_directions,
+        minlength=len(unique_edges),
+    )
+    shared_edges = counts == 2
+    inconsistent_winding = int(
+        np.sum(shared_edges & (direction_sums != 0))
+    )
+    assert inconsistent_winding == 0, (
+        f"inconsistent shared-edge winding: {inconsistent_winding}"
+    )
+
+    # All triangles must belong to one connected surface component.
+    parent = np.arange(len(points), dtype=np.int64)
+
+    def find_root(vertex):
+        while parent[vertex] != vertex:
+            parent[vertex] = parent[parent[vertex]]
+            vertex = int(parent[vertex])
+        return int(vertex)
+
+    for first, second in unique_edges:
+        first_root = find_root(int(first))
+        second_root = find_root(int(second))
+        if first_root != second_root:
+            parent[second_root] = first_root
+
+    connected_components = len({
+        find_root(int(vertex))
+        for vertex in np.unique(triangles)
+    })
+    assert connected_components == 1, (
+        f"expected one connected component, got {connected_components}"
+    )
+
+def test_stitch_surface_mesh_diagonal_gradient_at_stride_3():
+    """Retain smooth diagonal gradients under the four-neighbour bound."""
+    size = 25
+    stride = 3
+    slope = 0.045
+    idx = np.arange(size, dtype=np.float64)
+    columns, rows = np.meshgrid(idx, idx)
+    depth = np.exp(slope * (rows + columns)).astype(np.float32)
+
+    views = {
+        direction: Image.new('RGB', (size, size), (40, 100, 180))
+        for direction in DIRECTIONS
+    }
+    depth_maps = {direction: depth.copy() for direction in DIRECTIONS}
+
+    points, colors, triangles, _ = stitch_surface_mesh(
+        views,
+        depth_maps,
+        stride=stride,
+        seam_tolerance_m=0.15,
+        seam_tolerance_ratio=0.0,
+        max_stretch=np.inf,
+    )
+
+    assert len(triangles) == 768
+    assert np.isfinite(points).all()
+    assert colors.shape == points.shape
+
+    a, b, c = (points[triangles[:, i]] for i in range(3))
+    areas = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    assert np.all(areas > 1e-12)
+
+
+def test_stitch_surface_mesh_does_not_bridge_sharp_depth_step():
+    """Reject triangles spanning a sharp depth discontinuity on every face."""
+    size = 25
+    depth = np.full((size, size), 2.0, dtype=np.float32)
+    depth[:, size // 2:] = 4.0
+
+    views = {
+        direction: Image.new("RGB", (size, size), (40, 100, 180))
+        for direction in DIRECTIONS
+    }
+    depth_maps = {
+        direction: depth.copy()
+        for direction in DIRECTIONS
+    }
+
+    points, colors, triangles, _ = stitch_surface_mesh(
+        views,
+        depth_maps,
+        stride=3,
+        seam_tolerance_m=0.15,
+        seam_tolerance_ratio=0.0,
+        max_stretch=np.inf,
+    )
+
+    assert len(triangles) > 0
+    assert colors.shape == points.shape
+
+    forward = {
+        direction: np.asarray(get_face_basis(direction)[0], dtype=np.float64)
+        for direction in DIRECTIONS
+    }
+    forward_matrix = np.stack([forward[d] for d in DIRECTIONS])
+
+    triangle_points = points[triangles].astype(np.float64)
+    centroids = triangle_points.mean(axis=1)
+    face_indices = np.argmax(centroids @ forward_matrix.T, axis=1)
+
+    projected_depths = np.empty((len(triangles), 3), dtype=np.float64)
+    for face_index, direction in enumerate(DIRECTIONS):
+        selected = face_indices == face_index
+        if np.any(selected):
+            projected_depths[selected] = (
+                triangle_points[selected] @ forward[direction]
+            )
+
+    below_step = projected_depths < 3.0
+    above_step = projected_depths > 3.0
+    bridges_step = np.any(below_step, axis=1) & np.any(above_step, axis=1)
+    assert not bridges_step.any()
+
+    a, b, c = (triangle_points[:, index] for index in range(3))
+    areas = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    assert np.all(np.isfinite(areas))
+    assert np.all(areas > 1e-12)
