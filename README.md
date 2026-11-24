@@ -1,204 +1,368 @@
-# Depth Estimation Using Monocular Camera
+﻿# DepthRoom — Monocular Panorama Reconstruction
 
-> Per-pixel depth prediction from a single RGB image for the Fusemachines AI Fellowship '26.
+DepthRoom is a monocular 360° panorama reconstruction system that transforms a single equirectangular image into six perspective views, estimates metric depth, detects objects, and reconstructs room geometry as downloadable 3D point clouds and surface meshes.
 
-## Overview
+The system combines room-layout constraints, geometric plane estimation, occlusion-aware background reconstruction, depth-edge filtering, and mesh-seam welding to produce structured 3D outputs from panoramic imagery.
 
-This project estimates scene depth from one ordinary camera image, without stereo cameras or dedicated depth sensors. The predicted depth map can support scene understanding, distance estimation, and downstream computer-vision applications.
+## Features
 
-**Key features**
+- **360° panorama projection:** Converts an equirectangular panorama into six perspective views: front, right, back, left, up, and down.
+- **Object detection:** Uses YOLO to identify objects in each projected view.
+- **Metric depth estimation:** Uses Depth Anything V2 to estimate depth maps for the six views.
+- **Room-layout constraints:** Applies robust far-depth outlier handling, cross-face depth-scale reconciliation, and a room-height prior.
+- **Room-shell reconstruction:** Estimates supported floor, ceiling, and vertical wall planes and snaps coherent depth regions to the estimated shell.
+- **Occlusion-aware reconstruction:** Estimates background layers behind detected foreground objects and furniture.
+- **3D point-cloud generation:** Produces colored point clouds with normals and filtered depth-edge samples.
+- **Surface-mesh generation:** Builds layered meshes, handles cube-face seams, and tracks welded vertices.
+- **Reconstruction diagnostics:** Saves per-face depth diagnostics and reports room-shell, occlusion, and reconstruction statistics.
+- **Interactive visualization:** Provides point-cloud and surface-mesh previews through a Streamlit dashboard.
+- **Downloadable outputs:** Exports reconstructed point clouds and meshes in PLY format.
+- **Docker support:** Includes standard and GPU-oriented Docker Compose configurations.
 
-- Monocular depth estimation using transformer-based depth models.
-- Optional object detection with YOLO.
-- Python model wrappers, preprocessing, training utilities, and test assets.
-- Docker and Docker Compose deployment configuration.
-
-## Demo / Screenshots
-
-Add a side-by-side example showing the uploaded RGB image and its predicted depth map:
-
-![Input image and predicted depth map](<path-to-screenshot-or-gif>)
+The system estimates geometry from image data. Reconstruction quality depends on panorama quality, depth-model behavior, scene characteristics, and the room-height assumption. Outputs should not be treated as surveyed or guaranteed-accurate architectural measurements.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    U[User] --> F[Frontend: <frontend-technology>]
-    F --> A[API: FastAPI]
-    A --> M[Depth model]
-    M --> D[Depth map]
-    D --> F
+flowchart TD
+    U[User / 360° Panorama] --> F[Streamlit Frontend]
+    F --> API[FastAPI Backend]
+
+    API --> P[Panorama Projection]
+    P --> V[Six Perspective Views]
+
+    V --> Y[YOLO Object Detection]
+    V --> D[Depth Anything V2]
+
+    Y --> C[Room-Layout Constraints]
+    D --> C
+
+    C --> S[Room-Shell Estimation]
+    S --> SN[Depth Snapping to Supported Planes]
+
+    SN --> BG[Occlusion-Aware Background Estimation]
+    BG --> M[Layered Surface-Mesh Reconstruction]
+    BG --> PC[Layered Point-Cloud Reconstruction]
+
+    M --> W[Seam Welding and Mesh Validation]
+    PC --> N[Point-Cloud Filtering and Normals]
+
+    W --> O[PLY Surface Mesh]
+    N --> O2[PLY Point Cloud]
+
+    O --> R[Reconstruction Diagnostics]
+    O2 --> R
+    R --> F
 ```
 
-- **Frontend:** Uploads an image and displays the RGB input and depth result.
-- **API:** Validates requests and invokes the inference pipeline.
-- **Model:** Predicts a depth value for each image pixel.
-- **Output:** A normalized or metric depth map, returned as an image and/or JSON metadata.
+### Reconstruction pipeline
 
-## Project Structure
+The panorama-analysis pipeline follows these stages:
+
+1. Validate and decode the uploaded image.
+2. Project the panorama into six perspective views.
+3. Run YOLO detection and Depth Anything V2 depth estimation on each view.
+4. Preserve raw depth maps for diagnostic comparison.
+5. Apply room-layout depth constraints, including robust far-depth handling and cross-face scale reconciliation.
+6. Estimate room-shell planes and snap supported depth regions to the estimated planes.
+7. Estimate background depth layers behind foreground occluders.
+8. Reconstruct layered point clouds and surface meshes.
+9. Weld mesh seams and generate downloadable PLY artifacts.
+10. Return previews, geometry counts, scale factors, and reconstruction diagnostics to the frontend.
+
+The room-height parameter is a scale prior used by the room-layout pipeline. It is not a direct measurement of the room from the panorama.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | Streamlit |
+| Backend API | FastAPI |
+| Image processing | OpenCV, Pillow |
+| Numerical computation | NumPy |
+| Object detection | YOLO |
+| Metric depth estimation | Depth Anything V2 |
+| 3D reconstruction | Custom Python geometry and mesh-processing modules |
+| API validation | Pydantic |
+| Testing | pytest |
+| Deployment | Docker, Docker Compose |
+| Output format | PLY |
+
+## Repository Structure
 
 ```text
 .
-├── models/                         # Depth and object-detection wrappers
-├── training/                       # Loss functions and training utilities
-├── Pre-Processing_Pipeline/        # Dataset inspection and preprocessing
-├── test/                           # Inference checks and sample outputs
-├── frontend/                       # <frontend source and configuration>
-├── backend/                        # <FastAPI source and data directories>
-├── requirements.txt                # Python dependencies
-├── Dockerfile                      # Container image definition
-├── docker-compose.yml              # Local container orchestration
-└── .dockerignore                   # Docker build exclusions
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   └── routes.py
+│   │   ├── core/
+│   │   │   ├── config.py
+│   │   │   └── ...
+│   │   ├── models/
+│   │   │   └── schemas.py
+│   │   ├── vision/
+│   │   │   ├── depth_anything_v2.py
+│   │   │   ├── layered_depth.py
+│   │   │   ├── panorama.py
+│   │   │   ├── panorama_projection.py
+│   │   │   ├── pointcloud.py
+│   │   │   ├── reconstruction.py
+│   │   │   ├── reconstruction_diagnostics.py
+│   │   │   ├── room_layout.py
+│   │   │   ├── room_shell.py
+│   │   │   ├── fusion.py
+│   │   │   └── yolo.py
+│   │   ├── main.py
+│   │   └── ...
+│   ├── tests/
+│   ├── scripts/
+│   ├── vendor/
+│   ├── weights/
+│   └── data/
+├── frontend/
+│   ├── app.py
+│   └── tests/
+├── EXIF pipeline/
+│   ├── src/
+│   └── tests/
+├── docs/
+│   ├── engineering/
+│   │   ├── optimization-log.md
+│   │   └── technical-decisions.md
+│   └── testing/
+│       ├── test-strategy.md
+│       └── validation-report.md
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.gpu.yml
+├── requirements.txt
+└── README.md
 ```
 
-## Tech Stack
+Some directories, particularly `backend/data/`, may be created at runtime. Model checkpoints are local assets and should not be committed unless explicitly intended.
 
-| Component | Technology | Purpose |
-|---|---|---|
-| Language | Python 3.11 | Application and ML code |
-| Deep learning | PyTorch, Torchvision | Model inference and training |
-| Depth models | Depth Anything V2, ZoeDepth | Monocular depth prediction |
-| Vision | OpenCV, Pillow | Image processing |
-| Detection | Ultralytics YOLO | Optional object detection |
-| API | FastAPI, Uvicorn | REST service |
-| Frontend | Streamlit | Image upload and visualization |
-| Deployment | Docker, Docker Compose | Reproducible runtime |
+## Requirements
 
-## Getting Started
+- Python 3.11 or newer (use a Python version compatible with the installed dependencies).
+- pip and virtual-environment support.
+- Model checkpoints installed at the expected paths.
+- Docker Engine and Docker Compose v2 for containerized execution.
+- An NVIDIA GPU is optional; GPU execution requires compatible drivers, container support where applicable, and a suitable PyTorch installation.
 
-### Prerequisites
+### Model checkpoints
 
-- Docker Engine and Docker Compose v2.
-- Python 3.11+ for local execution.
-- **GPU is optional** but recommended for practical inference speed.
-- Internet access for Hugging Face and PyTorch model downloads.
+Place the required model weights at:
 
-### Option A: Run with Docker (recommended)
-
-1. Clone the repository.
-
-```bash
-git clone <repository-url>
+```text
+backend/weights/
+├── yolo/
+│   └── yolov8n.pt
+└── depth_anything_v2/
+    └── depth_anything_v2_metric_hypersim_vitb.pth
 ```
 
-2. Enter the project directory.
+The Depth Anything V2 model implementation is included under:
 
-```bash
-cd Depth-estimation-using-mono-camera
+```text
+backend/vendor/depth_anything_v2_metric/
 ```
 
-3. Build and start the service.
+Check the relevant upstream model and checkpoint licenses before redistribution.
 
-```bash
+## Running Locally on Windows
+
+### 1. Create and activate the virtual environment
+
+Run from the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### 2. Install dependencies
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+### 3. Configure model weights
+
+Ensure the required YOLO and Depth Anything V2 checkpoints are available under `backend/weights/`.
+
+### 4. Start the FastAPI backend
+
+Open a PowerShell terminal at the repository root:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+### 5. Start the Streamlit frontend
+
+Open a second PowerShell terminal:
+
+```powershell
+Set-Location "$HOME\Desktop\Depth-estimation-using-mono-camera"
+.\.venv\Scripts\Activate.ps1
+python -m streamlit run frontend\app.py
+```
+
+### 6. Open the application
+
+| Service | URL |
+|---|---|
+| Streamlit dashboard | http://localhost:8501 |
+| Backend health check | http://localhost:8000/health |
+| FastAPI documentation | http://localhost:8000/docs |
+
+## Docker Deployment
+
+The repository includes standard and GPU-oriented Docker configurations.
+
+### Standard deployment
+
+From the repository root:
+
+```powershell
 docker compose up --build
 ```
 
-4. Open the frontend at `http://localhost:8501`.
+### GPU-oriented deployment
 
-> **Note:** Set the frontend entrypoint in `Dockerfile` if your application file is not `frontend/app.py`.
-
-### Option B: Run locally
-
-1. Create and activate a virtual environment.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
+```powershell
+docker compose -f docker-compose.gpu.yml up --build
 ```
 
-2. Install dependencies.
+GPU execution depends on the host NVIDIA driver, Docker GPU support, and the container's installed CUDA/PyTorch compatibility.
 
-```bash
-pip install -r requirements.txt
-```
+Stop the containers with:
 
-3. Download or configure the model weights.
-
-```bash
-<model-download-command>
-```
-
-4. Start the API.
-
-```bash
-uvicorn <backend-module>:app --reload --host 0.0.0.0 --port 8000
-```
-
-5. Start the frontend in a second terminal.
-
-```bash
-streamlit run <frontend-entrypoint>
-```
-
-## Usage
-
-Upload an RGB image through the frontend, select the available model, and view the generated depth map. An example API request is:
-
-```bash
-curl -X POST http://localhost:8000/predict \
-  -F "file=@<image-path>"
-```
-
-Example response:
-
-```json
-{
-  "depth_map_url": "<output-url>",
-  "width": 640,
-  "height": 480,
-  "model": "<model-name>"
-}
+```powershell
+docker compose down
 ```
 
 ## API Reference
 
-| Endpoint | Method | Request | Response |
-|---|---|---|---|
-| `/health` | GET | None | `{"status": "ok"}` |
-| `/predict` | POST | Multipart image field `file` | Depth-map URL or image response |
-| `<additional-endpoint>` | `<method>` | `<parameters>` | `<response-format>` |
+The FastAPI backend exposes the following primary endpoints:
 
-## Model Details
-
-The repository includes wrappers for **Depth Anything V2** and **ZoeDepth**, plus YOLO for optional detection. Model checkpoints are loaded from Hugging Face or configured local files. Record the selected backbone, input resolution, training dataset, and evaluation metrics here: `<model-details-and-metrics>`.
-
-## Configuration
-
-| Variable | Default | Description |
+| Method | Endpoint | Description |
 |---|---|---|
-| `STREAMLIT_SERVER_PORT` | `8501` | Frontend port |
-| `STREAMLIT_SERVER_ADDRESS` | `0.0.0.0` | Frontend bind address |
-| `MODEL_NAME` | `<model-name>` | Depth model or checkpoint |
-| `DEVICE` | `<cuda-or-cpu>` | Inference device |
+| GET | `/health` | Backend health check |
+| POST | `/api/analyze` | Runs YOLO object detection on a single uploaded image |
+| POST | `/api/panorama/project` | Projects an equirectangular panorama into six perspective views |
+| POST | `/api/panorama/analyze` | Runs the complete panorama-analysis and 3D reconstruction pipeline |
+| GET | `/api/pointcloud/{filename}` | Downloads a generated PLY point cloud or surface mesh |
 
-## Troubleshooting
+### Panorama analysis
 
-- **Out-of-memory:** Use CPU, a smaller checkpoint, or reduce input resolution.
-- **Slow first request:** Model weights are downloaded and cached on first use.
-- **Port already in use:** Change the host port, for example `8502:8501`.
-- **Missing frontend module:** Update the Dockerfile and local start command to the actual entrypoint.
+`POST /api/panorama/analyze`
 
-## Roadmap
+Multipart form parameters:
 
-- [ ] Add benchmark results for NYU Depth V2 and/or KITTI.
-- [ ] Add downloadable depth-map and point-cloud exports.
-- [ ] Add automated API and frontend integration tests.
+| Parameter | Type | Default | Constraints |
+|---|---|---|---|
+| `file` | JPEG/PNG upload | Required | Must be a supported image |
+| `room_height_m` | Float | `2.6` | 2.0–5.0 metres |
 
-## Team
+The response includes:
 
-| Member | Role |
+- Six analyzed perspective faces.
+- Annotated image and depth-preview data for each face.
+- Object detections and confidence scores.
+- Point-cloud filename, download URL, and point count.
+- Surface-mesh filename, download URL, vertex count, and triangle count.
+- Point-cloud and surface-mesh visualization previews.
+- Depth-scale factors.
+- Mesh seam-welding count.
+- Room-layout and reconstruction diagnostics.
+
+The API returns generated PLY files through the point-cloud download endpoint. It does not expose a separate raw depth-map download endpoint.
+
+### Example request using PowerShell
+
+```powershell
+$panorama = "C:\path\to\panorama.jpg"
+
+curl.exe -X POST "http://localhost:8000/api/panorama/analyze" `
+    -F "file=@$panorama;type=image/jpeg" `
+    -F "room_height_m=2.6"
+```
+
+For the exact interactive request and response schemas, visit:
+
+http://localhost:8000/docs
+
+## Configuration and Data Storage
+
+The backend configuration supports environment-based storage and upload settings.
+
+| Setting | Purpose |
 |---|---|
-| Aarogya Parajuli | Role: TBD |
-| Prayush Khadka | Role: TBD |
-| Abhishek Bhandari | Role: TBD |
-| Rameshwor Paudel | Role: TBD |
+| `DATA_ROOT` | Changes the backend data-storage root |
+| `MAX_UPLOAD_BYTES` | Sets the maximum accepted upload size |
 
-This project was developed as part of the **Fusemachines AI Fellowship '26**.
+By default, application data is stored under `backend/data/`. The configured upload limit defaults to 100 MiB, with additional request-body allowance for multipart overhead.
 
-## Acknowledgements
+Generated outputs include PLY reconstruction files and per-face diagnostic artifacts. These can consume significant disk space over time.
 
-Thanks to the **Fusemachines AI Fellowship '26** mentors and community. This work builds on the referenced depth-estimation models, PyTorch, Hugging Face, Ultralytics YOLO, and any datasets used for training or evaluation: `<citations-and-datasets>`.
+Avoid committing private panoramas, generated reconstruction outputs, temporary files, or model checkpoints to Git.
 
-## License
+## Testing and Validation
 
-`<license-name-or-license-undecided>`
+Run the backend and EXIF pipeline test suites from the repository root:
+
+```powershell
+$env:PYTHONPATH = "$PWD\backend;$PWD\EXIF pipeline\src"
+
+python -m pytest -q -p no:cacheprovider `
+    backend\tests `
+    frontend\tests `
+    "EXIF pipeline\tests"
+```
+
+Compile the Python modules:
+
+```powershell
+python -m compileall -q backend frontend "EXIF pipeline"
+```
+
+Check dependency consistency:
+
+```powershell
+python -m pip check
+```
+
+The test suite covers API behavior, configuration, middleware, panorama projection, point-cloud generation, room-layout constraints, room-shell estimation, reconstruction diagnostics, frontend workflows, and EXIF functionality.
+
+Passing tests demonstrate the behavior covered by those tests. They do not independently establish reconstruction accuracy on all real-world panoramas, production GPU performance, or deployment behavior under load.
+
+See the engineering and testing documentation for detailed validation evidence and known limitations.
+
+## Known Limitations
+
+- Monocular depth estimation is inherently ambiguous and may produce scale or structural errors.
+- The room-height input is a scale prior, not a measurement extracted from the panorama.
+- A single panorama cannot reveal all hidden surfaces or occluded geometry.
+- Reflective, transparent, textureless, dark, and poorly illuminated regions can reduce depth quality.
+- Background-layer estimation depends on the quality of the foreground detections and depth predictions.
+- Reconstructed meshes may contain holes, disconnected regions, or imperfect surfaces.
+- GPU performance and concurrent-request behavior require validation in the target deployment environment.
+- Diagnostic artifacts and generated PLY files require storage management.
+
+## Engineering Documentation
+
+The repository includes engineering and testing records:
+
+- `docs/engineering/optimization-log.md` — engineering changes, optimization work, and measured validation results.
+- `docs/engineering/technical-decisions.md` — implementation decisions and engineering trade-offs.
+- `docs/testing/test-strategy.md` — test organization and coverage strategy.
+- `docs/testing/validation-report.md` — recorded validation evidence and limitations.
+
+These documents provide additional context on the development and verification of the reconstruction system.
+
+---
+
+Developed as part of the **Fusemachines AI Fellowship '26**.

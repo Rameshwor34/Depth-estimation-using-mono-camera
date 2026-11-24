@@ -172,3 +172,72 @@ These results extend the earlier 59-test upload-hardening baseline; that
 baseline remains a historical record rather than the final test count.
 
 No changes were committed as part of this verification.
+## Baseline verification ? 2026-11-24
+
+The repository was revalidated before beginning the next performance
+optimization and end-to-end benchmarking phase.
+
+### Host environment
+
+- Python: 3.12.10.
+- PyTorch: 2.14.1+cu132.
+- PyTorch CUDA runtime: 13.2.
+- CUDA available: yes.
+- GPU: NVIDIA GeForce RTX 5060 Laptop GPU.
+- GPU count: 1.
+- `pip check`: no broken requirements.
+
+### Full regression baseline
+
+The following suites were run together:
+
+- `backend/tests`
+- `frontend/tests`
+- `EXIF pipeline/tests`
+
+Result: **262 passed, 1 warning in 11.45 seconds**.
+
+The warning is the existing Starlette deprecation warning concerning
+HTTPX integration with `starlette.testclient`. It did not cause a test
+failure and has not been changed as part of this baseline.
+
+### Documentation and API audit
+
+- README API response fields were checked against the Pydantic schemas.
+- The room-layout preprocessing and room-shell reconstruction call chain
+  were checked against the API route and reconstruction orchestrator.
+- Frontend point-cloud and surface-mesh visualization fields were checked
+  against the dashboard implementation.
+- The request-body middleware was verified to enforce both declared and
+  streamed request-body limits on the configured upload endpoints.
+- The separate per-file upload limit remains enforced by `_read_upload`.
+- README UTF-8 decoding and `git diff --check` passed.
+
+No README replacement or broad rewrite was necessary.
+
+### Benchmark readiness blockers
+
+The required local model checkpoint files were not present:
+
+- `backend/weights/yolo/yolov8n.pt`
+- `backend/weights/depth_anything_v2/depth_anything_v2_metric_hypersim_vitb.pth`
+
+The external benchmark input directory currently contains zero panoramas.
+At least three fixed, authorized panorama inputs are required before the
+planned benchmark can proceed.
+
+Consequently, no model-backed end-to-end benchmark timings or reconstruction
+quality measurements are claimed in this entry.
+
+### Repository state
+
+- Branch: `main`.
+- HEAD: `2d9f2d6fc5493b50c4a899cd9deb8fa0f1ba8f28`.
+- Three local commits ahead of `origin/main`.
+- README modification retained.
+- Three untracked room-layout test backups retained.
+- No staging, commit, or push performed.
+
+This entry records the verification baseline, not a performance improvement.
+Optimization decisions must be based on measurements from the fixed benchmark
+dataset once the missing inputs and licensed model checkpoints are available.
