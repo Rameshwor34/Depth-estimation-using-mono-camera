@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 import pytest
 
 from app.vision.room_layout import (
@@ -271,3 +271,102 @@ def test_room_constraint_preserves_seam_alignment_when_applying_global_scale():
         )
         np.testing.assert_array_equal(depths[direction], originals[direction])
 
+
+@pytest.mark.parametrize(
+    "unrepresentable",
+    [
+        pytest.param(np.finfo(np.float64).max, id="float32-overflow"),
+        pytest.param(np.nextafter(0.0, 1.0), id="float32-underflow"),
+    ],
+)
+def test_room_constraint_rejects_finite_values_not_safely_representable_as_float32(
+    unrepresentable,
+):
+    depths = make_scene()
+    depths["front"] = np.full((96, 96), unrepresentable, dtype=np.float64)
+
+    with pytest.raises(ValueError, match="safely as float32"):
+        constrain_depth_maps_to_room(depths)
+
+
+def _identity_alignment(depth_maps, **kwargs):
+    """Keep room-scaling tests independent of the alignment solver."""
+    return (
+        {
+            direction: depth.copy()
+            for direction, depth in depth_maps.items()
+        },
+        {
+            direction: 1.0
+            for direction in EXPECTED_DIRECTIONS
+        },
+    )
+
+
+def test_global_room_scale_rejects_float32_overflow(monkeypatch):
+    monkeypatch.setattr(
+        "app.vision.room_layout.align_depth_maps",
+        _identity_alignment,
+    )
+
+    depths = make_scene()
+    depths["up"][:] = 0.5
+    depths["down"][:] = 0.5
+
+    # More than 15% of this face is extreme, so the far-tail cap
+    # intentionally does not remove these values.
+    depths["front"].flat[:1600] = np.float32(
+        np.finfo(np.float32).max * 0.9
+    )
+
+    with pytest.raises(ValueError, match="(?i)global room scale"):
+        constrain_depth_maps_to_room(depths, room_height_prior_m=2.6)
+
+
+def test_global_room_scale_rejects_float32_underflow(monkeypatch):
+    monkeypatch.setattr(
+        "app.vision.room_layout.align_depth_maps",
+        _identity_alignment,
+    )
+
+    depths = make_scene(depth=np.float32(1e38))
+
+    # These nonzero subnormal values are not far-depth outliers.
+    depths["front"].flat[:1600] = np.nextafter(
+        np.float32(0.0),
+        np.float32(1.0),
+    )
+
+    with pytest.raises(ValueError, match="(?i)global room scale"):
+        constrain_depth_maps_to_room(depths, room_height_prior_m=2.6)
+
+
+def test_global_room_scale_preserves_nonfinite_depth_pixels(monkeypatch):
+    monkeypatch.setattr(
+        "app.vision.room_layout.align_depth_maps",
+        _identity_alignment,
+    )
+
+    depths = make_scene()
+    depths["front"].flat[0] = np.nan
+    depths["front"].flat[1] = np.inf
+    depths["front"].flat[2] = -np.inf
+
+    original = depths["front"].copy()
+
+    corrected, diagnostics = constrain_depth_maps_to_room(
+        depths,
+        room_height_prior_m=2.6,
+    )
+
+    assert diagnostics["vertical_constraints_applied"] is True
+    assert diagnostics["global_room_scale_exact"] > 0
+
+    assert np.isnan(corrected["front"].flat[0])
+    assert np.isposinf(corrected["front"].flat[1])
+    assert np.isneginf(corrected["front"].flat[2])
+
+    np.testing.assert_array_equal(
+        depths["front"],
+        original,
+    )

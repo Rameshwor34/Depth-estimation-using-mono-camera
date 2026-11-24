@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from app.vision.panorama_projection import get_face_basis
-from app.vision.pointcloud import align_depth_maps
+from app.vision.pointcloud import _validated_depth_map, align_depth_maps
 
 EXPECTED_DIRECTIONS = ("front", "right", "back", "left", "up", "down")
 
@@ -52,7 +52,7 @@ def constrain_depth_maps_to_room(
     if not 0 < min_room_height_m < max_room_height_m:
         raise ValueError("room height bounds must be positive and ordered")
     corrected = {
-        direction: np.asarray(depth_maps[direction], dtype=np.float32).copy()
+        direction: _validated_depth_map(depth_maps[direction], direction).copy()
         for direction in EXPECTED_DIRECTIONS
     }
     far_caps_m: dict[str, float | None] = {}
@@ -99,10 +99,53 @@ def constrain_depth_maps_to_room(
         # One uniform scale for all faces is a similarity transform: it sets
         # metric units from the prior without changing the reconstructed shape.
         global_room_scale = float(room_height_prior_m / raw_room_height)
+        if not np.isfinite(global_room_scale) or global_room_scale <= 0:
+            raise ValueError("Global room scale must be finite and positive")
+
+        # Scale in float64 first. In-place float32 multiplication can silently
+        # overflow to inf or underflow nonzero depths to zero.
+        scaled_depth_maps = {}
+        float32_max = np.finfo(np.float32).max
+
+        for direction, depth in corrected.items():
+            finite_source = np.isfinite(depth)
+
+            with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+                scaled_float64 = depth.astype(np.float64) * global_room_scale
+
+                if np.any(
+                    finite_source
+                    & (
+                        ~np.isfinite(scaled_float64)
+                        | (np.abs(scaled_float64) > float32_max)
+                    )
+                ):
+                    raise ValueError(
+                        f"Global room scale makes {direction} depths "
+                        "unrepresentable as float32"
+                    )
+
+                scaled_float32 = scaled_float64.astype(np.float32)
+
+            if np.any(
+                finite_source
+                & (
+                    ~np.isfinite(scaled_float32)
+                    | ((depth != 0) & (scaled_float32 == 0))
+                )
+            ):
+                raise ValueError(
+                    f"Global room scale makes {direction} depths "
+                    "unrepresentable as float32"
+                )
+
+            scaled_depth_maps[direction] = scaled_float32
+
+        # Update only after every face has passed validation.
+        corrected.update(scaled_depth_maps)
+
         ceiling_y *= global_room_scale
         floor_y *= global_room_scale
-        for depth in corrected.values():
-            depth *= global_room_scale
     else:
         vertical_constraints_applied = min_room_height_m <= raw_room_height <= max_room_height_m
 
