@@ -728,3 +728,66 @@ def test_build_dense_point_cloud_handles_singleton_depth_dimensions(
 
     assert np.all(np.einsum("ij,ij->i", normals, points) <= 1e-6)
 
+
+def test_align_depth_maps_reduces_seam_mismatch_for_face_scale_biases():
+    size = 96
+    biases = {
+        "front": 1.00,
+        "right": 1.30,
+        "back": 0.75,
+        "left": 1.15,
+        "up": 0.60,
+        "down": 1.45,
+    }
+    depths = {
+        direction: np.full((size, size), 2.0 * biases[direction], dtype=np.float32)
+        for direction in DIRECTIONS
+    }
+    originals = {direction: depth.copy() for direction, depth in depths.items()}
+
+    def edge_values(grid, side):
+        if side == "top":
+            return grid[0, :]
+        if side == "bottom":
+            return grid[-1, :]
+        if side == "left":
+            return grid[:, 0]
+        if side == "right":
+            return grid[:, -1]
+        raise ValueError(f"Unknown edge: {side}")
+
+    def mean_log_seam_mismatch(maps):
+        errors = []
+        for first_face, first_side, second_face, second_side, reverse_second in FACE_SEAMS:
+            first = edge_values(maps[first_face], first_side)
+            second = edge_values(maps[second_face], second_side)
+            if reverse_second:
+                second = second[::-1]
+            valid = (
+                np.isfinite(first)
+                & np.isfinite(second)
+                & (first > 0.05)
+                & (second > 0.05)
+            )
+            errors.extend(np.abs(np.log(first[valid] / second[valid])))
+        assert errors
+        return float(np.mean(errors))
+
+    before = mean_log_seam_mismatch(depths)
+    aligned, center_scales = align_depth_maps(depths)
+    after = mean_log_seam_mismatch(aligned)
+
+    assert after < before * 0.1
+    assert set(aligned) == set(DIRECTIONS)
+    assert set(center_scales) == set(DIRECTIONS)
+    for direction in DIRECTIONS:
+        assert aligned[direction].shape == depths[direction].shape
+        assert np.isfinite(aligned[direction]).all()
+        assert (aligned[direction] > 0).all()
+        np.testing.assert_array_equal(depths[direction], originals[direction])
+
+    geometric_mean_center_scale = np.exp(
+        np.mean(np.log(list(center_scales.values())))
+    )
+    assert geometric_mean_center_scale == pytest.approx(1.0, abs=1e-6)
+
