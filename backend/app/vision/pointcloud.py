@@ -769,7 +769,6 @@ def _weld_cube_seams(
     ordered by representative vertex index, and unused vertices are dropped.
     """
     vertex_count = len(points)
-    index_dtype = np.int32 if vertex_count < np.iinfo(np.int32).max else np.int64
 
     first_parts: list[np.ndarray] = []
     second_parts: list[np.ndarray] = []
@@ -821,19 +820,28 @@ def _weld_cube_seams(
                 parent[second_root] = first_root
                 welded_count += 1
 
+    # The keys of ``parent`` are exactly the merged-away vertices; every other
+    # vertex is its own root, so roots are only resolved for the keys.
+    non_roots = np.fromiter(parent.keys(), dtype=np.int64, count=len(parent))
+    non_root_roots = np.fromiter(
+        (find(v) for v in non_roots.tolist()), dtype=np.int64, count=len(non_roots)
+    )
     if first_parts:
-        involved = np.unique(np.concatenate(first_parts + second_parts))
+        involved = np.unique(np.concatenate(first_parts + second_parts)).astype(
+            np.int64, copy=False
+        )
     else:
         involved = np.empty(0, dtype=np.int64)
-    involved_roots = np.fromiter(
-        (find(v) for v in involved.tolist()), dtype=np.int64, count=len(involved)
-    )
+    involved_roots = involved.copy()
+    involved_roots[np.searchsorted(involved, non_roots)] = non_root_roots
 
     # A vertex survives iff it is a root. cumsum(keep) - 1 is exactly the rank
-    # np.unique(roots, return_inverse=True) would assign to each root.
+    # np.unique(roots, return_inverse=True) would assign to each root. intp
+    # indices avoid NumPy's hidden int32 -> intp copy on every gather.
     keep = np.ones(vertex_count, dtype=bool)
-    keep[involved[involved_roots != involved]] = False
-    inverse = np.cumsum(keep, dtype=index_dtype)
+    keep[non_roots] = False
+    group_count = vertex_count - len(non_roots)
+    inverse = np.cumsum(keep, dtype=np.intp)
     inverse -= 1
     inverse[involved] = inverse[involved_roots]  # roots map to themselves
 
@@ -843,17 +851,32 @@ def _weld_cube_seams(
         & (merged_triangles[:, 1] != merged_triangles[:, 2])
         & (merged_triangles[:, 0] != merged_triangles[:, 2])
     )
-    merged_triangles = merged_triangles[nondegenerate]
+    if not nondegenerate.all():  # skip the 3M-row compress when nothing collapsed
+        merged_triangles = merged_triangles[nondegenerate]
     if len(merged_triangles) == 0:
         raise ValueError("Seam welding removed all valid mesh triangles")
 
-    # Untouched vertices pass through; only seam groups are averaged.
-    merged_points = points[keep].astype(np.float32, copy=False)
-    if colors.dtype == np.uint8:
-        merged_colors = colors[keep]
+    # Drop vertices no surviving triangle references (mask, no sort).
+    used = np.zeros(group_count, dtype=bool)
+    used[merged_triangles.ravel()] = True
+    all_used = bool(used.all())
+    root_vertices = np.flatnonzero(keep)
+    if all_used:
+        compact_map = None
+        selected = root_vertices
     else:
-        merged_colors = np.clip(colors[keep].astype(np.float64), 0, 255).astype(np.uint8)
+        compact_map = np.cumsum(used, dtype=np.int32)
+        compact_map -= 1
+        selected = root_vertices[used]
 
+    # One gather per array; untouched vertices pass through unchanged.
+    merged_points = points[selected].astype(np.float32, copy=False)
+    if colors.dtype == np.uint8:
+        merged_colors = colors[selected]
+    else:
+        merged_colors = np.clip(colors[selected].astype(np.float64), 0, 255).astype(np.uint8)
+
+    # Only seam groups are averaged (ascending vertex order, like np.add.at).
     if len(involved):
         group_ids, local = np.unique(inverse[involved], return_inverse=True)
         local = local.reshape(-1)
@@ -872,21 +895,21 @@ def _weld_cube_seams(
             )
         mean_points /= counts[:, None]
         mean_colors /= counts[:, None]
-        merged_points[group_ids] = mean_points.astype(np.float32)
-        merged_colors[group_ids] = np.clip(mean_colors, 0, 255).astype(np.uint8)
+        if all_used:
+            targets = group_ids
+        else:
+            alive = used[group_ids]
+            targets = compact_map[group_ids[alive]]
+            mean_points = mean_points[alive]
+            mean_colors = mean_colors[alive]
+        merged_points[targets] = mean_points.astype(np.float32)
+        merged_colors[targets] = np.clip(mean_colors, 0, 255).astype(np.uint8)
 
-    # Drop vertices no surviving triangle references (mask + cumsum, no sort).
-    used = np.zeros(len(merged_points), dtype=bool)
-    used[merged_triangles.ravel()] = True
-    compact_map = np.cumsum(used, dtype=index_dtype)
-    compact_map -= 1
-    compact_triangles = compact_map[merged_triangles].astype(np.int32, copy=False)
-    return (
-        merged_points[used],
-        merged_colors[used],
-        compact_triangles,
-        welded_count,
-    )
+    if all_used:
+        compact_triangles = merged_triangles.astype(np.int32)
+    else:
+        compact_triangles = compact_map[merged_triangles]
+    return merged_points, merged_colors, compact_triangles, welded_count
 
 
 def save_mesh_ply(

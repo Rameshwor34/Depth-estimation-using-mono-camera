@@ -1,5 +1,10 @@
-"""Time the original vs optimized seam welder on a ~1.5M-vertex cube mesh."""
+"""Time the original vs optimized seam welder on a ~1.5M-vertex cube mesh.
 
+BENCH_ISOLATED (default 20000) appends vertices no triangle references, so the
+general compaction path is timed. Set it to 0 to time the all-vertices-used path.
+"""
+
+import os
 import pathlib
 import sys
 import time
@@ -13,6 +18,7 @@ from app.vision.pointcloud import FACE_SEAMS, _face_edge, _weld_cube_seams
 from _weld_reference import weld_cube_seams_reference
 
 G = 500
+ISOLATED = int(os.getenv("BENCH_ISOLATED", "20000"))
 FACES = sorted({s[0] for s in FACE_SEAMS} | {s[2] for s in FACE_SEAMS})
 rng = np.random.default_rng(0)
 
@@ -26,8 +32,9 @@ for face in FACES:
     tri_parts += [np.stack([a, c, b], 1), np.stack([b, c, d], 1)]
 triangles = np.concatenate(tri_parts).astype(np.int32)
 
-points = rng.uniform(-3, 3, (base, 3)).astype(np.float32)
-colors = rng.integers(0, 256, (base, 3), dtype=np.uint8)
+total = base + ISOLATED
+points = rng.uniform(-3, 3, (total, 3)).astype(np.float32)
+colors = rng.integers(0, 256, (total, 3), dtype=np.uint8)
 for first, fs, second, ss, rev in FACE_SEAMS:
     a, b = _face_edge(grids[first], fs), _face_edge(grids[second], ss)
     if rev:
@@ -37,7 +44,7 @@ for first, fs, second, ss, rev in FACE_SEAMS:
     points[b] = (points[a] + 1e-3 * direction).astype(np.float32)
 
 kwargs = dict(seam_tolerance_m=0.01, seam_tolerance_ratio=0.0)
-print(f"vertices={len(points):,} triangles={len(triangles):,}")
+print(f"vertices={len(points):,} (isolated={ISOLATED:,}) triangles={len(triangles):,}")
 
 
 def best_of(fn, runs):
@@ -50,7 +57,7 @@ def best_of(fn, runs):
 
 
 t_ref, ref = best_of(weld_cube_seams_reference, 2)
-t_new, new = best_of(_weld_cube_seams, 3)
+t_new, new = best_of(_weld_cube_seams, 5)
 
 same = new[3] == ref[3] and all(np.array_equal(x, y) for x, y in zip(new[:3], ref[:3]))
 print(f"welded={new[3]:,}  identical_output={same}")
