@@ -53,9 +53,24 @@ def _grid_normals(points: np.ndarray, step: int) -> np.ndarray:
     along_columns[:, -step:] = along_columns[:, -step - 1 : -step]
     along_rows[:step] = along_rows[step : step + 1]
     along_rows[-step:] = along_rows[-step - 1 : -step]
-    normals = np.cross(along_columns, along_rows)
-    normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
-    normals[np.sum(normals * points, axis=2) > 0] *= -1.0
+    normals = np.empty_like(points)
+    normals[..., 0] = (
+        along_columns[..., 1] * along_rows[..., 2]
+        - along_columns[..., 2] * along_rows[..., 1]
+    )
+    normals[..., 1] = (
+        along_columns[..., 2] * along_rows[..., 0]
+        - along_columns[..., 0] * along_rows[..., 2]
+    )
+    normals[..., 2] = (
+        along_columns[..., 0] * along_rows[..., 1]
+        - along_columns[..., 1] * along_rows[..., 0]
+    )
+    normals /= np.maximum(
+        np.sqrt(np.sum(normals * normals, axis=2, keepdims=True)),
+        1e-12,
+    )
+    normals[np.einsum("...i,...i->...", normals, points) > 0] *= -1.0
     return normals
 
 

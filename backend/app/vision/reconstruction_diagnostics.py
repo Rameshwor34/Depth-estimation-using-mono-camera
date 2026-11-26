@@ -78,11 +78,15 @@ def save_face_diagnostics(
             if raw_depth.shape != (view.height, view.width) or used_depth.shape != raw_depth.shape:
                 raise ValueError(f"Diagnostic RGB/depth dimensions do not match for {direction}")
 
-            view.save(temporary_dir / f"{direction}_rgb.png")
+            view.save(temporary_dir / f"{direction}_rgb.png", compress_level=1)
             np.save(temporary_dir / f"{direction}_depth_raw_m.npy", raw_depth)
             np.save(temporary_dir / f"{direction}_depth_used_m.npy", used_depth)
-            _depth_preview(raw_depth).save(temporary_dir / f"{direction}_depth_raw.png")
-            _depth_preview(used_depth).save(temporary_dir / f"{direction}_depth_used.png")
+            _depth_preview(raw_depth).save(
+                temporary_dir / f"{direction}_depth_raw.png", compress_level=1
+            )
+            _depth_preview(used_depth).save(
+                temporary_dir / f"{direction}_depth_used.png", compress_level=1
+            )
 
             points, colors = stitch_point_cloud(
                 {direction: view},

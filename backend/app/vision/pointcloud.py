@@ -710,8 +710,14 @@ def stitch_surface_mesh(
             log_span = np.max(log_depths, axis=-1) - np.min(log_depths, axis=-1)
             local = np.where(all_vertices_valid[..., None], indices - vertex_offset, 0)
             a, b, c = (xyz[local[..., i]] for i in range(3))
-            longest = np.maximum.reduce(
-                [np.linalg.norm(b - a, axis=-1), np.linalg.norm(c - b, axis=-1), np.linalg.norm(a - c, axis=-1)]
+            longest = np.sqrt(
+                np.maximum.reduce(
+                    [
+                        np.einsum("...i,...i->...", b - a, b - a),
+                        np.einsum("...i,...i->...", c - b, c - b),
+                        np.einsum("...i,...i->...", a - c, a - c),
+                    ]
+                )
             )
             # Diagonal of a pixel cell at this range; a plane at angle theta stretches it by 1/cos(theta).
             footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)

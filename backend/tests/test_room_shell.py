@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 
 from app.vision.pointcloud import stitch_surface_mesh
-from app.vision.room_shell import _face_rays, estimate_room_shell, snap_depth_to_shell
+from app.vision.room_shell import _face_rays, _grid_normals, estimate_room_shell, snap_depth_to_shell
 
 DIRECTIONS = ("front", "right", "back", "left", "up", "down")
 SIZE = 96
@@ -65,3 +65,37 @@ def test_mesh_triangles_face_the_capture_point():
     facing = np.sum(normals * (a + b + c) / 3.0, axis=1)
     assert len(triangles) > 1000
     assert np.mean(facing < 0) > 0.99
+
+
+def test_grid_normals_match_original_reference():
+    """Optimized grid normals must remain exactly equal to the original algorithm."""
+
+    def original_reference(points, step):
+        along_columns = np.zeros_like(points)
+        along_rows = np.zeros_like(points)
+        along_columns[:, step:-step] = points[:, 2 * step:] - points[:, :-2 * step]
+        along_rows[step:-step] = points[2 * step:] - points[:-2 * step]
+        along_columns[:, :step] = along_columns[:, step:step + 1]
+        along_columns[:, -step:] = along_columns[:, -step - 1:-step]
+        along_rows[:step] = along_rows[step:step + 1]
+        along_rows[-step:] = along_rows[-step - 1:-step]
+        normals = np.cross(along_columns, along_rows)
+        normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
+        normals[np.sum(normals * points, axis=2) > 0] *= -1.0
+        return normals
+
+    rng = np.random.default_rng(2026)
+
+    for height, width in ((24, 32), (31, 29), (48, 64)):
+        points = rng.normal(size=(height, width, 3)).astype(np.float32)
+        points *= rng.uniform(0.1, 5.0, size=(height, width, 1)).astype(np.float32)
+
+        # Include zero-valued regions and degenerate borders.
+        points[height // 3:height // 3 + 4, width // 4:width // 2] = 0.0
+        points[:2] = 0.0
+        points[-2:] = 0.0
+
+        for step in (1, 2, 4):
+            expected = original_reference(points, step)
+            actual = _grid_normals(points, step)
+            np.testing.assert_array_equal(actual, expected)
