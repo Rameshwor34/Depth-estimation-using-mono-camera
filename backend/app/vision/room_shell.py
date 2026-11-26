@@ -18,12 +18,14 @@ or normal test and keeps its predicted depth.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Mapping, Sequence
 
 import cv2
 import numpy as np
 
 from app.vision.panorama_projection import get_face_basis
+from app.vision.parallel import map_ordered
 
 EXPECTED_DIRECTIONS = ("front", "right", "back", "left", "up", "down")
 _OPEN_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -31,6 +33,7 @@ _CLOSE_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
 _GROW_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
 
 
+@lru_cache(maxsize=32)
 def _face_rays(direction: str, height: int, width: int, fov_degrees: float) -> np.ndarray:
     """World-space rays scaled so that ``depth * ray`` is the 3D point."""
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
@@ -39,7 +42,9 @@ def _face_rays(direction: str, height: int, width: int, fov_degrees: float) -> n
         (1.0 - 2.0 * (np.arange(height, dtype=np.float32) + 0.5) / height) * tangent,
     )
     forward, right, up = (np.asarray(axis, dtype=np.float32) for axis in get_face_basis(direction))
-    return forward + x[..., None] * right + y[..., None] * up
+    rays = forward + x[..., None] * right + y[..., None] * up
+    rays.setflags(write=False)  # shared by every caller through the cache
+    return rays
 
 
 def _grid_normals(points: np.ndarray, step: int) -> np.ndarray:
@@ -151,27 +156,26 @@ def estimate_room_shell(
         raise ValueError("Depth maps must contain all six panorama directions")
     detections_by_direction = detections_by_direction or {}
 
-    point_parts: list[np.ndarray] = []
-    normal_parts: list[np.ndarray] = []
-    excluded = 0
-    for direction in EXPECTED_DIRECTIONS:
+    def sample_face(direction: str) -> tuple[np.ndarray, np.ndarray, int]:
         depth = np.asarray(depth_maps[direction], dtype=np.float32)
         height, width = depth.shape
         points = depth[..., None] * _face_rays(direction, height, width, fov_degrees)
         normals = _grid_normals(points, normal_step)
         keep = np.isfinite(depth) & (depth > 0.05)
         boxes = _detection_mask(depth.shape, detections_by_direction.get(direction, []))
-        excluded += int(np.count_nonzero(keep & boxes))
+        excluded_here = int(np.count_nonzero(keep & boxes))
         keep &= ~boxes
         border = 2 * normal_step
         keep[:border] = keep[-border:] = False
         keep[:, :border] = keep[:, -border:] = False
         sample = np.zeros_like(keep)
         sample[::stride, ::stride] = keep[::stride, ::stride]
-        point_parts.append(points[sample])
-        normal_parts.append(normals[sample])
-    points = np.concatenate(point_parts).astype(np.float64)
-    normals = np.concatenate(normal_parts).astype(np.float64)
+        return points[sample], normals[sample], excluded_here
+
+    faces = map_ordered(sample_face, EXPECTED_DIRECTIONS)
+    excluded = sum(face[2] for face in faces)
+    points = np.concatenate([face[0] for face in faces]).astype(np.float64)
+    normals = np.concatenate([face[1] for face in faces]).astype(np.float64)
 
     planes: list[dict[str, object]] = []
     for label, sign in (("floor", -1.0), ("ceiling", 1.0)):
@@ -256,10 +260,9 @@ def snap_depth_to_shell(
     normal_cos = np.cos(np.deg2rad(normal_tolerance_degrees))
     plane_normals = np.asarray([plane["normal"] for plane in planes], dtype=np.float32).reshape(-1, 3)
     plane_offsets = np.asarray([plane["offset"] for plane in planes], dtype=np.float32)
-    snapped: dict[str, np.ndarray] = {}
-    plane_ids: dict[str, np.ndarray] = {}
-    fractions: dict[str, float] = {}
-    for direction, depth_map in depth_maps.items():
+
+    def snap_face(item: tuple[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray, float]:
+        direction, depth_map = item
         depth = np.asarray(depth_map, dtype=np.float32)
         valid = np.isfinite(depth) & (depth > 0.05)
         ids = np.full(depth.shape, -1, dtype=np.int32)
@@ -320,7 +323,16 @@ def snap_depth_to_shell(
             normalizer = np.maximum(total_weight, 1.0)
             result = np.where(valid, depth * np.exp(blended / normalizer), depth).astype(np.float32)
             ids = coherent_ids
+        fraction = round(float(np.count_nonzero(ids >= 0) / max(np.count_nonzero(valid), 1)), 4)
+        return result, ids, fraction
+
+    items = list(depth_maps.items())
+    outcomes = map_ordered(snap_face, items)
+    snapped: dict[str, np.ndarray] = {}
+    plane_ids: dict[str, np.ndarray] = {}
+    fractions: dict[str, float] = {}
+    for (direction, _), (result, ids, fraction) in zip(items, outcomes):
         snapped[direction] = result
         plane_ids[direction] = ids
-        fractions[direction] = round(float(np.count_nonzero(ids >= 0) / max(np.count_nonzero(valid), 1)), 4)
+        fractions[direction] = fraction
     return snapped, plane_ids, fractions

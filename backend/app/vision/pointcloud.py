@@ -454,6 +454,10 @@ def _smooth_depth_mask(depth: np.ndarray, valid: np.ndarray, max_neighbor_jump: 
     return valid & (jump <= max_neighbor_jump)
 
 
+from app.vision.parallel import map_ordered  # noqa: E402
+from app.vision.room_shell import _face_rays  # noqa: E402
+
+
 def build_dense_point_cloud(
     views: Mapping[str, Image.Image],
     depth_maps: Mapping[str, np.ndarray],
@@ -479,11 +483,9 @@ def build_dense_point_cloud(
         raise ValueError("max_neighbor_jump must be positive and finite")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
-    point_parts: list[np.ndarray] = []
-    color_parts: list[np.ndarray] = []
-    normal_parts: list[np.ndarray] = []
-    removed = 0
-    for direction, image in views.items():
+
+    def process_face(item: tuple[str, Image.Image]):
+        direction, image = item
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
         depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
@@ -492,19 +494,14 @@ def build_dense_point_cloud(
 
         valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
         smooth = _smooth_depth_mask(depth, valid, max_neighbor_jump)
-        removed += int(np.count_nonzero(valid & ~smooth))
+        removed_here = int(np.count_nonzero(valid & ~smooth))
         depth = np.where(valid, depth, 0.0).astype(np.float32)
 
-        x, y = np.meshgrid(
-            (2.0 * (np.arange(width, dtype=np.float32) + 0.5) / width - 1.0) * tangent,
-            (1.0 - 2.0 * (np.arange(height, dtype=np.float32) + 0.5) / height) * tangent,
-        )
         forward, camera_right, camera_up = (
             np.asarray(axis, dtype=np.float32) for axis in get_face_basis(direction)
         )
-        grid = depth[..., None] * (
-            forward + x[..., None] * camera_right + y[..., None] * camera_up
-        )
+        # Same expression as the inline ray construction, cached per face size.
+        grid = depth[..., None] * _face_rays(direction, height, width, fov_degrees)
         if height >= 2:
             along_rows = np.gradient(grid, axis=0)
         else:
@@ -527,14 +524,24 @@ def build_dense_point_cloud(
         facing_away = np.sum(normals * grid, axis=2) > 0
         normals[facing_away] *= -1.0
 
-        point_parts.append(grid[smooth].astype(np.float32, copy=False))
-        color_parts.append(rgb[smooth])
-        normal_parts.append(normals[smooth].astype(np.float32, copy=False))
+        return (
+            grid[smooth].astype(np.float32, copy=False),
+            rgb[smooth],
+            normals[smooth].astype(np.float32, copy=False),
+            removed_here,
+        )
 
-    points = np.concatenate(point_parts)
+    faces = map_ordered(process_face, list(views.items()))
+    removed = sum(face[3] for face in faces)
+    points = np.concatenate([face[0] for face in faces])
     if len(points) == 0:
         raise ValueError("No valid depth samples were available for the point cloud")
-    return points, np.concatenate(color_parts), np.concatenate(normal_parts), removed
+    return (
+        points,
+        np.concatenate([face[1] for face in faces]),
+        np.concatenate([face[2] for face in faces]),
+        removed,
+    )
 
 
 def save_ply(
