@@ -145,3 +145,37 @@ The point-cloud suite collected and passed 145 cases under host Python 3.12.
 The latest full backend plus EXIF suite passed 223 cases under host Python 3.12
 and 223 cases under Docker Python 3.11. The runs completed in 18.56 seconds
 (host) and 13.13 seconds (Docker).
+
+## TD-011 — Keep internal processing errors out of API responses
+
+**Date:** 2026-11-27
+**Status:** Implemented and regression-tested
+
+### Context
+
+Model-loading and filesystem exceptions can include local checkpoint paths.
+Returning exception text from analysis routes exposed these details to API
+clients.
+
+### Decision
+
+Image analysis and panorama reconstruction routes return their existing
+generic 500 error details for processing failures. Panorama projection keeps
+its existing client-error status for handled projection failures, but returns
+a generic detail for operating-system and runtime errors. Full exceptions are
+logged server-side.
+
+### Consequences
+
+- HTTP status codes and response shapes are unchanged.
+- Clients no longer receive internal checkpoint paths or raw processing
+  exception text from these failures.
+- Operators can still inspect the server-side exception log.
+- Invalid-upload validation details remain client-visible because they are
+  user-correctable input errors.
+
+### Verification
+
+API tests inject fake local paths into model and filesystem errors and assert
+that responses contain only the generic error detail. Full backend and
+frontend/EXIF regression results are recorded in the validation report.

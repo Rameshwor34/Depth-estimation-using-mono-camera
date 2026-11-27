@@ -179,3 +179,22 @@ safety, or production deployment readiness.
 
 No staging, commit, push, branch change, or Git history modification was
 performed for this documentation update.
+
+## Current repository validation — 2026-11-27
+
+The backend, frontend, and EXIF suites were run together under host Python
+3.12.10 after the analysis-error sanitization change.
+
+| Validation | Result |
+|---|---:|
+| Backend + frontend + EXIF tests | **786 passed, 1 warning** |
+| Runtime | 69.92 seconds |
+| Warning | Existing Starlette `TestClient` deprecation |
+| `git diff --check` and staged equivalent | Passed |
+
+API regression tests verify that fake local model and filesystem paths do not
+appear in analysis or projection error responses. The run used a unique
+pytest temporary directory. This is a host validation; Docker was unavailable
+for this run. The separate model-backed profile used an isolated `DATA_ROOT`
+under `backend/data/temp`; its generated artifacts remain in that unique
+directory because local command policy rejected the cleanup command.

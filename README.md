@@ -281,6 +281,11 @@ The response includes:
 
 The API returns generated PLY files through the point-cloud download endpoint. It does not expose a separate raw depth-map download endpoint.
 
+Invalid uploads return a client error. Internal failures from image analysis
+and panorama reconstruction return generic error details; exception details
+are kept in the backend logs so local checkpoint paths and other internal
+information are not sent in API responses.
+
 ### Example request using PowerShell
 
 ```powershell

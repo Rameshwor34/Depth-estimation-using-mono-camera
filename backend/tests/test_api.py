@@ -106,7 +106,9 @@ def test_yolo_failure_does_not_leave_partial_upload_artifacts(
     uploads_dir, outputs_dir = _isolate_upload_storage(monkeypatch, tmp_path)
 
     def fail_detection(image):
-        raise RuntimeError("Simulated model inference failure")
+        raise FileNotFoundError(
+            r"Model checkpoint was not found at C:\private\weights\yolov8n.pt"
+        )
 
     monkeypatch.setattr(routes, "detect_image", fail_detection)
 
@@ -116,7 +118,8 @@ def test_yolo_failure_does_not_leave_partial_upload_artifacts(
     )
 
     assert response.status_code == 500
-    assert "YOLO processing failed" in response.json()["detail"]
+    assert response.json()["detail"] == "YOLO processing failed."
+    assert "C:\\private\\weights" not in response.text
     assert list(uploads_dir.iterdir()) == []
     assert list(outputs_dir.iterdir()) == []
 
@@ -434,9 +437,24 @@ def test_panorama_face_serialization_failure_returns_400(monkeypatch) -> None:
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "Panorama projection failed: Simulated JPEG serialization failure"
+    assert response.json()["detail"] == "Panorama projection failed."
+
+
+def test_panorama_projection_os_error_does_not_expose_filesystem_path(
+    monkeypatch,
+) -> None:
+    def fail_projection(image):
+        raise OSError(r"Could not read C:\private\uploads\secret.jpg")
+
+    monkeypatch.setattr(routes, "project_equirectangular", fail_projection)
+    response = client.post(
+        "/api/panorama/project",
+        files={"file": ("projection_failure.png", _image_bytes(), "image/png")},
     )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Panorama projection failed."
+    assert "C:\\private\\uploads" not in response.text
 
 
 def test_unexpected_projection_exception_returns_server_error(monkeypatch) -> None:
@@ -476,7 +494,9 @@ def test_panorama_model_failure_returns_500_without_reconstruction_artifacts(
     monkeypatch, tmp_path
 ) -> None:
     def fail_models(views):
-        raise RuntimeError("Simulated panorama model failure")
+        raise FileNotFoundError(
+            r"Depth checkpoint was not found at C:\private\weights\depth.pth"
+        )
 
     monkeypatch.setattr(routes, "_analyze_views", fail_models)
     monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
@@ -494,7 +514,8 @@ def test_panorama_model_failure_returns_500_without_reconstruction_artifacts(
     )
 
     assert response.status_code == 500
-    assert "Panorama analysis failed" in response.json()["detail"]
+    assert response.json()["detail"] == "Panorama analysis failed."
+    assert "C:\\private\\weights" not in response.text
     assert list(tmp_path.iterdir()) == []
 
 

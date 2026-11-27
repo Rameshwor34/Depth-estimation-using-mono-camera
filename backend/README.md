@@ -53,3 +53,7 @@ Generated files are saved on the backend host under `backend/data/outputs_3d/`.
 Per-face diagnostic images, depth arrays, and point clouds are saved in its
 `face_diagnostics/` subfolder. These generated files and local model weights
 are ignored by Git.
+
+Analysis failures return generic API error details. The backend logs the
+exception for local diagnosis without returning checkpoint paths or other
+internal details to the client.

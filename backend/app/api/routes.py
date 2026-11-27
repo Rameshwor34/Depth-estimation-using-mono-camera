@@ -1,8 +1,9 @@
 """HTTP endpoints for panorama projection and YOLO image detection."""
 
-import io
-import shutil
 import base64
+import io
+import logging
+import shutil
 import warnings
 from pathlib import Path
 from uuid import uuid4
@@ -46,6 +47,7 @@ from app.vision.room_layout import (
 from app.vision.yolo import detect_image
 
 router = APIRouter(prefix="/api", tags=["analysis"])
+logger = logging.getLogger(__name__)
 
 
 def _encode_jpeg(image: Image.Image, quality: int = 88) -> str:
@@ -191,11 +193,18 @@ async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionRe
         return PanoramaProjectionResult(filename=filename, faces=faces)
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (OSError, ValueError, RuntimeError) as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"Panorama projection failed: {exc}") from exc
+    except (OSError, RuntimeError) as exc:
+        logger.exception("Panorama projection failed")
+        raise HTTPException(
+            status_code=400,
+            detail="Panorama projection failed.",
+        ) from exc
     except HTTPException:
         raise
     except Exception as exc:
+        logger.exception("Panorama projection failed")
         raise HTTPException(
             status_code=500,
             detail="Panorama projection failed.",
@@ -314,9 +323,8 @@ async def analyze_panorama(
         raise
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=500, detail=f"Panorama analysis failed: {exc}") from exc
     except Exception as exc:
+        logger.exception("Panorama analysis failed")
         raise HTTPException(
             status_code=500,
             detail="Panorama analysis failed.",
@@ -391,9 +399,8 @@ async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
         raise
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=500, detail=f"YOLO processing failed: {exc}") from exc
     except Exception as exc:
+        logger.exception("YOLO processing failed")
         raise HTTPException(
             status_code=500,
             detail="YOLO processing failed.",
