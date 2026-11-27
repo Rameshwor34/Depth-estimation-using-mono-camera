@@ -4,7 +4,7 @@ import pytest
 
 from _scenes import room_scene
 from _snap_reference import _grid_normals_reference
-from app.vision.room_shell import _face_rays, _grid_normals
+from app.vision.room_shell import _face_rays, _grid_normals, _grid_normals_at
 
 
 def _outcome(fn):
@@ -77,3 +77,42 @@ def test_exact_planes_match_reference(z):
 def test_tiny_grids_same_outcome(shape, step):
     rng = np.random.default_rng(5)
     _assert_same(rng.uniform(-5, 5, (*shape, 3)), step)
+
+
+@pytest.mark.parametrize("step", [3, 4])
+@pytest.mark.parametrize("stride", [2, 4, 7])
+@pytest.mark.parametrize("shape", [(64, 75), (97, 81)])
+def test_sampled_normals_match_full_grid_at_selected_interior_pixels(
+    shape, stride, step
+):
+    rng = np.random.default_rng(sum(shape) + stride + step)
+    points = rng.uniform(-5, 5, (*shape, 3)).astype(np.float32)
+    full = _grid_normals(points, step)
+    rows, columns = np.mgrid[0 : shape[0] : stride, 0 : shape[1] : stride]
+    interior = (
+        (rows >= 2 * step)
+        & (rows < shape[0] - 2 * step)
+        & (columns >= 2 * step)
+        & (columns < shape[1] - 2 * step)
+    )
+    rows = rows[interior]
+    columns = columns[interior]
+
+    sampled = _grid_normals_at(points, rows, columns, step)
+
+    assert sampled.dtype == full.dtype
+    np.testing.assert_array_equal(sampled, full[rows, columns])
+
+
+@pytest.mark.parametrize("step", [1, 3, 4])
+@pytest.mark.parametrize("shape", [(24, 31), (64, 75)])
+def test_selected_normals_match_full_grid_including_replicated_edges(shape, step):
+    rng = np.random.default_rng(sum(shape) + step)
+    points = rng.uniform(-5, 5, (*shape, 3)).astype(np.float32)
+    full = _grid_normals(points, step)
+    rows, columns = np.indices(shape)
+
+    sampled = _grid_normals_at(points, rows.ravel(), columns.ravel(), step)
+
+    assert sampled.dtype == full.dtype
+    np.testing.assert_array_equal(sampled, full.reshape(-1, 3))

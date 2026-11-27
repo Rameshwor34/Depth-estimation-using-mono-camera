@@ -4,7 +4,7 @@ import pytest
 
 from _scenes import room_scene
 from _snap_reference import snap_face_reference
-from app.vision.room_shell import estimate_room_shell, snap_depth_to_shell
+from app.vision.room_shell import EXPECTED_DIRECTIONS, estimate_room_shell, snap_depth_to_shell
 
 SIZE = 256
 
@@ -60,3 +60,19 @@ def test_snap_matches_reference(seed, kind, kwargs):
         np.testing.assert_array_equal(snapped[direction], ref_depth)
         np.testing.assert_array_equal(plane_ids[direction], ref_ids)
         assert fractions[direction] == ref_fraction
+
+
+@pytest.mark.parametrize("direction", EXPECTED_DIRECTIONS)
+def test_sparse_face_snap_matches_reference(direction):
+    _, scene = room_scene(96, 112, seed=19)
+    full_depth = np.asarray(scene[direction], dtype=np.float32)
+    depth = np.full(full_depth.shape, np.nan, dtype=np.float32)
+    depth[3:19, 7:26] = full_depth[3:19, 7:26]
+    planes = _synthetic_planes()
+
+    snapped, plane_ids, fractions = snap_depth_to_shell({direction: depth}, planes)
+    ref_depth, ref_ids, ref_fraction = snap_face_reference(direction, depth, planes)
+
+    np.testing.assert_array_equal(snapped[direction], ref_depth)
+    np.testing.assert_array_equal(plane_ids[direction], ref_ids)
+    assert fractions[direction] == ref_fraction
