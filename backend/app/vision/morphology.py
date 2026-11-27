@@ -76,6 +76,7 @@ def _flat_filter(
             rows_by_half.setdefault(half, []).append(offset)
 
     result = np.full((height, width), identity, dtype=np.float32)
+    window_buffer = np.empty((padded.shape[0], width), dtype=np.float32)  # reused for every row width
     for half, offsets in rows_by_half.items():
         length = 2 * half + 1
         level = length.bit_length() - 1
@@ -85,7 +86,7 @@ def _flat_filter(
             window = table[:, start : start + width]
         else:
             tail = start + length - (1 << level)
-            window = ufunc(table[:, start : start + width], table[:, tail : tail + width])
+            window = ufunc(table[:, start : start + width], table[:, tail : tail + width], out=window_buffer)
         for offset in offsets:
             ufunc(result, window[offset : offset + height], out=result)
     return result
