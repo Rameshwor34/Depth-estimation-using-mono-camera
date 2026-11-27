@@ -269,28 +269,33 @@ def snap_depth_to_shell(
         result = depth.copy()
         if len(planes) and valid.any():
             rays = _face_rays(direction, *depth.shape, fov_degrees)
-            points = np.where(valid, depth, 0.0)[..., None] * rays
+            points = np.where(valid, depth, np.float32(0.0))[..., None] * rays
             normals = _grid_normals(points, normal_step)
-            ranges = np.linalg.norm(points, axis=2)
-            tolerance = np.maximum(min_distance_m, distance_ratio * ranges)
-            safe_depth = np.where(valid, depth, 1.0)
+            ranges = np.sqrt(np.einsum("...i,...i->...", points, points))
+            tolerance = np.maximum(np.float32(min_distance_m), np.float32(distance_ratio) * ranges)
+            safe_depth = np.where(valid, depth, np.float32(1.0))
             best_residual = np.full(depth.shape, np.inf, dtype=np.float32)
-            log_corrections = np.zeros((len(planes),) + depth.shape, dtype=np.float32)
-            plausible = np.zeros((len(planes),) + depth.shape, dtype=bool)
-            growable = np.zeros((len(planes),) + depth.shape, dtype=bool)
-            for index, (plane_normal, offset) in enumerate(zip(plane_normals, plane_offsets)):
-                residual = np.abs(points @ plane_normal - offset)
-                ray_dot = rays @ plane_normal
-                plane_depth = offset / np.maximum(ray_dot, 1e-3)
-                log_corrections[index] = np.log(np.maximum(plane_depth, 1e-3) / safe_depth)
+            height, width = depth.shape
+            plane_count = len(planes)
+            points_dots = (points.reshape(-1, 3) @ plane_normals.T).reshape(height, width, plane_count)
+            rays_dots = (rays.reshape(-1, 3) @ plane_normals.T).reshape(height, width, plane_count)
+            normals_dots = (normals.reshape(-1, 3) @ (-plane_normals).T).reshape(height, width, plane_count)
+
+            log_corrections = np.empty((plane_count, height, width), dtype=np.float32)
+            plausible = np.empty((plane_count, height, width), dtype=bool)
+            growable = np.empty((plane_count, height, width), dtype=bool)
+            for index, offset in enumerate(plane_offsets):
+                residual = np.abs(points_dots[..., index] - offset)
+                ray_dot = rays_dots[..., index]
+                plane_depth = offset / np.maximum(ray_dot, np.float32(1e-3))
+                lc = np.log(np.maximum(plane_depth, np.float32(1e-3)) / safe_depth)
+                log_corrections[index] = lc
                 # At shallow ray/plane angles a small perpendicular residual is a
                 # large move along the ray, so bound the depth change itself.
-                plausible[index] = valid & (ray_dot > 1e-3) & (np.abs(log_corrections[index]) <= distance_ratio)
-                agrees = (normals @ -plane_normal) >= normal_cos
-                growable[index] = (
-                    valid & agrees & (ray_dot > 1e-3)
-                    & (np.abs(log_corrections[index]) <= grow_distance_ratio)
-                )
+                ray_positive = valid & (ray_dot > np.float32(1e-3))
+                plausible[index] = ray_positive & (np.abs(lc) <= distance_ratio)
+                agrees = normals_dots[..., index] >= normal_cos
+                growable[index] = ray_positive & agrees & (np.abs(lc) <= grow_distance_ratio)
                 inlier = plausible[index] & agrees & (residual <= tolerance) & (residual < best_residual)
                 best_residual[inlier] = residual[inlier]
                 ids[inlier] = index
@@ -300,27 +305,35 @@ def snap_depth_to_shell(
             total_weight = np.zeros(depth.shape, dtype=np.float32)
             blended = np.zeros(depth.shape, dtype=np.float32)
             coherent_ids = np.full(depth.shape, -1, dtype=np.int32)
-            for index in range(len(planes)):
-                region = cv2.morphologyEx((ids == index).astype(np.uint8), cv2.MORPH_OPEN, _OPEN_KERNEL)
+            grown = np.empty(depth.shape, dtype=np.uint8)
+            for index in range(plane_count):
+                mask = ids == index
+                if not mask.any():
+                    continue
+                region = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, _OPEN_KERNEL)
                 region = cv2.morphologyEx(region, cv2.MORPH_CLOSE, _CLOSE_KERNEL)
                 # Grow only through pixels whose surface still faces like the plane,
                 # so a wall is snapped as a whole without spreading onto furniture.
                 allowed = growable[index].astype(np.uint8)
-                region &= allowed
-                for _ in range(grow_iterations):
-                    grown = cv2.dilate(region, _GROW_KERNEL) & allowed
-                    if np.array_equal(grown, region):
-                        break
-                    region = grown
-                region = region.astype(bool)
-                if not region.any():
+                cv2.bitwise_and(region, allowed, dst=region)
+                prev_count = cv2.countNonZero(region)
+                if not prev_count:
                     continue
+                for _ in range(grow_iterations):
+                    cv2.dilate(region, _GROW_KERNEL, dst=grown)
+                    cv2.bitwise_and(grown, allowed, dst=grown)
+                    new_count = cv2.countNonZero(grown)
+                    if new_count == prev_count:
+                        break
+                    prev_count = new_count
+                    region, grown = grown, region
+                region_bool = region.astype(bool)
                 weight = cv2.GaussianBlur(region.astype(np.float32), (0, 0), blend_sigma_px)
-                weight = np.where(growable[index] | plausible[index], weight, 0.0)
-                coherent_ids[region] = index
+                weight = np.where(growable[index] | plausible[index], weight, np.float32(0.0))
+                coherent_ids[region_bool] = index
                 total_weight += weight
                 blended += weight * log_corrections[index]
-            normalizer = np.maximum(total_weight, 1.0)
+            normalizer = np.maximum(total_weight, np.float32(1.0))
             result = np.where(valid, depth * np.exp(blended / normalizer), depth).astype(np.float32)
             ids = coherent_ids
         fraction = round(float(np.count_nonzero(ids >= 0) / max(np.count_nonzero(valid), 1)), 4)

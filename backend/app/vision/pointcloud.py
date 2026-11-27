@@ -443,15 +443,15 @@ def _smooth_depth_mask(depth: np.ndarray, valid: np.ndarray, max_neighbor_jump: 
     Monocular depth blurs object boundaries, so pixels failing this test sit on
     the ray between foreground and background ("flying pixels").
     """
-    log_depth = np.log(np.where(valid, depth, 1.0))
-    jump = np.zeros(depth.shape, dtype=np.float32)
-    for ahead, behind in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:, 1:], np.s_[:, :-1])):
-        step = np.abs(log_depth[ahead] - log_depth[behind])
-        # A missing neighbor also leaves the grid normal undefined.
-        step[~(valid[ahead] & valid[behind])] = np.inf
-        jump[ahead] = np.maximum(jump[ahead], step)
-        jump[behind] = np.maximum(jump[behind], step)
-    return valid & (jump <= max_neighbor_jump)
+    log_depth = np.log(np.where(valid, depth, np.float32(1.0)))
+    ok_v = valid[1:, :] & valid[:-1, :] & (np.abs(log_depth[1:, :] - log_depth[:-1, :]) <= max_neighbor_jump)
+    ok_h = valid[:, 1:] & valid[:, :-1] & (np.abs(log_depth[:, 1:] - log_depth[:, :-1]) <= max_neighbor_jump)
+    smooth = valid.copy()
+    smooth[1:, :] &= ok_v
+    smooth[:-1, :] &= ok_v
+    smooth[:, 1:] &= ok_h
+    smooth[:, :-1] &= ok_h
+    return smooth
 
 
 from app.vision.parallel import map_ordered  # noqa: E402
@@ -622,6 +622,10 @@ def stitch_surface_mesh(
     blurred depth turns object boundaries into such sheets, and true grazing
     surfaces have almost no image support. Face boundaries remain separate
     patches; this function does not claim to make a watertight volume.
+
+    Faces are meshed independently (concurrently when workers are available)
+    with face-local vertex indices; global offsets are applied in input order
+    afterwards, so vertex and triangle order match a sequential run exactly.
     """
     if set(views) != set(depth_maps):
         raise ValueError("RGB views and depth maps must have matching directions")
@@ -645,13 +649,13 @@ def stitch_surface_mesh(
         raise ValueError("max_stretch must be positive and not NaN")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
-    point_parts: list[np.ndarray] = []
-    color_parts: list[np.ndarray] = []
-    triangle_parts: list[np.ndarray] = []
-    face_grids: dict[str, np.ndarray] = {}
-    vertex_offset = 0
+    top_left = (slice(None, -1), slice(None, -1))
+    top_right = (slice(None, -1), slice(1, None))
+    bottom_left = (slice(1, None), slice(None, -1))
+    bottom_right = (slice(1, None), slice(1, None))
 
-    for direction, image in views.items():
+    def mesh_face(item: tuple[str, Image.Image]):
+        direction, image = item
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
         depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
@@ -665,8 +669,7 @@ def stitch_surface_mesh(
         full_valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
         valid = _smooth_depth_mask(depth, full_valid, max_neighbor_jump)[::stride, ::stride]
         if not valid.any():
-            face_grids[direction] = np.full(sampled_depth.shape, -1, dtype=np.int64)
-            continue
+            return None, None, None, np.full(sampled_depth.shape, -1, dtype=np.int64)
 
         depth_values = sampled_depth[valid]
         camera_x = (
@@ -689,34 +692,25 @@ def stitch_surface_mesh(
         ).astype(np.float32, copy=False)
         colors = rgb[::stride, ::stride][valid]
 
+        # Face-local vertex ids; the caller adds the running offset afterwards.
         grid_indices = np.full(sampled_depth.shape, -1, dtype=np.int64)
-        grid_indices[valid] = np.arange(np.count_nonzero(valid), dtype=np.int64) + vertex_offset
-        face_grids[direction] = grid_indices
-        top_left = grid_indices[:-1, :-1]
-        top_right = grid_indices[:-1, 1:]
-        bottom_left = grid_indices[1:, :-1]
-        bottom_right = grid_indices[1:, 1:]
-        depth_tl = sampled_depth[:-1, :-1]
-        depth_tr = sampled_depth[:-1, 1:]
-        depth_bl = sampled_depth[1:, :-1]
-        depth_br = sampled_depth[1:, 1:]
+        grid_indices[valid] = np.arange(np.count_nonzero(valid), dtype=np.int64)
 
-        # The reconstruction is viewed from the panorama origin, inside the
-        # room. Row indices increase downward, so this order points normals
-        # away from the capture point and hides interior surfaces under
-        # single-sided rendering. Reverse each triangle to face the camera.
-        first = np.stack((top_left, bottom_right, bottom_left), axis=-1)
-        second = np.stack((top_left, top_right, bottom_right), axis=-1)
-        first_depth = np.stack((depth_tl, depth_bl, depth_br), axis=-1)
-        second_depth = np.stack((depth_tl, depth_br, depth_tr), axis=-1)
+        # Organized views replace per-triangle gathers, and each pixel's log
+        # depth is computed once instead of once per incident triangle.
+        xyz_grid = np.zeros(sampled_depth.shape + (3,), dtype=np.float32)
+        xyz_grid[valid] = xyz
+        log_depth = np.log(np.where(valid, sampled_depth, 1.0))
         pixel_angle = 2.0 * tangent / width * stride
 
-        def keep_local_triangles(indices: np.ndarray, depths: np.ndarray) -> np.ndarray:
-            all_vertices_valid = np.all(indices >= 0, axis=-1)
-            log_depths = np.log(np.where(all_vertices_valid[..., None], depths, 1.0))
-            log_span = np.max(log_depths, axis=-1) - np.min(log_depths, axis=-1)
-            local = np.where(all_vertices_valid[..., None], indices - vertex_offset, 0)
-            a, b, c = (xyz[local[..., i]] for i in range(3))
+        def keep_triangles(corner_a, corner_b, corner_c) -> np.ndarray:
+            all_vertices_valid = valid[corner_a] & valid[corner_b] & valid[corner_c]
+            log_a, log_b, log_c = log_depth[corner_a], log_depth[corner_b], log_depth[corner_c]
+            log_span = (
+                np.maximum(np.maximum(log_a, log_b), log_c)
+                - np.minimum(np.minimum(log_a, log_b), log_c)
+            )
+            a, b, c = xyz_grid[corner_a], xyz_grid[corner_b], xyz_grid[corner_c]
             longest = np.sqrt(
                 np.maximum.reduce(
                     [
@@ -728,24 +722,65 @@ def stitch_surface_mesh(
             )
             # Diagonal of a pixel cell at this range; a plane at angle theta stretches it by 1/cos(theta).
             footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)
-            keep = (
+            return (
                 all_vertices_valid
                 & (log_span <= jump_limit)
                 & (longest <= max_stretch * np.maximum(footprint, 1e-9))
             )
-            return indices[keep]
 
+        # The reconstruction is viewed from the panorama origin, inside the
+        # room. Row indices increase downward, so this order points normals
+        # away from the capture point and hides interior surfaces under
+        # single-sided rendering. Reverse each triangle to face the camera.
+        keep_first = keep_triangles(top_left, bottom_right, bottom_left)
+        keep_second = keep_triangles(top_left, top_right, bottom_right)
+        corner_ids = {
+            "tl": grid_indices[top_left],
+            "tr": grid_indices[top_right],
+            "bl": grid_indices[bottom_left],
+            "br": grid_indices[bottom_right],
+        }
         faces = np.concatenate(
             (
-                keep_local_triangles(first, first_depth),
-                keep_local_triangles(second, second_depth),
+                np.stack(
+                    (
+                        corner_ids["tl"][keep_first],
+                        corner_ids["br"][keep_first],
+                        corner_ids["bl"][keep_first],
+                    ),
+                    axis=-1,
+                ),
+                np.stack(
+                    (
+                        corner_ids["tl"][keep_second],
+                        corner_ids["tr"][keep_second],
+                        corner_ids["br"][keep_second],
+                    ),
+                    axis=-1,
+                ),
             ),
             axis=0,
         )
+        return xyz, colors, faces, grid_indices
+
+    items = list(views.items())
+    outcomes = map_ordered(mesh_face, items)
+
+    point_parts: list[np.ndarray] = []
+    color_parts: list[np.ndarray] = []
+    triangle_parts: list[np.ndarray] = []
+    face_grids: dict[str, np.ndarray] = {}
+    vertex_offset = 0
+    for (direction, _), (xyz, colors, faces, grid_indices) in zip(items, outcomes):
+        if xyz is None:
+            face_grids[direction] = grid_indices
+            continue
+        grid_indices[grid_indices >= 0] += vertex_offset
+        face_grids[direction] = grid_indices
         point_parts.append(xyz)
         color_parts.append(colors)
         if len(faces):
-            triangle_parts.append(faces)
+            triangle_parts.append(faces + vertex_offset)
         vertex_offset += len(xyz)
 
     if not point_parts or not triangle_parts:
@@ -790,6 +825,8 @@ def _weld_cube_seams(
         second_grid = face_grids[second]
         first_ids = _face_edge(first_grid, first_side)
         second_ids = _face_edge(second_grid, second_side)
+        if len(first_ids) != len(second_ids):
+            continue
         if reverse_second:
             second_ids = second_ids[::-1]
         valid = (first_ids >= 0) & (second_ids >= 0)
