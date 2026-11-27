@@ -268,53 +268,73 @@ def snap_depth_to_shell(
         ids = np.full(depth.shape, -1, dtype=np.int32)
         result = depth.copy()
         if len(planes) and valid.any():
-            rays = _face_rays(direction, *depth.shape, fov_degrees)
+            height, width = depth.shape
+            pixel_count = height * width
+            plane_count = len(planes)
+            eps = np.float32(1e-3)
+            # |log(ratio)| <= limit  <=>  ratio in [exp(-limit), exp(limit)] up to log's rounding error.
+            # The 0.1% margin makes this prefilter a strict superset; exact tests run on survivors below.
+            candidate_limit = max(grow_distance_ratio, distance_ratio)
+            ratio_low = float(np.exp(-candidate_limit)) * 0.999
+            ratio_high = float(np.exp(candidate_limit)) * 1.001
+            rays = _face_rays(direction, height, width, fov_degrees)
             points = np.where(valid, depth, np.float32(0.0))[..., None] * rays
             normals = _grid_normals(points, normal_step)
             ranges = np.sqrt(np.einsum("...i,...i->...", points, points))
-            tolerance = np.maximum(np.float32(min_distance_m), np.float32(distance_ratio) * ranges)
-            safe_depth = np.where(valid, depth, np.float32(1.0))
-            best_residual = np.full(depth.shape, np.inf, dtype=np.float32)
-            height, width = depth.shape
-            plane_count = len(planes)
-            points_dots = (points.reshape(-1, 3) @ plane_normals.T).reshape(height, width, plane_count)
-            rays_dots = (rays.reshape(-1, 3) @ plane_normals.T).reshape(height, width, plane_count)
-            normals_dots = (normals.reshape(-1, 3) @ (-plane_normals).T).reshape(height, width, plane_count)
-
-            log_corrections = np.empty((plane_count, height, width), dtype=np.float32)
-            plausible = np.empty((plane_count, height, width), dtype=bool)
-            growable = np.empty((plane_count, height, width), dtype=bool)
-            for index, offset in enumerate(plane_offsets):
-                residual = np.abs(points_dots[..., index] - offset)
-                ray_dot = rays_dots[..., index]
-                plane_depth = offset / np.maximum(ray_dot, np.float32(1e-3))
-                lc = np.log(np.maximum(plane_depth, np.float32(1e-3)) / safe_depth)
-                log_corrections[index] = lc
-                # At shallow ray/plane angles a small perpendicular residual is a
-                # large move along the ray, so bound the depth change itself.
-                ray_positive = valid & (ray_dot > np.float32(1e-3))
-                plausible[index] = ray_positive & (np.abs(lc) <= distance_ratio)
-                agrees = normals_dots[..., index] >= normal_cos
-                growable[index] = ray_positive & agrees & (np.abs(lc) <= grow_distance_ratio)
-                inlier = plausible[index] & agrees & (residual <= tolerance) & (residual < best_residual)
-                best_residual[inlier] = residual[inlier]
-                ids[inlier] = index
+            tolerance = np.maximum(np.float32(min_distance_m), np.float32(distance_ratio) * ranges).reshape(-1)
+            safe_depth = np.where(valid, depth, np.float32(1.0)).reshape(-1)
+            valid_flat = valid.reshape(-1)
+            # Same matmuls as before (bit-identical dots); results stay (pixels, planes) and are gathered.
+            points_dots = points.reshape(-1, 3) @ plane_normals.T
+            rays_dots = rays.reshape(-1, 3) @ plane_normals.T
+            normals_dots = normals.reshape(-1, 3) @ (-plane_normals).T
+            best_residual = np.full(pixel_count, np.inf, dtype=np.float32)
+            ids_flat = ids.reshape(-1)
+            scratch = np.empty(pixel_count, dtype=np.float64)  # rays_dots is float64, so the reference ratio chain is float64
+            candidates = []
+            for index in range(plane_count):
+                offset = plane_offsets[index]
+                np.maximum(rays_dots[:, index], eps, out=scratch)
+                np.divide(offset, scratch, out=scratch)
+                np.maximum(scratch, eps, out=scratch)
+                np.divide(scratch, safe_depth, out=scratch)
+                near = np.flatnonzero((scratch >= ratio_low) & (scratch <= ratio_high))
+                if near.size:
+                    near = near[valid_flat[near] & (rays_dots[near, index] > eps)]
+                if not near.size:
+                    candidates.append(None)
+                    continue
+                log_ratio = np.log(scratch[near])
+                abs_log = np.abs(log_ratio)
+                plausible = abs_log <= distance_ratio
+                agrees = normals_dots[near, index] >= normal_cos
+                growable = agrees & (abs_log <= grow_distance_ratio)
+                residual = np.abs(points_dots[near, index] - offset)
+                inlier = plausible & agrees & (residual <= tolerance[near]) & (residual < best_residual[near])
+                if inlier.any():
+                    hit = near[inlier]
+                    best_residual[hit] = residual[inlier]
+                    ids_flat[hit] = index
+                candidates.append((near, log_ratio.astype(np.float32), plausible, growable))  # reference stores float32 log_corrections
 
             # Per-pixel snapping interleaves snapped/unsnapped pixels and creates a
             # sawtooth of edge-on triangles; use coherent regions and a soft blend.
-            total_weight = np.zeros(depth.shape, dtype=np.float32)
-            blended = np.zeros(depth.shape, dtype=np.float32)
+            total_weight = np.zeros(pixel_count, dtype=np.float32)
+            blended = np.zeros(pixel_count, dtype=np.float32)
             coherent_ids = np.full(depth.shape, -1, dtype=np.int32)
             grown = np.empty(depth.shape, dtype=np.uint8)
             for index in range(plane_count):
                 mask = ids == index
                 if not mask.any():
                     continue
+                near, log_ratio, plausible, growable = candidates[index]
                 region = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, _OPEN_KERNEL)
                 region = cv2.morphologyEx(region, cv2.MORPH_CLOSE, _CLOSE_KERNEL)
                 # Grow only through pixels whose surface still faces like the plane,
                 # so a wall is snapped as a whole without spreading onto furniture.
-                allowed = growable[index].astype(np.uint8)
+                allowed = np.zeros(pixel_count, dtype=np.uint8)
+                allowed[near[growable]] = 1
+                allowed = allowed.reshape(height, width)
                 cv2.bitwise_and(region, allowed, dst=region)
                 prev_count = cv2.countNonZero(region)
                 if not prev_count:
@@ -328,13 +348,20 @@ def snap_depth_to_shell(
                     prev_count = new_count
                     region, grown = grown, region
                 region_bool = region.astype(bool)
-                weight = cv2.GaussianBlur(region.astype(np.float32), (0, 0), blend_sigma_px)
-                weight = np.where(growable[index] | plausible[index], weight, np.float32(0.0))
+                weight = cv2.GaussianBlur(region.astype(np.float32), (0, 0), blend_sigma_px).reshape(-1)
                 coherent_ids[region_bool] = index
-                total_weight += weight
-                blended += weight * log_corrections[index]
-            normalizer = np.maximum(total_weight, np.float32(1.0))
-            result = np.where(valid, depth * np.exp(blended / normalizer), depth).astype(np.float32)
+                reach = growable | plausible
+                touched = near[reach]
+                plane_weight = weight[touched]
+                total_weight[touched] += plane_weight
+                blended[touched] += plane_weight * log_ratio[reach]
+            # Pixels with no weight have blended == 0, so exp(0) * depth == depth: only touch the rest.
+            active = np.flatnonzero(total_weight > 0)
+            if active.size:
+                base = depth.reshape(-1)[active]
+                scaled = base * np.exp(blended[active] / np.maximum(total_weight[active], np.float32(1.0)))
+                # result is a fresh C-contiguous copy, so this reshape is a view and the write lands in it.
+                result.reshape(-1)[active] = np.where(valid_flat[active], scaled, base)
             ids = coherent_ids
         fraction = round(float(np.count_nonzero(ids >= 0) / max(np.count_nonzero(valid), 1)), 4)
         return result, ids, fraction
