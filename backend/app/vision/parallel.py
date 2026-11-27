@@ -43,12 +43,27 @@ def _executor(workers: int) -> ThreadPoolExecutor:
 def map_ordered(fn: Callable[[T], R], items: Iterable[T]) -> list[R]:
     """Apply ``fn`` to every item and return the results in input order.
 
-    The first exception in input order is re-raised. Calls made from inside a
-    pool worker run sequentially, so nested use can never deadlock the pool.
+    Every task finishes before this returns or raises, so callers can clean up
+    shared resources (temporary directories) without racing a straggler. The
+    first exception in input order is re-raised. Calls made from inside a pool
+    worker run sequentially, so nested use can never deadlock the pool.
     """
     batch = list(items)
-    workers = min(_worker_count(), len(batch))
+    pool_size = _worker_count()
     in_worker = threading.current_thread().name.startswith(_THREAD_PREFIX)
-    if workers < 2 or in_worker:
+    if pool_size < 2 or len(batch) < 2 or in_worker:
         return [fn(item) for item in batch]
-    return list(_executor(workers).map(fn, batch))
+
+    pool = _executor(pool_size)
+    futures = [pool.submit(fn, item) for item in batch]
+    results: list[R] = []
+    first_error: BaseException | None = None
+    for future in futures:
+        try:
+            results.append(future.result())
+        except BaseException as exc:  # noqa: BLE001 - re-raised below, in input order
+            if first_error is None:
+                first_error = exc
+    if first_error is not None:
+        raise first_error
+    return results
