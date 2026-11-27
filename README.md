@@ -16,7 +16,7 @@ The system combines room-layout constraints, geometric plane estimation, occlusi
 - **Surface-mesh generation:** Builds layered meshes, handles cube-face seams, and tracks welded vertices.
 - **Reconstruction diagnostics:** Saves per-face depth diagnostics and reports room-shell, occlusion, and reconstruction statistics.
 - **Interactive visualization:** Provides point-cloud and surface-mesh previews through a Streamlit dashboard.
-- **Downloadable outputs:** Exports reconstructed point clouds and meshes in PLY format.
+- **Downloadable outputs:** Exports reconstructed point clouds and meshes in PLY format, plus raw and room-constrained depth maps with a JSON diagnostics manifest in ZIP format.
 - **Docker support:** Includes standard and GPU-oriented Docker Compose configurations.
 
 The system estimates geometry from image data. Reconstruction quality depends on panorama quality, depth-model behavior, scene characteristics, and the room-height assumption. Outputs should not be treated as surveyed or guaranteed-accurate architectural measurements.
@@ -86,7 +86,7 @@ The room-height parameter is a scale prior used by the room-layout pipeline. It 
 | API validation | Pydantic |
 | Testing | pytest |
 | Deployment | Docker, Docker Compose |
-| Output format | PLY |
+| Output formats | PLY (geometry), ZIP (depth diagnostics) |
 
 ## Repository Structure
 
@@ -255,6 +255,7 @@ The FastAPI backend exposes the following primary endpoints:
 | POST | `/api/panorama/project` | Projects an equirectangular panorama into six perspective views |
 | POST | `/api/panorama/analyze` | Runs the complete panorama-analysis and 3D reconstruction pipeline |
 | GET | `/api/pointcloud/{filename}` | Downloads a generated PLY point cloud or surface mesh |
+| GET | `/api/diagnostics/{artifact_id}` | Downloads raw and room-constrained depth maps with a JSON manifest |
 
 ### Panorama analysis
 
@@ -280,6 +281,11 @@ The response includes:
 - Room-layout and reconstruction diagnostics.
 
 The API returns generated PLY files through the point-cloud download endpoint. It does not expose a separate raw depth-map download endpoint.
+
+Invalid uploads return a client error. Internal failures from image analysis
+and panorama reconstruction return generic error details; exception details
+are kept in the backend logs so local checkpoint paths and other internal
+information are not sent in API responses.
 
 ### Example request using PowerShell
 

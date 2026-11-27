@@ -241,3 +241,70 @@ quality measurements are claimed in this entry.
 This entry records the verification baseline, not a performance improvement.
 Optimization decisions must be based on measurements from the fixed benchmark
 dataset once the missing inputs and licensed model checkpoints are available.
+
+## 2026-11-27 — Current reconstruction and API profile
+
+### Runtime and fixture
+
+- Host Python 3.12.10; NumPy 2.5.4; OpenCV 4.14.0; PyTorch 2.14.1+cu132.
+- CUDA was available on an NVIDIA GeForce RTX 5060 Laptop GPU with 8,150 MiB
+  reported VRAM.
+- YOLO and Depth Anything V2 checkpoints were present locally for this run.
+- The end-to-end input was the fixed repository fixture `jado.jpg`; room-height
+  prior was 2.6 m, device selection was `auto`, and precision was `fp32`.
+
+### End-to-end API measurement
+
+`backend/tests/profile_request.py` ran one warm-up request followed by three
+measured requests. The warm-up, including model loading and first inference,
+took 19.68 s. Warm request times were 8.87, 9.08, and 9.09 s, with a mean of
+9.01 s. The response was approximately 7.0 MB and peak CUDA allocated memory
+was 721 MiB.
+
+The largest inclusive function totals were reconstruction at 4.40 s,
+per-face background preparation at 3.32 s across six tasks, image analysis at
+1.37 s, and point-cloud/mesh processing. Inclusive timings overlap across
+threads and must not be added together. Depth inference totaled 0.78 s across
+six views. This fixture indicates that CPU reconstruction and output
+processing dominate the warm request; it does not establish behavior for
+other panoramas or concurrent users.
+
+### Worker and OpenCV thread sweep
+
+The fixed reconstruction replay used six 512×512 faces, mesh stride 3, preview
+stride 6, one warm-up and five measured runs per configuration. All seven
+configurations produced exactly equal reconstruction outputs.
+
+| Face workers | OpenCV threads | Median | Min–max |
+|---:|---:|---:|---:|
+| 1 | 1 | 8,116 ms | 7,160–8,204 ms |
+| 2 | 1 | 4,609 ms | 4,520–4,830 ms |
+| 3 | 1 | 3,750 ms | 3,594–3,897 ms |
+| 6 | 1 | 2,873 ms | 2,813–2,902 ms |
+| 3 | 4 | 3,738 ms | 3,629–3,761 ms |
+| 6 | 4 | 2,831 ms | 2,721–2,934 ms |
+| 6 | 20 | 2,905 ms | 2,812–3,033 ms |
+
+Six face workers were fastest among the tested worker counts. With six
+workers, OpenCV thread counts 1, 4, and 20 were close; the 2.6% median spread
+between 4 and 20 threads is too small to justify imposing a process-wide
+OpenCV thread setting. The default worker count remains unchanged.
+
+### Security and feature review
+
+Analysis endpoints now return generic processing-failure details and log the
+full exception server-side, avoiding exposure of checkpoint and filesystem
+paths. Regression tests inject local paths and verify that they are absent
+from responses. Ranked feature candidates, requirements, and the decisions
+needed before implementation are recorded in
+`docs/engineering/feature-gap-report.md`.
+
+### Current regression result
+
+The combined backend, frontend, and EXIF suites passed **786 tests** with one
+existing Starlette deprecation warning. No end-to-end benchmark files or
+reconstruction artifacts were written to the default output directories. The
+profile used the unique `DATA_ROOT`
+`backend/data/temp/codex-profile-0174774ca1354d8d975a083da670ef9d`; the
+artifacts remain there because the local command policy rejected cleanup of
+that generated directory.

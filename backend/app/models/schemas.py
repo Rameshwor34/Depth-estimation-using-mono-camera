@@ -82,6 +82,7 @@ class PanoramaAnalysisResult(BaseModel):
     point_cloud_preview: PointCloudPreview
     surface_mesh_filename: str
     surface_mesh_url: str
+    diagnostics_url: str
     surface_mesh_vertices: int
     surface_mesh_triangles: int
     surface_mesh_preview: SurfaceMeshPreview

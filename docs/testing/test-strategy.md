@@ -42,6 +42,8 @@ functionality. Upload validation coverage includes:
 - JPEG and PNG acceptance.
 - Consistent validation across all three upload endpoints.
 - Prevention of persistence for malformed uploads.
+- Sanitized processing-error responses that do not expose local model or
+  filesystem paths.
 - Request-body limit enforcement for the three upload routes.
 - Early rejection of oversized declared Content-Length values.
 - Streaming enforcement when Content-Length is missing or understated.
