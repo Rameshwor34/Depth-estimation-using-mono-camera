@@ -48,34 +48,44 @@ def _face_rays(direction: str, height: int, width: int, fov_degrees: float) -> n
 
 
 def _grid_normals(points: np.ndarray, step: int) -> np.ndarray:
-    """Normals from central differences, oriented toward the capture point."""
-    along_columns = np.zeros_like(points)
-    along_rows = np.zeros_like(points)
-    along_columns[:, step:-step] = points[:, 2 * step :] - points[:, : -2 * step]
-    along_rows[step:-step] = points[2 * step :] - points[: -2 * step]
-    # Replicate inner differences outward so face-border pixels (the cube seams) get normals.
-    along_columns[:, :step] = along_columns[:, step : step + 1]
-    along_columns[:, -step:] = along_columns[:, -step - 1 : -step]
-    along_rows[:step] = along_rows[step : step + 1]
-    along_rows[-step:] = along_rows[-step - 1 : -step]
+    """Normals from central differences, oriented toward the capture point.
+
+    Computed on contiguous per-channel planes with the same operations in the same
+    order as the strided (h, w, 3) formulation, so values are bit-identical. The
+    orientation test still uses einsum on the assembled array.
+    """
+    along_columns = []
+    along_rows = []
+    for channel in range(3):
+        values = points[..., channel]
+        columns = np.zeros(values.shape, dtype=values.dtype)
+        rows = np.zeros(values.shape, dtype=values.dtype)
+        columns[:, step:-step] = values[:, 2 * step :] - values[:, : -2 * step]
+        rows[step:-step] = values[2 * step :] - values[: -2 * step]
+        # Replicate inner differences outward so face-border pixels (the cube seams) get normals.
+        columns[:, :step] = columns[:, step : step + 1]
+        columns[:, -step:] = columns[:, -step - 1 : -step]
+        rows[:step] = rows[step : step + 1]
+        rows[-step:] = rows[-step - 1 : -step]
+        along_columns.append(columns)
+        along_rows.append(rows)
+    normal_x = along_columns[1] * along_rows[2] - along_columns[2] * along_rows[1]
+    normal_y = along_columns[2] * along_rows[0] - along_columns[0] * along_rows[2]
+    normal_z = along_columns[0] * along_rows[1] - along_columns[1] * along_rows[0]
+    norm = normal_x * normal_x
+    norm += normal_y * normal_y
+    norm += normal_z * normal_z
+    np.sqrt(norm, out=norm)
+    np.maximum(norm, 1e-12, out=norm)
+    normal_x /= norm
+    normal_y /= norm
+    normal_z /= norm
     normals = np.empty_like(points)
-    normals[..., 0] = (
-        along_columns[..., 1] * along_rows[..., 2]
-        - along_columns[..., 2] * along_rows[..., 1]
-    )
-    normals[..., 1] = (
-        along_columns[..., 2] * along_rows[..., 0]
-        - along_columns[..., 0] * along_rows[..., 2]
-    )
-    normals[..., 2] = (
-        along_columns[..., 0] * along_rows[..., 1]
-        - along_columns[..., 1] * along_rows[..., 0]
-    )
-    normals /= np.maximum(
-        np.sqrt(np.sum(normals * normals, axis=2, keepdims=True)),
-        1e-12,
-    )
-    normals[np.einsum("...i,...i->...", normals, points) > 0] *= -1.0
+    normals[..., 0] = normal_x
+    normals[..., 1] = normal_y
+    normals[..., 2] = normal_z
+    toward_capture_point = np.einsum("...i,...i->...", normals, points) > 0
+    np.negative(normals, out=normals, where=toward_capture_point[..., None])
     return normals
 
 
