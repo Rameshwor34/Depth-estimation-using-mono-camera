@@ -2,16 +2,18 @@
 
 **Reviewed:** 2026-11-27
 
-The current dashboard accepts an equirectangular panorama, lets the user set
-the room-height prior, displays six analyzed faces and a 3D preview, and links
-to point-cloud and mesh PLY files. Processing diagnostics and per-face depth
-arrays are stored on the backend, but clients cannot download them. The
-dashboard's display controls do not change reconstruction settings.
+The dashboard accepts an equirectangular panorama, lets the user set the
+room-height prior, displays six analyzed faces and a 3D preview, and links to
+point-cloud and mesh PLY files. It now also links to a ZIP of raw and
+room-constrained depth maps with a JSON manifest. The dashboard's display
+controls do not change reconstruction settings.
 
-No feature is implemented by this report. The candidates below change API or
-product behavior and need an explicit product choice before implementation.
+The first-ranked feature is implemented: analysis now offers a downloadable
+ZIP containing the raw and room-constrained depth maps plus a JSON manifest.
+The output-profile proposal remains a candidate requiring separate product
+requirements.
 
-## Rank 1 — Downloadable depth and diagnostics bundle
+## Rank 1 — Downloadable depth and diagnostics bundle (implemented)
 
 1. **User problem:** Users cannot inspect the raw or room-constrained depth
    values outside the dashboard, even though the backend already writes them.
@@ -24,10 +26,10 @@ product behavior and need an explicit product choice before implementation.
    downloads, with a brief description of the archive contents.
 4. **Backend changes:** Package the response from existing per-face outputs,
    validate an opaque artifact identifier, and clean partial archives on
-   failure. Prefer on-demand archive creation to avoid extra work for users
-   who do not download it.
-5. **API changes:** Add an optional `diagnostics_url` response field and a
-   download endpoint. This is additive to the existing response schema.
+   failure. The archive is prepared with the analysis result so the UI can
+   offer a direct download link.
+5. **API changes:** Add a `diagnostics_url` response field and a download
+   endpoint. This is additive to the existing response schema.
 6. **Data requirements:** Raw and constrained per-face depth arrays, their
    dimensions, and the diagnostics already returned by analysis.
 7. **Security implications:** The archive contains scene-derived image data.
@@ -82,9 +84,8 @@ product behavior and need an explicit product choice before implementation.
 13. **Recommendation:** Defer until product requirements specify whether
     users want to skip the point cloud, mesh, or only reduce preview density.
 
-## Approval needed
-
-The depth/diagnostics bundle is the recommended first feature. Its endpoint
-access policy and output-retention behavior need a decision before coding.
-The output-profile feature also needs a choice of which artifacts and detail
-levels users should control.
+The archive uses the existing API download access model and indefinite output
+retention. It contains only fixed-name raw and constrained NPY maps and a JSON
+manifest; source panoramas and model files are excluded. The output-profile
+feature still needs a choice of which artifacts and detail levels users should
+control.

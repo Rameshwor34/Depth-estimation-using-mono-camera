@@ -2,6 +2,8 @@
 
 import asyncio
 from io import BytesIO
+import json
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -630,6 +632,51 @@ def test_mesh_write_failure_removes_all_panorama_artifacts(
     assert "Panorama analysis failed" in response.json()["detail"]
     assert list(tmp_path.rglob("*")) == []
 
+
+def test_diagnostics_archive_failure_removes_all_panorama_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    from test_room_shell import _box_depths
+
+    def fake_models(views):
+        depths = _box_depths(size=views["front"].width, noise=0.01)
+        faces = [
+            routes.PanoramaAnalysisFace(
+                direction=direction,
+                width=view.width,
+                height=view.height,
+                annotated_image_base64="",
+                depth_image_base64="",
+                detections=[],
+                min_depth_m=float(depths[direction].min()),
+                max_depth_m=float(depths[direction].max()),
+            )
+            for direction, view in views.items()
+        ]
+        return faces, depths
+
+    def fail_archive(diagnostic_dir, archive_path, *args, **kwargs):
+        archive_path.write_bytes(b"partial archive")
+        raise OSError("Simulated diagnostics archive failure")
+
+    monkeypatch.setattr(routes, "_analyze_views", fake_models)
+    monkeypatch.setattr(routes, "_write_depth_diagnostics_archive", fail_archive)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(panorama, format="PNG")
+    panorama.seek(0)
+
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("archive_failure.png", panorama, "image/png")},
+        data={"room_height_m": "2.6"},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Panorama analysis failed."
+    assert list(tmp_path.rglob("*")) == []
+
+
 def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path) -> None:
     from test_room_shell import _box_depths
 
@@ -651,6 +698,13 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
         return faces, depths
 
     captured_depth_maps = {}
+
+    def capture_raw_depth_maps(views):
+        faces, depths = fake_models(views)
+        captured_depth_maps["raw"] = {
+            key: value.copy() for key, value in depths.items()
+        }
+        return faces, depths
     original_constrain = routes.constrain_depth_maps_to_room
     original_reconstruct = routes.reconstruct_room_surfaces
 
@@ -679,7 +733,7 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
             **kwargs,
         )
 
-    monkeypatch.setattr(routes, "_analyze_views", fake_models)
+    monkeypatch.setattr(routes, "_analyze_views", capture_raw_depth_maps)
     monkeypatch.setattr(
         routes,
         "constrain_depth_maps_to_room",
@@ -713,7 +767,7 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
     assert factors == diagnostics["vertical_depth_scale_factors"]
     assert all(np.isfinite(value) and value > 0 for value in factors.values())
 
-    assert set(captured_depth_maps) == {"constrained", "reconstruction"}
+    assert set(captured_depth_maps) == {"raw", "constrained", "reconstruction"}
     assert set(captured_depth_maps["constrained"]) == directions
     assert set(captured_depth_maps["reconstruction"]) == directions
 
@@ -727,6 +781,33 @@ def test_panorama_analyze_builds_room_mesh_and_point_cloud(monkeypatch, tmp_path
     assert {plane["label"] for plane in shell["planes"]} == {"floor", "ceiling", "wall"}
     assert (tmp_path / body["surface_mesh_filename"]).is_file()
     assert (tmp_path / body["point_cloud_filename"]).is_file()
+    diagnostics_url = body["diagnostics_url"]
+    artifact_id = diagnostics_url.rsplit("/", 1)[-1]
+    archive_response = client.get(diagnostics_url)
+    assert archive_response.status_code == 200
+    assert archive_response.headers["content-type"] == "application/zip"
+    with zipfile.ZipFile(BytesIO(archive_response.content)) as archive:
+        expected_members = {
+            f"{direction}_depth_{suffix}_m.npy"
+            for direction in directions
+            for suffix in ("raw", "used")
+        } | {"manifest.json"}
+        assert set(archive.namelist()) == expected_members
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["directions"] == [
+            "front", "right", "back", "left", "up", "down"
+        ]
+        assert manifest["room_height_prior_m"] == 2.6
+        assert manifest["faces"]["front"] == {"width": 512, "height": 512}
+        assert str(tmp_path) not in archive.read("manifest.json").decode()
+        for direction in directions:
+            raw = np.load(BytesIO(archive.read(f"{direction}_depth_raw_m.npy")))
+            used = np.load(BytesIO(archive.read(f"{direction}_depth_used_m.npy")))
+            assert raw.dtype == np.float32
+            assert used.dtype == np.float32
+            np.testing.assert_array_equal(raw, captured_depth_maps["raw"][direction])
+            np.testing.assert_array_equal(used, captured_depth_maps["constrained"][direction])
+    assert (tmp_path / f"{artifact_id}_depth_diagnostics.zip").is_file()
 
 
 @pytest.mark.parametrize(
@@ -787,6 +868,40 @@ def test_pointcloud_download_returns_ply_file(
     assert response.content == payload
     assert response.headers["content-type"] == "application/octet-stream"
     assert filename in response.headers["content-disposition"]
+
+
+@pytest.mark.parametrize("artifact_id", ["g" * 32, "A" * 32, "short"])
+def test_diagnostics_download_rejects_invalid_ids(artifact_id):
+    response = client.get(f"/api/diagnostics/{artifact_id}")
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid diagnostics identifier."
+
+
+def test_diagnostics_download_returns_404_for_missing_archive(monkeypatch, tmp_path):
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    response = client.get(f"/api/diagnostics/{'a' * 32}")
+    assert response.status_code == 404
+
+
+def test_diagnostics_archive_preserves_nan_depth_values(tmp_path):
+    diagnostic_dir = tmp_path / "face_diagnostics"
+    diagnostic_dir.mkdir()
+    views = {}
+    maps = {}
+    for direction in ("front", "right", "back", "left", "up", "down"):
+        views[direction] = Image.new("RGB", (2, 2))
+        values = np.array([[1.0, np.nan], [2.0, 3.0]], dtype=np.float32)
+        np.save(diagnostic_dir / f"{direction}_depth_raw_m.npy", values)
+        np.save(diagnostic_dir / f"{direction}_depth_used_m.npy", values)
+        maps[direction] = 1.0
+    archive_path = tmp_path / "depth.zip"
+    routes._write_depth_diagnostics_archive(
+        diagnostic_dir, archive_path, views, 2.6, maps, {}
+    )
+    with zipfile.ZipFile(archive_path) as archive:
+        restored = np.load(BytesIO(archive.read("front_depth_raw_m.npy")))
+    assert np.isnan(restored[0, 1])
+    assert restored.dtype == np.float32
 
 
 @pytest.mark.parametrize(

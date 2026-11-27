@@ -2,16 +2,20 @@
 
 import base64
 import io
+import json
 import logging
+import re
 import shutil
 import warnings
+import zipfile
 from pathlib import Path
 from uuid import uuid4
 
 import cv2
 import numpy as np
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 
@@ -48,6 +52,50 @@ from app.vision.yolo import detect_image
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 logger = logging.getLogger(__name__)
+_DIAGNOSTICS_ID = re.compile(r"^[0-9a-f]{32}$")
+_FACE_ORDER = ("front", "right", "back", "left", "up", "down")
+
+
+def _write_depth_diagnostics_archive(
+    diagnostic_dir: Path,
+    archive_path: Path,
+    views: dict[str, Image.Image],
+    room_height_m: float,
+    depth_scale_factors: dict[str, float],
+    diagnostics: dict[str, object],
+) -> None:
+    """Package only numeric raw/used depth maps and safe JSON metadata."""
+    safe_diagnostics = dict(diagnostics)
+    face_diagnostics = safe_diagnostics.get("face_diagnostics")
+    if isinstance(face_diagnostics, dict):
+        safe_face_diagnostics = dict(face_diagnostics)
+        safe_face_diagnostics.pop("directory", None)
+        safe_diagnostics["face_diagnostics"] = safe_face_diagnostics
+    manifest = {
+        "format_version": 1,
+        "directions": list(_FACE_ORDER),
+        "depth_dtype": "float32",
+        "depth_units": "meters",
+        "room_height_prior_m": room_height_m,
+        "faces": {
+            direction: {
+                "width": views[direction].width,
+                "height": views[direction].height,
+            }
+            for direction in _FACE_ORDER
+        },
+        "depth_scale_factors": depth_scale_factors,
+        "diagnostics": safe_diagnostics,
+    }
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for direction in _FACE_ORDER:
+            for suffix in ("raw", "used"):
+                member = f"{direction}_depth_{suffix}_m.npy"
+                archive.write(diagnostic_dir / member, arcname=member)
+        archive.writestr(
+            "manifest.json",
+            json.dumps(jsonable_encoder(manifest), indent=2),
+        )
 
 
 def _encode_jpeg(image: Image.Image, quality: int = 88) -> str:
@@ -294,6 +342,20 @@ async def analyze_panorama(
             triangles,
             mesh_path,
         )
+        diagnostics_id = uuid4().hex
+        diagnostics_filename = f"{diagnostics_id}_depth_diagnostics.zip"
+        diagnostics_path = OUTPUTS_3D_DIR / diagnostics_filename
+        if diagnostics_path.exists():
+            raise RuntimeError("Generated diagnostics filename already exists")
+        created_artifacts.append(diagnostics_path)
+        _write_depth_diagnostics_archive(
+            diagnostic_dir,
+            diagnostics_path,
+            views,
+            room_height_m,
+            depth_scale_factors,
+            room_layout_diagnostics,
+        )
         # Subsampling triangles leaves a hatched pattern of holes; a coarser
         # complete grid fits the web preview budget instead.
         preview_points, preview_colors, preview_triangles, _ = reconstruction["preview_mesh"]
@@ -306,6 +368,7 @@ async def analyze_panorama(
             point_cloud_preview=preview_point_cloud(cloud_points, cloud_colors, max_points=20000),
             surface_mesh_filename=mesh_filename,
             surface_mesh_url=f"/api/pointcloud/{mesh_filename}",
+            diagnostics_url=f"/api/diagnostics/{diagnostics_id}",
             surface_mesh_vertices=mesh_vertex_count,
             surface_mesh_triangles=triangle_count,
             surface_mesh_preview=preview_surface_mesh(
@@ -361,6 +424,21 @@ def download_point_cloud(filename: str) -> FileResponse:
         cloud_path,
         media_type="application/octet-stream",
         filename=filename,
+    )
+
+
+@router.get("/diagnostics/{artifact_id}", tags=["reconstruction"])
+def download_depth_diagnostics(artifact_id: str) -> FileResponse:
+    """Download generated numeric depth maps and reconstruction metadata."""
+    if not _DIAGNOSTICS_ID.fullmatch(artifact_id):
+        raise HTTPException(status_code=400, detail="Invalid diagnostics identifier.")
+    archive_path = OUTPUTS_3D_DIR / f"{artifact_id}_depth_diagnostics.zip"
+    if not archive_path.is_file():
+        raise HTTPException(status_code=404, detail="Diagnostics archive was not found.")
+    return FileResponse(
+        archive_path,
+        media_type="application/zip",
+        filename="depth_diagnostics.zip",
     )
 
 @router.post("/analyze", response_model=DetectionResult)

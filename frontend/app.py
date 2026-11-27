@@ -238,6 +238,7 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str,
             "surface_mesh_preview",
             "surface_mesh_filename",
             "surface_mesh_url",
+            "diagnostics_url",
             "surface_mesh_triangles",
         )
         missing_outputs = [name for name in required_outputs if payload.get(name) is None]
@@ -265,6 +266,7 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str,
             "surface_mesh_preview": payload["surface_mesh_preview"],
             "surface_mesh_filename": payload["surface_mesh_filename"],
             "surface_mesh_url": payload["surface_mesh_url"],
+            "diagnostics_url": payload["diagnostics_url"],
             "surface_mesh_vertices": payload["surface_mesh_vertices"],
             "surface_mesh_triangles": payload["surface_mesh_triangles"],
             "room_layout_diagnostics": payload["room_layout_diagnostics"],
@@ -682,6 +684,15 @@ with right_panel:
                 "Download surface mesh (.PLY)",
                 f"{BACKEND_URL}{result['surface_mesh_url']}",
                 width="stretch",
+            )
+        if result.get("diagnostics_url"):
+            st.link_button(
+                "Download depth and diagnostics (.ZIP)",
+                f"{BACKEND_URL}{result['diagnostics_url']}",
+                width="stretch",
+            )
+            st.caption(
+                "Includes six raw and room-constrained float32 depth maps, plus a JSON manifest."
             )
 
 metrics = []

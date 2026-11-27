@@ -75,6 +75,7 @@ def _successful_payload():
         },
         "surface_mesh_filename": "room_mesh.ply",
         "surface_mesh_url": "/downloads/room_mesh.ply",
+        "diagnostics_url": "/api/diagnostics/0123456789abcdef0123456789abcdef",
         "surface_mesh_vertices": 3,
         "surface_mesh_triangles": 1,
         "room_layout_diagnostics": {},
@@ -140,6 +141,9 @@ def test_upload_cache_invalidation_and_reset():
         assert len(post_calls) == 1
         assert len(app.success) == 1
         assert app.success[0].value == "Backend panorama analysis completed."
+        assert app.session_state["result"]["diagnostics_url"] == (
+            "/api/diagnostics/0123456789abcdef0123456789abcdef"
+        )
 
         first_args, first_kwargs = post_calls[0]
         assert first_args[0].endswith("/api/panorama/analyze")
