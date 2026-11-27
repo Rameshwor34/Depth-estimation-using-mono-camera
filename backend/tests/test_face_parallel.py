@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path.cwd() / "backend"))
 from app.vision import parallel
 from app.vision.panorama_projection import get_face_basis
 from app.vision.pointcloud import build_dense_point_cloud
+from app.vision.layered_depth import estimate_background_layers
 from app.vision.room_shell import (
     EXPECTED_DIRECTIONS,
     _face_rays,
@@ -143,3 +144,29 @@ def test_build_dense_point_cloud_threaded_matches_sequential(monkeypatch):
         assert first.dtype == second.dtype
         np.testing.assert_array_equal(first, second)
     assert len(sequential[0]) > 1000
+
+
+def test_background_layers_threaded_matches_sequential(monkeypatch):
+    depths = room_depths()
+    rng = np.random.default_rng(17)
+    views = {
+        direction: Image.fromarray(
+            rng.integers(0, 256, (SIZE, SIZE, 3), dtype=np.uint8)
+        )
+        for direction in depths
+    }
+    sequential, threaded = both_ways(
+        monkeypatch,
+        lambda: estimate_background_layers(views, depths, kernel_px=31),
+    )
+    seq_views, seq_depths, seq_coverage = sequential
+    par_views, par_depths, par_coverage = threaded
+    assert list(seq_views) == list(par_views) == list(depths)
+    assert seq_coverage == par_coverage
+    for direction in depths:
+        np.testing.assert_array_equal(
+            np.asarray(seq_views[direction]), np.asarray(par_views[direction])
+        )
+        assert np.array_equal(
+            seq_depths[direction], par_depths[direction], equal_nan=True
+        )
