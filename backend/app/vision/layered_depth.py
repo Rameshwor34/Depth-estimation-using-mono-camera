@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from app.vision.parallel import map_ordered
 from app.vision.morphology import morph_open
 from app.vision.pointcloud import build_dense_point_cloud, stitch_surface_mesh
 
@@ -23,6 +24,11 @@ from app.vision.pointcloud import build_dense_point_cloud, stitch_surface_mesh
 def _odd_reflect_pad(array: np.ndarray, pad: int) -> np.ndarray:
     """Pad so that affine ramps continue linearly past the border."""
     return np.pad(array, pad, mode="reflect", reflect_type="odd")
+
+
+def _inpaint_face(inputs: tuple[np.ndarray, np.ndarray, int, int]) -> np.ndarray:
+    rgb, mask, radius, flags = inputs
+    return cv2.inpaint(rgb, mask, radius, flags)
 
 
 def estimate_background_layers(
@@ -62,6 +68,7 @@ def estimate_background_layers(
     background_views: dict[str, Image.Image] = {}
     background_depths: dict[str, np.ndarray] = {}
     coverage: dict[str, float] = {}
+    inpaint_inputs: dict[str, tuple[np.ndarray, np.ndarray, int, int]] = {}
     for direction, image in views.items():
         depth = np.asarray(depth_maps[direction], dtype=np.float32)
         valid = np.isfinite(depth) & (depth > 0.05)
@@ -77,10 +84,15 @@ def estimate_background_layers(
         background = np.full(depth.shape, np.nan, dtype=np.float32)
         background[layer] = 1.0 / envelope[layer]
         rgb = np.asarray(image.convert("RGB"))
-        filled = cv2.inpaint(rgb, layer.astype(np.uint8), inpaint_radius_px, cv2.INPAINT_TELEA)
-        background_views[direction] = Image.fromarray(filled, mode="RGB")
+        inpaint_inputs[direction] = (
+            rgb, layer.astype(np.uint8), inpaint_radius_px, cv2.INPAINT_TELEA
+        )
         background_depths[direction] = background
         coverage[direction] = round(float(occluder.mean()), 4)
+
+    filled_faces = map_ordered(_inpaint_face, inpaint_inputs.values())
+    for direction, filled in zip(inpaint_inputs, filled_faces):
+        background_views[direction] = Image.fromarray(filled, mode="RGB")
     return background_views, background_depths, coverage
 
 
