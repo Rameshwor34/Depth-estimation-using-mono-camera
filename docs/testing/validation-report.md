@@ -198,3 +198,11 @@ pytest temporary directory. This is a host validation; Docker was unavailable
 for this run. The separate model-backed profile used an isolated `DATA_ROOT`
 under `backend/data/temp`; its generated artifacts remain in that unique
 directory because local command policy rejected the cleanup command.
+
+## Mission checkpoint validation — 2026-11-27
+
+After the diagnostics compression change and profiler update, the complete backend, frontend, and EXIF test suites passed: **792 passed, 1 existing Starlette `TestClient` deprecation warning** in 64.77 seconds on host Python 3.12.10. The isolated pytest base directory was under the system temporary directory.
+
+Additional checks passed: `compileall` for backend app and the two profiling/benchmark scripts; `pip check`; `docker compose config --quiet`; and `git diff --check`. The API regression suite includes the diagnostics archive member and array-preservation coverage. The benchmark additionally verifies each archived member's SHA-256. No Docker containers were restarted or changed.
+
+The run does not establish reconstruction accuracy because the fixed `jado.jpg` fixture has no ground-truth geometry. Paired end-to-end compression measurements were inconclusive due to request timing variability; only the archive-compression component showed a repeatable median improvement in the recorded benchmark. GPU availability inside Docker, multi-user stress behavior, and a retention policy for generated artifacts remain open production-readiness items.

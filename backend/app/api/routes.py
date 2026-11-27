@@ -63,6 +63,8 @@ def _write_depth_diagnostics_archive(
     room_height_m: float,
     depth_scale_factors: dict[str, float],
     diagnostics: dict[str, object],
+    *,
+    compresslevel: int = 1,
 ) -> None:
     """Package only numeric raw/used depth maps and safe JSON metadata."""
     safe_diagnostics = dict(diagnostics)
@@ -87,7 +89,12 @@ def _write_depth_diagnostics_archive(
         "depth_scale_factors": depth_scale_factors,
         "diagnostics": safe_diagnostics,
     }
-    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(
+        archive_path,
+        "w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=compresslevel,
+    ) as archive:
         for direction in _FACE_ORDER:
             for suffix in ("raw", "used"):
                 member = f"{direction}_depth_{suffix}_m.npy"
