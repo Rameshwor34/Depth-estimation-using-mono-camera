@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from app.vision.morphology import morph_open
 from app.vision.pointcloud import build_dense_point_cloud, stitch_surface_mesh
 
 
@@ -65,7 +66,7 @@ def estimate_background_layers(
         depth = np.asarray(depth_maps[direction], dtype=np.float32)
         valid = np.isfinite(depth) & (depth > 0.05)
         inverse = np.where(valid, 1.0 / np.maximum(depth, 0.05), 0.0).astype(np.float32)
-        opened = cv2.morphologyEx(_odd_reflect_pad(inverse, pad), cv2.MORPH_OPEN, disk)
+        opened = morph_open(_odd_reflect_pad(inverse, pad), disk)
         envelope = np.minimum(opened[pad:-pad, pad:-pad], inverse)
         occluder = valid & (envelope > 1e-6) & (inverse > envelope * (1.0 + min_relief))
         if shell_masks is not None and direction in shell_masks:

@@ -990,3 +990,32 @@ def test_stitch_surface_mesh_does_not_bridge_sharp_depth_step():
     areas = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
     assert np.all(np.isfinite(areas))
     assert np.all(areas > 1e-12)
+
+
+def test_triangle_edge_einsum_lengths_match_numpy_norm_exactly():
+    """The optimized edge-length calculation must preserve exact float32 results."""
+    rng = np.random.default_rng(20261126)
+
+    a = rng.normal(size=(31, 29, 3)).astype(np.float32)
+    b = rng.normal(size=(31, 29, 3)).astype(np.float32)
+    c = rng.normal(size=(31, 29, 3)).astype(np.float32)
+
+    original = np.maximum.reduce(
+        [
+            np.linalg.norm(b - a, axis=-1),
+            np.linalg.norm(c - b, axis=-1),
+            np.linalg.norm(a - c, axis=-1),
+        ]
+    )
+
+    optimized = np.sqrt(
+        np.maximum.reduce(
+            [
+                np.einsum("...i,...i->...", b - a, b - a),
+                np.einsum("...i,...i->...", c - b, c - b),
+                np.einsum("...i,...i->...", a - c, a - c),
+            ]
+        )
+    )
+
+    np.testing.assert_array_equal(optimized, original)

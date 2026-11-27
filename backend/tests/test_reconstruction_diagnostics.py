@@ -96,6 +96,16 @@ def test_face_diagnostics_publishes_complete_output_on_success(
         lambda *args, **kwargs: (points, colors),
     )
 
+    png_compression_levels = []
+    original_image_save = Image.Image.save
+
+    def recording_image_save(self, fp, *args, **kwargs):
+        if str(fp).lower().endswith(".png"):
+            png_compression_levels.append(kwargs.get("compress_level"))
+        return original_image_save(self, fp, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "save", recording_image_save)
+
     output_dir = tmp_path / "face_diagnostics"
     result = reconstruction_diagnostics.save_face_diagnostics(
         views, depths, depths, output_dir, stride=1
@@ -107,6 +117,8 @@ def test_face_diagnostics_publishes_complete_output_on_success(
     assert len(list(output_dir.glob("*_point_cloud.ply"))) == 6
     assert result["directory"] == str(output_dir)
     assert set(result["faces"]) == set(directions)
+    assert len(png_compression_levels) == 18
+    assert png_compression_levels == [1] * 18
     assert not list(tmp_path.glob(".face_diagnostics.tmp-*"))
 
 

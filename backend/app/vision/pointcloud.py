@@ -443,15 +443,19 @@ def _smooth_depth_mask(depth: np.ndarray, valid: np.ndarray, max_neighbor_jump: 
     Monocular depth blurs object boundaries, so pixels failing this test sit on
     the ray between foreground and background ("flying pixels").
     """
-    log_depth = np.log(np.where(valid, depth, 1.0))
-    jump = np.zeros(depth.shape, dtype=np.float32)
-    for ahead, behind in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:, 1:], np.s_[:, :-1])):
-        step = np.abs(log_depth[ahead] - log_depth[behind])
-        # A missing neighbor also leaves the grid normal undefined.
-        step[~(valid[ahead] & valid[behind])] = np.inf
-        jump[ahead] = np.maximum(jump[ahead], step)
-        jump[behind] = np.maximum(jump[behind], step)
-    return valid & (jump <= max_neighbor_jump)
+    log_depth = np.log(np.where(valid, depth, np.float32(1.0)))
+    ok_v = valid[1:, :] & valid[:-1, :] & (np.abs(log_depth[1:, :] - log_depth[:-1, :]) <= max_neighbor_jump)
+    ok_h = valid[:, 1:] & valid[:, :-1] & (np.abs(log_depth[:, 1:] - log_depth[:, :-1]) <= max_neighbor_jump)
+    smooth = valid.copy()
+    smooth[1:, :] &= ok_v
+    smooth[:-1, :] &= ok_v
+    smooth[:, 1:] &= ok_h
+    smooth[:, :-1] &= ok_h
+    return smooth
+
+
+from app.vision.parallel import map_ordered  # noqa: E402
+from app.vision.room_shell import _face_rays  # noqa: E402
 
 
 def build_dense_point_cloud(
@@ -479,11 +483,9 @@ def build_dense_point_cloud(
         raise ValueError("max_neighbor_jump must be positive and finite")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
-    point_parts: list[np.ndarray] = []
-    color_parts: list[np.ndarray] = []
-    normal_parts: list[np.ndarray] = []
-    removed = 0
-    for direction, image in views.items():
+
+    def process_face(item: tuple[str, Image.Image]):
+        direction, image = item
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
         depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
@@ -492,19 +494,14 @@ def build_dense_point_cloud(
 
         valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
         smooth = _smooth_depth_mask(depth, valid, max_neighbor_jump)
-        removed += int(np.count_nonzero(valid & ~smooth))
+        removed_here = int(np.count_nonzero(valid & ~smooth))
         depth = np.where(valid, depth, 0.0).astype(np.float32)
 
-        x, y = np.meshgrid(
-            (2.0 * (np.arange(width, dtype=np.float32) + 0.5) / width - 1.0) * tangent,
-            (1.0 - 2.0 * (np.arange(height, dtype=np.float32) + 0.5) / height) * tangent,
-        )
         forward, camera_right, camera_up = (
             np.asarray(axis, dtype=np.float32) for axis in get_face_basis(direction)
         )
-        grid = depth[..., None] * (
-            forward + x[..., None] * camera_right + y[..., None] * camera_up
-        )
+        # Same expression as the inline ray construction, cached per face size.
+        grid = depth[..., None] * _face_rays(direction, height, width, fov_degrees)
         if height >= 2:
             along_rows = np.gradient(grid, axis=0)
         else:
@@ -527,14 +524,24 @@ def build_dense_point_cloud(
         facing_away = np.sum(normals * grid, axis=2) > 0
         normals[facing_away] *= -1.0
 
-        point_parts.append(grid[smooth].astype(np.float32, copy=False))
-        color_parts.append(rgb[smooth])
-        normal_parts.append(normals[smooth].astype(np.float32, copy=False))
+        return (
+            grid[smooth].astype(np.float32, copy=False),
+            rgb[smooth],
+            normals[smooth].astype(np.float32, copy=False),
+            removed_here,
+        )
 
-    points = np.concatenate(point_parts)
+    faces = map_ordered(process_face, list(views.items()))
+    removed = sum(face[3] for face in faces)
+    points = np.concatenate([face[0] for face in faces])
     if len(points) == 0:
         raise ValueError("No valid depth samples were available for the point cloud")
-    return points, np.concatenate(color_parts), np.concatenate(normal_parts), removed
+    return (
+        points,
+        np.concatenate([face[1] for face in faces]),
+        np.concatenate([face[2] for face in faces]),
+        removed,
+    )
 
 
 def save_ply(
@@ -615,6 +622,10 @@ def stitch_surface_mesh(
     blurred depth turns object boundaries into such sheets, and true grazing
     surfaces have almost no image support. Face boundaries remain separate
     patches; this function does not claim to make a watertight volume.
+
+    Faces are meshed independently (concurrently when workers are available)
+    with face-local vertex indices; global offsets are applied in input order
+    afterwards, so vertex and triangle order match a sequential run exactly.
     """
     if set(views) != set(depth_maps):
         raise ValueError("RGB views and depth maps must have matching directions")
@@ -638,13 +649,13 @@ def stitch_surface_mesh(
         raise ValueError("max_stretch must be positive and not NaN")
 
     tangent = np.tan(np.deg2rad(fov_degrees / 2.0))
-    point_parts: list[np.ndarray] = []
-    color_parts: list[np.ndarray] = []
-    triangle_parts: list[np.ndarray] = []
-    face_grids: dict[str, np.ndarray] = {}
-    vertex_offset = 0
+    top_left = (slice(None, -1), slice(None, -1))
+    top_right = (slice(None, -1), slice(1, None))
+    bottom_left = (slice(1, None), slice(None, -1))
+    bottom_right = (slice(1, None), slice(1, None))
 
-    for direction, image in views.items():
+    def mesh_face(item: tuple[str, Image.Image]):
+        direction, image = item
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
         depth = _validated_depth_map(depth_maps[direction], direction)
         height, width = depth.shape
@@ -658,8 +669,7 @@ def stitch_surface_mesh(
         full_valid = np.isfinite(depth) & (depth > 0.05) & (depth <= max_depth_m)
         valid = _smooth_depth_mask(depth, full_valid, max_neighbor_jump)[::stride, ::stride]
         if not valid.any():
-            face_grids[direction] = np.full(sampled_depth.shape, -1, dtype=np.int64)
-            continue
+            return None, None, None, np.full(sampled_depth.shape, -1, dtype=np.int64)
 
         depth_values = sampled_depth[valid]
         camera_x = (
@@ -682,57 +692,95 @@ def stitch_surface_mesh(
         ).astype(np.float32, copy=False)
         colors = rgb[::stride, ::stride][valid]
 
+        # Face-local vertex ids; the caller adds the running offset afterwards.
         grid_indices = np.full(sampled_depth.shape, -1, dtype=np.int64)
-        grid_indices[valid] = np.arange(np.count_nonzero(valid), dtype=np.int64) + vertex_offset
-        face_grids[direction] = grid_indices
-        top_left = grid_indices[:-1, :-1]
-        top_right = grid_indices[:-1, 1:]
-        bottom_left = grid_indices[1:, :-1]
-        bottom_right = grid_indices[1:, 1:]
-        depth_tl = sampled_depth[:-1, :-1]
-        depth_tr = sampled_depth[:-1, 1:]
-        depth_bl = sampled_depth[1:, :-1]
-        depth_br = sampled_depth[1:, 1:]
+        grid_indices[valid] = np.arange(np.count_nonzero(valid), dtype=np.int64)
+
+        # Organized views replace per-triangle gathers, and each pixel's log
+        # depth is computed once instead of once per incident triangle.
+        xyz_grid = np.zeros(sampled_depth.shape + (3,), dtype=np.float32)
+        xyz_grid[valid] = xyz
+        log_depth = np.log(np.where(valid, sampled_depth, 1.0))
+        pixel_angle = 2.0 * tangent / width * stride
+
+        def keep_triangles(corner_a, corner_b, corner_c) -> np.ndarray:
+            all_vertices_valid = valid[corner_a] & valid[corner_b] & valid[corner_c]
+            log_a, log_b, log_c = log_depth[corner_a], log_depth[corner_b], log_depth[corner_c]
+            log_span = (
+                np.maximum(np.maximum(log_a, log_b), log_c)
+                - np.minimum(np.minimum(log_a, log_b), log_c)
+            )
+            a, b, c = xyz_grid[corner_a], xyz_grid[corner_b], xyz_grid[corner_c]
+            longest = np.sqrt(
+                np.maximum.reduce(
+                    [
+                        np.einsum("...i,...i->...", b - a, b - a),
+                        np.einsum("...i,...i->...", c - b, c - b),
+                        np.einsum("...i,...i->...", a - c, a - c),
+                    ]
+                )
+            )
+            # Diagonal of a pixel cell at this range; a plane at angle theta stretches it by 1/cos(theta).
+            footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)
+            return (
+                all_vertices_valid
+                & (log_span <= jump_limit)
+                & (longest <= max_stretch * np.maximum(footprint, 1e-9))
+            )
 
         # The reconstruction is viewed from the panorama origin, inside the
         # room. Row indices increase downward, so this order points normals
         # away from the capture point and hides interior surfaces under
         # single-sided rendering. Reverse each triangle to face the camera.
-        first = np.stack((top_left, bottom_right, bottom_left), axis=-1)
-        second = np.stack((top_left, top_right, bottom_right), axis=-1)
-        first_depth = np.stack((depth_tl, depth_bl, depth_br), axis=-1)
-        second_depth = np.stack((depth_tl, depth_br, depth_tr), axis=-1)
-        pixel_angle = 2.0 * tangent / width * stride
-
-        def keep_local_triangles(indices: np.ndarray, depths: np.ndarray) -> np.ndarray:
-            all_vertices_valid = np.all(indices >= 0, axis=-1)
-            log_depths = np.log(np.where(all_vertices_valid[..., None], depths, 1.0))
-            log_span = np.max(log_depths, axis=-1) - np.min(log_depths, axis=-1)
-            local = np.where(all_vertices_valid[..., None], indices - vertex_offset, 0)
-            a, b, c = (xyz[local[..., i]] for i in range(3))
-            longest = np.maximum.reduce(
-                [np.linalg.norm(b - a, axis=-1), np.linalg.norm(c - b, axis=-1), np.linalg.norm(a - c, axis=-1)]
-            )
-            # Diagonal of a pixel cell at this range; a plane at angle theta stretches it by 1/cos(theta).
-            footprint = np.sqrt(2.0) * pixel_angle * np.linalg.norm((a + b + c) / 3.0, axis=-1)
-            keep = (
-                all_vertices_valid
-                & (log_span <= jump_limit)
-                & (longest <= max_stretch * np.maximum(footprint, 1e-9))
-            )
-            return indices[keep]
-
+        keep_first = keep_triangles(top_left, bottom_right, bottom_left)
+        keep_second = keep_triangles(top_left, top_right, bottom_right)
+        corner_ids = {
+            "tl": grid_indices[top_left],
+            "tr": grid_indices[top_right],
+            "bl": grid_indices[bottom_left],
+            "br": grid_indices[bottom_right],
+        }
         faces = np.concatenate(
             (
-                keep_local_triangles(first, first_depth),
-                keep_local_triangles(second, second_depth),
+                np.stack(
+                    (
+                        corner_ids["tl"][keep_first],
+                        corner_ids["br"][keep_first],
+                        corner_ids["bl"][keep_first],
+                    ),
+                    axis=-1,
+                ),
+                np.stack(
+                    (
+                        corner_ids["tl"][keep_second],
+                        corner_ids["tr"][keep_second],
+                        corner_ids["br"][keep_second],
+                    ),
+                    axis=-1,
+                ),
             ),
             axis=0,
         )
+        return xyz, colors, faces, grid_indices
+
+    items = list(views.items())
+    outcomes = map_ordered(mesh_face, items)
+
+    point_parts: list[np.ndarray] = []
+    color_parts: list[np.ndarray] = []
+    triangle_parts: list[np.ndarray] = []
+    face_grids: dict[str, np.ndarray] = {}
+    vertex_offset = 0
+    for (direction, _), (xyz, colors, faces, grid_indices) in zip(items, outcomes):
+        if xyz is None:
+            face_grids[direction] = grid_indices
+            continue
+        grid_indices[grid_indices >= 0] += vertex_offset
+        face_grids[direction] = grid_indices
         point_parts.append(xyz)
         color_parts.append(colors)
         if len(faces):
-            triangle_parts.append(faces)
+            triangle_parts.append(faces + vertex_offset)
         vertex_offset += len(xyz)
 
     if not point_parts or not triangle_parts:
@@ -760,33 +808,25 @@ def _weld_cube_seams(
     seam_tolerance_m: float,
     seam_tolerance_ratio: float,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
-    """Merge only paired cube-edge samples whose reconstructed positions agree."""
-    parent = np.arange(len(points), dtype=np.int64)
+    """Merge only paired cube-edge samples whose reconstructed positions agree.
 
-    def find(vertex: int) -> int:
-        root = vertex
-        while parent[root] != root:
-            root = int(parent[root])
-        while parent[vertex] != vertex:
-            next_vertex = int(parent[vertex])
-            parent[vertex] = root
-            vertex = next_vertex
-        return root
+    Union-find runs only on vertices that appear in an accepted seam pair, so
+    the cost scales with the seam length rather than the vertex count. The
+    result is identical to the original dense implementation: ``second_root``
+    is attached under ``first_root`` in the same order, merged groups are
+    ordered by representative vertex index, and unused vertices are dropped.
+    """
+    vertex_count = len(points)
 
-    def union(first: int, second: int) -> bool:
-        first_root = find(first)
-        second_root = find(second)
-        if first_root == second_root:
-            return False
-        parent[second_root] = first_root
-        return True
-
-    welded_count = 0
+    first_parts: list[np.ndarray] = []
+    second_parts: list[np.ndarray] = []
     for first, first_side, second, second_side, reverse_second in FACE_SEAMS:
         first_grid = face_grids[first]
         second_grid = face_grids[second]
         first_ids = _face_edge(first_grid, first_side)
         second_ids = _face_edge(second_grid, second_side)
+        if len(first_ids) != len(second_ids):
+            continue
         if reverse_second:
             second_ids = second_ids[::-1]
         valid = (first_ids >= 0) & (second_ids >= 0)
@@ -801,37 +841,125 @@ def _weld_cube_seams(
             first_ranges,
             second_ranges,
         )
-        for first_id, second_id in zip(first_ids[gaps <= tolerances], second_ids[gaps <= tolerances]):
-            welded_count += int(union(int(first_id), int(second_id)))
+        accepted = gaps <= tolerances
+        first_parts.append(first_ids[accepted])
+        second_parts.append(second_ids[accepted])
 
-    roots = np.fromiter((find(i) for i in range(len(points))), dtype=np.int64, count=len(points))
-    unique_roots, inverse = np.unique(roots, return_inverse=True)
+    # Sparse union-find over accepted pairs only (same union order as before).
+    parent: dict[int, int] = {}
+
+    def find(vertex: int) -> int:
+        root = vertex
+        while True:
+            up = parent.get(root, root)
+            if up == root:
+                break
+            root = up
+        while vertex != root:
+            next_vertex = parent[vertex]
+            parent[vertex] = root
+            vertex = next_vertex
+        return root
+
+    welded_count = 0
+    for first_ids, second_ids in zip(first_parts, second_parts):
+        for first_id, second_id in zip(first_ids.tolist(), second_ids.tolist()):
+            first_root = find(first_id)
+            second_root = find(second_id)
+            if first_root != second_root:
+                parent[second_root] = first_root
+                welded_count += 1
+
+    # The keys of ``parent`` are exactly the merged-away vertices; every other
+    # vertex is its own root, so roots are only resolved for the keys.
+    non_roots = np.fromiter(parent.keys(), dtype=np.int64, count=len(parent))
+    non_root_roots = np.fromiter(
+        (find(v) for v in non_roots.tolist()), dtype=np.int64, count=len(non_roots)
+    )
+    if first_parts:
+        involved = np.unique(np.concatenate(first_parts + second_parts)).astype(
+            np.int64, copy=False
+        )
+    else:
+        involved = np.empty(0, dtype=np.int64)
+    involved_roots = involved.copy()
+    involved_roots[np.searchsorted(involved, non_roots)] = non_root_roots
+
+    # A vertex survives iff it is a root. cumsum(keep) - 1 is exactly the rank
+    # np.unique(roots, return_inverse=True) would assign to each root. intp
+    # indices avoid NumPy's hidden int32 -> intp copy on every gather.
+    keep = np.ones(vertex_count, dtype=bool)
+    keep[non_roots] = False
+    group_count = vertex_count - len(non_roots)
+    inverse = np.cumsum(keep, dtype=np.intp)
+    inverse -= 1
+    inverse[involved] = inverse[involved_roots]  # roots map to themselves
+
     merged_triangles = inverse[triangles]
     nondegenerate = (
         (merged_triangles[:, 0] != merged_triangles[:, 1])
         & (merged_triangles[:, 1] != merged_triangles[:, 2])
         & (merged_triangles[:, 0] != merged_triangles[:, 2])
     )
-    merged_triangles = merged_triangles[nondegenerate]
+    if not nondegenerate.all():  # skip the 3M-row compress when nothing collapsed
+        merged_triangles = merged_triangles[nondegenerate]
     if len(merged_triangles) == 0:
         raise ValueError("Seam welding removed all valid mesh triangles")
 
-    point_sums = np.zeros((len(unique_roots), 3), dtype=np.float64)
-    color_sums = np.zeros((len(unique_roots), 3), dtype=np.float64)
-    counts = np.bincount(inverse, minlength=len(unique_roots)).astype(np.float64)
-    np.add.at(point_sums, inverse, points)
-    np.add.at(color_sums, inverse, colors.astype(np.float64))
-    merged_points = (point_sums / counts[:, None]).astype(np.float32)
-    merged_colors = np.clip(color_sums / counts[:, None], 0, 255).astype(np.uint8)
+    # Drop vertices no surviving triangle references (mask, no sort).
+    used = np.zeros(group_count, dtype=bool)
+    used[merged_triangles.ravel()] = True
+    all_used = bool(used.all())
+    root_vertices = np.flatnonzero(keep)
+    if all_used:
+        compact_map = None
+        selected = root_vertices
+    else:
+        compact_map = np.cumsum(used, dtype=np.int32)
+        compact_map -= 1
+        selected = root_vertices[used]
 
-    used_vertices, compact_indices = np.unique(merged_triangles, return_inverse=True)
-    compact_triangles = compact_indices.reshape(-1, 3).astype(np.int32)
-    return (
-        merged_points[used_vertices],
-        merged_colors[used_vertices],
-        compact_triangles,
-        welded_count,
-    )
+    # One gather per array; untouched vertices pass through unchanged.
+    merged_points = points[selected].astype(np.float32, copy=False)
+    if colors.dtype == np.uint8:
+        merged_colors = colors[selected]
+    else:
+        merged_colors = np.clip(colors[selected].astype(np.float64), 0, 255).astype(np.uint8)
+
+    # Only seam groups are averaged (ascending vertex order, like np.add.at).
+    if len(involved):
+        group_ids, local = np.unique(inverse[involved], return_inverse=True)
+        local = local.reshape(-1)
+        group_total = len(group_ids)
+        counts = np.bincount(local, minlength=group_total).astype(np.float64)
+        member_points = points[involved].astype(np.float64)
+        member_colors = colors[involved].astype(np.float64)
+        mean_points = np.empty((group_total, 3), dtype=np.float64)
+        mean_colors = np.empty((group_total, 3), dtype=np.float64)
+        for channel in range(3):
+            mean_points[:, channel] = np.bincount(
+                local, weights=member_points[:, channel], minlength=group_total
+            )
+            mean_colors[:, channel] = np.bincount(
+                local, weights=member_colors[:, channel], minlength=group_total
+            )
+        mean_points /= counts[:, None]
+        mean_colors /= counts[:, None]
+        if all_used:
+            targets = group_ids
+        else:
+            alive = used[group_ids]
+            targets = compact_map[group_ids[alive]]
+            mean_points = mean_points[alive]
+            mean_colors = mean_colors[alive]
+        merged_points[targets] = mean_points.astype(np.float32)
+        merged_colors[targets] = np.clip(mean_colors, 0, 255).astype(np.uint8)
+
+    if all_used:
+        compact_triangles = merged_triangles.astype(np.int32)
+    else:
+        compact_triangles = compact_map[merged_triangles]
+    return merged_points, merged_colors, compact_triangles, welded_count
 
 
 def save_mesh_ply(

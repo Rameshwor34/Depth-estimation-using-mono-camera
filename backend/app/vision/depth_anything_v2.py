@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,10 @@ import cv2
 import numpy as np
 import torch
 from PIL import Image
+
+from .device import get_device, get_precision, inference_context
+
+logger = logging.getLogger(__name__)
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL_DIR = BACKEND_ROOT / "weights" / "depth_anything_v2"
@@ -99,10 +105,21 @@ def get_model() -> tuple[Any, torch.device]:
         raise RuntimeError(f"Checkpoint '{checkpoint}' does not contain a state dictionary.")
     model.load_state_dict(state, strict=True)
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     model.to(device)
     model.eval()
+    logger.info(
+        "Depth Anything V2 (%s) loaded on %s, precision=%s",
+        encoder,
+        device,
+        get_precision(),
+    )
     return model, device
+
+
+def is_loaded() -> bool:
+    """True once get_model() has populated its cache (does not trigger a load)."""
+    return get_model.cache_info().currsize > 0
 
 
 def estimate_depth(image: Image.Image) -> np.ndarray:
@@ -115,7 +132,17 @@ def estimate_depth(image: Image.Image) -> np.ndarray:
     model, _device = get_model()
     rgb = np.asarray(image.convert("RGB"))
     bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    depth = np.asarray(model.infer_image(bgr), dtype=np.float32)
+    try:
+        with inference_context():
+            raw = model.infer_image(bgr)
+    except torch.cuda.OutOfMemoryError as exc:
+        torch.cuda.empty_cache()
+        raise RuntimeError(
+            "CUDA out of memory during depth inference. Free GPU memory, use "
+            "DEPTH_ANYTHING_V2_ENCODER=vits, or set DEPTHROOM_DEVICE=cpu."
+        ) from exc
+
+    depth = np.asarray(raw, dtype=np.float32)
     if depth.shape != (image.height, image.width):
         raise RuntimeError(
             f"Depth Anything V2 returned shape {depth.shape}; expected "
@@ -124,3 +151,13 @@ def estimate_depth(image: Image.Image) -> np.ndarray:
     if not np.isfinite(depth).all():
         raise RuntimeError("Depth Anything V2 returned non-finite values.")
     return depth
+
+
+def warmup(size: int = 518) -> float:
+    """Load the model and run one dummy pass so the first request is fast.
+
+    Returns the elapsed seconds.
+    """
+    start = time.perf_counter()
+    estimate_depth(Image.new("RGB", (size, size)))
+    return time.perf_counter() - start
