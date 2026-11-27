@@ -467,12 +467,12 @@ def _central_difference(channel: np.ndarray, axis: int) -> np.ndarray:
     out = np.empty_like(channel)
     if axis == 0:
         np.subtract(channel[2:], channel[:-2], out=out[1:-1])
-        np.divide(out[1:-1], 2.0, out=out[1:-1])
+        out[1:-1] *= np.float32(0.5)
         np.subtract(channel[1], channel[0], out=out[0])
         np.subtract(channel[-1], channel[-2], out=out[-1])
     else:
         np.subtract(channel[:, 2:], channel[:, :-2], out=out[:, 1:-1])
-        np.divide(out[:, 1:-1], 2.0, out=out[:, 1:-1])
+        out[:, 1:-1] *= np.float32(0.5)
         np.subtract(channel[:, 1], channel[:, 0], out=out[:, 0])
         np.subtract(channel[:, -1], channel[:, -2], out=out[:, -1])
     return out

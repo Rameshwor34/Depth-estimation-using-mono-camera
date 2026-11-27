@@ -26,9 +26,54 @@ def _odd_reflect_pad(array: np.ndarray, pad: int) -> np.ndarray:
     return np.pad(array, pad, mode="reflect", reflect_type="odd")
 
 
-def _inpaint_face(inputs: tuple[np.ndarray, np.ndarray, int, int]) -> np.ndarray:
-    rgb, mask, radius, flags = inputs
-    return cv2.inpaint(rgb, mask, radius, flags)
+def _prepare_background_face(
+    inputs: tuple[
+        str,
+        Image.Image,
+        np.ndarray,
+        np.ndarray | None,
+        int,
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+        float,
+        int,
+    ],
+) -> tuple[str, Image.Image, np.ndarray, float]:
+    (
+        direction,
+        image,
+        depth,
+        shell_mask,
+        pad,
+        disk,
+        speck,
+        ring,
+        min_relief,
+        inpaint_radius_px,
+    ) = inputs
+
+    depth = np.asarray(depth, dtype=np.float32)
+    valid = np.isfinite(depth) & (depth > 0.05)
+    inverse = np.where(valid, 1.0 / np.maximum(depth, 0.05), 0.0).astype(np.float32)
+    opened = morph_open(_odd_reflect_pad(inverse, pad), disk)
+    envelope = np.minimum(opened[pad:-pad, pad:-pad], inverse)
+    occluder = valid & (envelope > 1e-6) & (inverse > envelope * (1.0 + min_relief))
+    if shell_mask is not None:
+        occluder &= ~np.asarray(shell_mask, dtype=bool)
+    occluder = cv2.morphologyEx(occluder.astype(np.uint8), cv2.MORPH_OPEN, speck)
+    layer = cv2.dilate(occluder, ring).astype(bool) & valid & (envelope > 1e-6)
+
+    background = np.full(depth.shape, np.nan, dtype=np.float32)
+    background[layer] = 1.0 / envelope[layer]
+    rgb = np.asarray(image.convert("RGB"))
+    filled = cv2.inpaint(
+        rgb, layer.astype(np.uint8), inpaint_radius_px, cv2.INPAINT_TELEA
+    )
+    background_view = Image.fromarray(filled, mode="RGB")
+    coverage = round(float(occluder.mean()), 4)
+
+    return direction, background_view, background, coverage
 
 
 def estimate_background_layers(
@@ -65,34 +110,36 @@ def estimate_background_layers(
     ring = cv2.getStructuringElement(
         cv2.MORPH_ELLIPSE, (2 * overlap_px + 1, 2 * overlap_px + 1)
     )
+    face_inputs = [
+        (
+            direction,
+            image,
+            depth_maps[direction],
+            (
+                shell_masks[direction]
+                if shell_masks is not None and direction in shell_masks
+                else None
+            ),
+            pad,
+            disk,
+            speck,
+            ring,
+            min_relief,
+            inpaint_radius_px,
+        )
+        for direction, image in views.items()
+    ]
+
     background_views: dict[str, Image.Image] = {}
     background_depths: dict[str, np.ndarray] = {}
     coverage: dict[str, float] = {}
-    inpaint_inputs: dict[str, tuple[np.ndarray, np.ndarray, int, int]] = {}
-    for direction, image in views.items():
-        depth = np.asarray(depth_maps[direction], dtype=np.float32)
-        valid = np.isfinite(depth) & (depth > 0.05)
-        inverse = np.where(valid, 1.0 / np.maximum(depth, 0.05), 0.0).astype(np.float32)
-        opened = morph_open(_odd_reflect_pad(inverse, pad), disk)
-        envelope = np.minimum(opened[pad:-pad, pad:-pad], inverse)
-        occluder = valid & (envelope > 1e-6) & (inverse > envelope * (1.0 + min_relief))
-        if shell_masks is not None and direction in shell_masks:
-            occluder &= ~np.asarray(shell_masks[direction], dtype=bool)
-        occluder = cv2.morphologyEx(occluder.astype(np.uint8), cv2.MORPH_OPEN, speck)
-        layer = cv2.dilate(occluder, ring).astype(bool) & valid & (envelope > 1e-6)
 
-        background = np.full(depth.shape, np.nan, dtype=np.float32)
-        background[layer] = 1.0 / envelope[layer]
-        rgb = np.asarray(image.convert("RGB"))
-        inpaint_inputs[direction] = (
-            rgb, layer.astype(np.uint8), inpaint_radius_px, cv2.INPAINT_TELEA
-        )
+    prepared_faces = map_ordered(_prepare_background_face, face_inputs)
+    for direction, background_view, background, face_coverage in prepared_faces:
+        background_views[direction] = background_view
         background_depths[direction] = background
-        coverage[direction] = round(float(occluder.mean()), 4)
+        coverage[direction] = face_coverage
 
-    filled_faces = map_ordered(_inpaint_face, inpaint_inputs.values())
-    for direction, filled in zip(inpaint_inputs, filled_faces):
-        background_views[direction] = Image.fromarray(filled, mode="RGB")
     return background_views, background_depths, coverage
 
 
