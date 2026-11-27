@@ -458,6 +458,69 @@ from app.vision.parallel import map_ordered  # noqa: E402
 from app.vision.room_shell import _face_rays  # noqa: E402
 
 
+def _central_difference(channel: np.ndarray, axis: int) -> np.ndarray:
+    """``np.gradient(channel, axis=axis)`` for a 2-D array (unit spacing, first-order edges).
+
+    The same operations in the same order as NumPy's implementation, so the result is
+    bit-identical, without its per-call generality. Needs at least 2 samples along ``axis``.
+    """
+    out = np.empty_like(channel)
+    if axis == 0:
+        np.subtract(channel[2:], channel[:-2], out=out[1:-1])
+        np.divide(out[1:-1], 2.0, out=out[1:-1])
+        np.subtract(channel[1], channel[0], out=out[0])
+        np.subtract(channel[-1], channel[-2], out=out[-1])
+    else:
+        np.subtract(channel[:, 2:], channel[:, :-2], out=out[:, 1:-1])
+        np.divide(out[:, 1:-1], 2.0, out=out[:, 1:-1])
+        np.subtract(channel[:, 1], channel[:, 0], out=out[:, 0])
+        np.subtract(channel[:, -1], channel[:, -2], out=out[:, -1])
+    return out
+
+
+def _dense_face_samples(
+    depth: np.ndarray, rays: np.ndarray, smooth: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Points and normals (float32, shape (N, 3)) of the ``smooth`` pixels of one face.
+
+    Channel-planar equivalent of the organized-grid computation: central differences,
+    ``np.cross`` and ``np.linalg.norm`` are written out elementwise in the same operation
+    order, and the per-pixel normalize/orient steps run on the kept pixels only (they are
+    elementwise, so gathering first does not change any value). Needs height, width >= 2.
+    """
+    grid = [depth * rays[..., channel] for channel in range(3)]
+    rows = [_central_difference(channel, 0) for channel in grid]
+    cols = [_central_difference(channel, 1) for channel in grid]
+    normal_x = cols[1] * rows[2] - cols[2] * rows[1]
+    normal_y = cols[2] * rows[0] - cols[0] * rows[2]
+    normal_z = cols[0] * rows[1] - cols[1] * rows[0]
+    del rows, cols
+    selected = np.flatnonzero(smooth)
+    gx, gy, gz = (channel.reshape(-1)[selected] for channel in grid)
+    nx, ny, nz = (channel.reshape(-1)[selected] for channel in (normal_x, normal_y, normal_z))
+    norm = nx * nx
+    norm += ny * ny
+    norm += nz * nz
+    np.sqrt(norm, out=norm)
+    np.maximum(norm, 1e-12, out=norm)
+    nx /= norm
+    ny /= norm
+    nz /= norm
+    facing = nx * gx
+    facing += ny * gy
+    facing += nz * gz
+    flip = facing > 0
+    np.negative(nx, out=nx, where=flip)
+    np.negative(ny, out=ny, where=flip)
+    np.negative(nz, out=nz, where=flip)
+    points = np.empty((len(selected), 3), dtype=np.float32)
+    normals = np.empty((len(selected), 3), dtype=np.float32)
+    for channel, (point_values, normal_values) in enumerate(((gx, nx), (gy, ny), (gz, nz))):
+        points[:, channel] = point_values
+        normals[:, channel] = normal_values
+    return points, normals
+
+
 def build_dense_point_cloud(
     views: Mapping[str, Image.Image],
     depth_maps: Mapping[str, np.ndarray],
@@ -501,33 +564,39 @@ def build_dense_point_cloud(
             np.asarray(axis, dtype=np.float32) for axis in get_face_basis(direction)
         )
         # Same expression as the inline ray construction, cached per face size.
-        grid = depth[..., None] * _face_rays(direction, height, width, fov_degrees)
-        if height >= 2:
-            along_rows = np.gradient(grid, axis=0)
+        rays = _face_rays(direction, height, width, fov_degrees)
+        if height >= 2 and width >= 2:
+            points, normals = _dense_face_samples(depth, rays, smooth)
         else:
-            along_rows = (
-                depth[..., None]
-                * (-2.0 * tangent / height)
-                * camera_up
-            )
+            grid = depth[..., None] * rays
+            if height >= 2:
+                along_rows = np.gradient(grid, axis=0)
+            else:
+                along_rows = (
+                    depth[..., None]
+                    * (-2.0 * tangent / height)
+                    * camera_up
+                )
 
-        if width >= 2:
-            along_columns = np.gradient(grid, axis=1)
-        else:
-            along_columns = (
-                depth[..., None]
-                * (2.0 * tangent / width)
-                * camera_right
-            )
-        normals = np.cross(along_columns, along_rows)
-        normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
-        facing_away = np.sum(normals * grid, axis=2) > 0
-        normals[facing_away] *= -1.0
+            if width >= 2:
+                along_columns = np.gradient(grid, axis=1)
+            else:
+                along_columns = (
+                    depth[..., None]
+                    * (2.0 * tangent / width)
+                    * camera_right
+                )
+            normals = np.cross(along_columns, along_rows)
+            normals /= np.maximum(np.linalg.norm(normals, axis=2, keepdims=True), 1e-12)
+            facing_away = np.sum(normals * grid, axis=2) > 0
+            normals[facing_away] *= -1.0
+            points = grid[smooth].astype(np.float32, copy=False)
+            normals = normals[smooth].astype(np.float32, copy=False)
 
         return (
-            grid[smooth].astype(np.float32, copy=False),
+            points,
             rgb[smooth],
-            normals[smooth].astype(np.float32, copy=False),
+            normals,
             removed_here,
         )
 
