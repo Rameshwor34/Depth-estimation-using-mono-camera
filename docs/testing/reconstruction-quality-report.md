@@ -11,10 +11,10 @@ The real-model panorama endpoint was run using isolated `DATA_ROOT` directories 
 
 ## Results
 
-| Run | Device / concurrency | Warm-up | Request results | Sampled host RSS | CUDA peak |
-|---|---|---:|---|---:|---:|
-| CUDA | RTX 5060 Laptop, FP32 / 2 requests | 15.095 s | 13.285 s and 14.540 s; both HTTP 200; batch 14.914 s | 1,717 MiB start; 2,453 MiB peak; +736 MiB | 785 MiB allocated / 900 MiB reserved |
-| CPU | Host CPU, FP32 / 1 request | 59.087 s | 47.287 s; HTTP 200 | 1,998 MiB start; 2,832 MiB peak; +835 MiB | 34 MiB allocated / 58 MiB reserved (incidental process CUDA context; model ran on CPU) |
+| Run | Device / concurrency | Warm-up | Request results | Sampled process RSS / CPU | Output storage | CUDA peak |
+|---|---|---:|---|---:|---:|---:|
+| CUDA | RTX 5060 Laptop, FP32 / 2 requests; 6 face workers; 20 logical CPUs | 15.095 s | 13.285 s and 14.540 s; both HTTP 200; batch 14.914 s | 1,717 MiB start; 2,453 MiB peak; +736 MiB; CPU peak 705.6% | 420,741,444 bytes across warm-up and two requests (123 files) | 785 MiB allocated / 900 MiB reserved |
+| CPU | Host CPU, FP32 / 1 request | 59.087 s | 47.287 s; HTTP 200 | 1,998 MiB start; 2,832 MiB peak; +835 MiB; CPU peak 1,030.6% | 280,467,206 bytes across warm-up and one request (82 files) | 34 MiB allocated / 58 MiB reserved (incidental process CUDA context; model ran on CPU) |
 
 Both CUDA requests and both CPU-run outputs had byte-identical raw and constrained NPY maps within their own device configuration. Across CPU and CUDA, the largest absolute raw-depth difference was 0.00602 m (mean absolute difference 0.000273 m across the six maps); constrained-depth maximum difference was 0.00228 m (mean 0.000111 m). Each of the six constrained maps contained 262,144 valid pixels at 512 × 512. This supports repeatability for this fixture and these runtime settings, not performance or accuracy guarantees for other machines or panoramas.
 
@@ -25,5 +25,7 @@ The quality diagnostics identified four cross-view wall candidates with median p
 No surveyed room dimensions, reference depth maps, or ground-truth panorama geometry are present in the repository. Therefore width, length, height error, depth error, completeness, and true reconstruction accuracy cannot be computed. The residuals are distances to planes fitted from this model's own predictions; a low residual does not prove that a wall is in the correct physical location. The single `jado.jpg` fixture does not represent the range of rooms, materials, lighting, lens stitching, or occlusions seen in use.
 
 A separate resumed run on 2026-11-28 could not initialize the native torchvision extension: Windows Application Control blocked `torchvision/_C_stable.pyd`. The existing Docker daemon was stopped, so container execution was not retried or restarted. This environment restriction prevents a fresh repeat of the earlier successful model-backed runs at this checkpoint; it is reported separately from the successful run measurements above.
+
+GPU utilization was not sampled during these runs. The concurrency harness can now sample CUDA device 0 with `nvidia-smi` when available, in addition to CUDA allocated/reserved memory and process CPU utilization. Rerun it in an allowed CUDA environment before using the measurements for capacity planning.
 
 A larger curated panorama suite (for example, 20–50 stratified scenes) is useful for detecting robustness regressions, and 200–300 scenes can support stronger coverage if the set is maintained. Those images alone still do not produce accuracy scores without reference geometry. A large new image collection is not required to finish this engineering audit; a smaller licensed, stratified set and a ground-truth subset would be a more useful next evaluation milestone.

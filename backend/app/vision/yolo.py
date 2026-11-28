@@ -3,16 +3,19 @@
 import base64
 import io
 import os
-from functools import lru_cache
 from pathlib import Path
+from threading import RLock
 from typing import Any
 
 from PIL import Image
 
+from .model_cache import singleflight_lru_cache
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+_INFERENCE_LOCK = RLock()
 
 
-@lru_cache(maxsize=1)
+@singleflight_lru_cache(maxsize=1)
 def get_model() -> Any:
     """Load a configured local YOLO weights file once per process.
 
@@ -37,7 +40,9 @@ def get_model() -> Any:
 
 def detect_image(image: Image.Image) -> tuple[str, list[dict[str, Any]]]:
     """Run YOLO and return a base64 annotated image plus readable detections."""
-    result = get_model()(image, verbose=False)[0]
+    # Serialize this shared object's lazy predictor setup and inference call.
+    with _INFERENCE_LOCK:
+        result = get_model()(image, verbose=False)[0]
     annotated = Image.fromarray(result.plot()[:, :, ::-1])
     output = io.BytesIO()
     annotated.save(output, format="JPEG", quality=90)

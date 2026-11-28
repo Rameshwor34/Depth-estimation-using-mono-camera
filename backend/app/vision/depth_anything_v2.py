@@ -6,7 +6,6 @@ import logging
 import os
 import sys
 import time
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ import torch
 from PIL import Image
 
 from .device import get_device, get_precision, inference_context
+from .model_cache import singleflight_lru_cache
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def _official_repo_path() -> Path | None:
     return None
 
 
-@lru_cache(maxsize=1)
+@singleflight_lru_cache(maxsize=1)
 def get_model() -> tuple[Any, torch.device]:
     """Load a local official checkpoint and matching official model code."""
     model_dir = Path(

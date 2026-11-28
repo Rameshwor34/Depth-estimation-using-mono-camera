@@ -211,6 +211,8 @@ The run does not establish reconstruction accuracy because the fixed `jado.jpg` 
 
 On 2026-11-27, an isolated two-request concurrent CUDA run on `jado.jpg` returned HTTP 200 for both requests. Batch wall time was 14.914 seconds; per-request times were 13.285 and 14.540 seconds. Process RSS rose from 1,717 MiB to a sampled peak of 2,453 MiB (+736 MiB), CUDA peaked at 785 MiB allocated / 900 MiB reserved, and diagnostic NPY arrays were byte-identical across the concurrent outputs. This is a bounded two-request observation, not a capacity limit or production load guarantee.
 
+The isolated CUDA output root contained 420,741,444 bytes across the warm-up and two measured analyses (123 files). The run used six face workers on a 20-logical-CPU host; sampled process CPU peaked at 705.6%. The separate CPU-only output root contained 280,467,206 bytes across warm-up and one measured analysis (82 files); process CPU peaked at 1,030.6%. GPU utilization was not sampled, so this evidence is not sufficient for capacity planning.
+
 A separate CPU-forced run returned HTTP 200 after a 59.087-second warm-up and a 47.287-second request. Sampled RSS rose from 1,998 MiB to 2,832 MiB (+835 MiB); repeat outputs on CPU were byte-identical. CPU and CUDA raw depth differed by at most 0.00602 m and constrained depth by at most 0.00228 m on this fixture. See `docs/testing/reconstruction-quality-report.md` for method and limits.
 
 A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initialization because Windows Application Control blocked its native extension. Docker Desktop's daemon was also unavailable. These are environment execution limits; no policy bypass or Docker restart was attempted. CUDA inference in Docker remains unverified.
@@ -219,4 +221,22 @@ A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initializ
 
 The full backend, frontend, and EXIF suite passed after the quality report and bounded-concurrency harness changes: **792 passed, 1 existing Starlette `TestClient` deprecation warning** in 71.31 seconds. Backend application code was unchanged in this checkpoint; the run covers the complete existing regression suite.
 
-`backend/tests/profile_concurrency.py` compiles and now reports per-request geometry and wall-consistency fields, plus exact decompressed depth-array hashes for concurrent outputs. Its prior successful two-request CUDA and CPU-forced measurements are recorded in the quality report. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
+`backend/tests/profile_concurrency.py` compiles and now reports worker configuration, request geometry and wall-consistency fields, exact decompressed depth-array hashes, generated output growth, and optional CUDA device 0 utilization samples via `nvidia-smi`. No GPU utilization samples were captured in the existing runs. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
+
+## Cancellation-cleanup checkpoint — 2026-11-28
+
+Added `test_panorama_cancellation_removes_all_partial_artifacts`. The test cancels the panorama-analysis task during mesh writing after diagnostics, a point cloud, and a partial mesh have been created; the route's `finally` cleanup removed every artifact from the isolated output root. The focused test passed in 1.84 seconds.
+
+The subsequent full backend, frontend, and EXIF regression run passed: **793 passed, 1 existing Starlette deprecation warning** in 72.23 seconds. The only additional code change in this checkpoint is test coverage; production route behavior was not changed.
+
+## Single-flight initialization checkpoint — 2026-11-28
+
+Added a single-flight LRU wrapper for YOLO and Depth Anything V2 model loading and serialized use of the shared YOLO model around lazy predictor setup/invocation. Deterministic tests cover simultaneous cold cache misses, the actual YOLO loader, and concurrent YOLO callers: **3 passed**. `compileall` also passed.
+
+The last complete suite result (793 passed, 1 existing warning) predates this lock change. A fresh focused invocation that also collected torch-dependent device/inference tests failed during collection because Windows Application Control blocked `c10_cuda.dll` and `torch.dll`. The two non-PyTorch lock tests passed separately. No security policy workaround was attempted.
+
+The user confirmed generated images and artifacts should be retained indefinitely with operator-managed cleanup. The README now documents this behavior; no automatic deletion mechanism was introduced.
+
+The output-profile proposal remains deferred at the user's direction; the existing full-output behavior stays unchanged.
+
+The concurrency profiler treats `psutil` as optional: when it is unavailable, request timing, geometry, depth hashes, GPU memory, and output-growth checks can still run, while host RSS/CPU samples are marked unavailable.
