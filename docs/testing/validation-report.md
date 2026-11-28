@@ -220,3 +220,9 @@ A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initializ
 The full backend, frontend, and EXIF suite passed after the quality report and bounded-concurrency harness changes: **792 passed, 1 existing Starlette `TestClient` deprecation warning** in 71.31 seconds. Backend application code was unchanged in this checkpoint; the run covers the complete existing regression suite.
 
 `backend/tests/profile_concurrency.py` compiles and now reports per-request geometry and wall-consistency fields, plus exact decompressed depth-array hashes for concurrent outputs. Its prior successful two-request CUDA and CPU-forced measurements are recorded in the quality report. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
+
+## Cancellation-cleanup checkpoint — 2026-11-28
+
+Added `test_panorama_cancellation_removes_all_partial_artifacts`. The test cancels the panorama-analysis task during mesh writing after diagnostics, a point cloud, and a partial mesh have been created; the route's `finally` cleanup removed every artifact from the isolated output root. The focused test passed in 1.84 seconds.
+
+The subsequent full backend, frontend, and EXIF regression run passed: **793 passed, 1 existing Starlette deprecation warning** in 72.23 seconds. The only additional code change in this checkpoint is test coverage; production route behavior was not changed.

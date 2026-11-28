@@ -1,6 +1,7 @@
 """Focused API tests for image upload and YOLO result contracts."""
 
 import asyncio
+from concurrent.futures import CancelledError
 from io import BytesIO
 import json
 import zipfile
@@ -630,6 +631,89 @@ def test_mesh_write_failure_removes_all_panorama_artifacts(
 
     assert response.status_code == 500
     assert "Panorama analysis failed" in response.json()["detail"]
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_panorama_cancellation_removes_all_partial_artifacts(
+    monkeypatch, tmp_path
+) -> None:
+    directions = ("front", "right", "back", "left", "up", "down")
+
+    def fake_models(views):
+        depths = {
+            direction: np.full((view.height, view.width), 2.0, dtype=np.float32)
+            for direction, view in views.items()
+        }
+        faces = [
+            routes.PanoramaAnalysisFace(
+                direction=direction,
+                width=view.width,
+                height=view.height,
+                annotated_image_base64="",
+                depth_image_base64="",
+                detections=[],
+                min_depth_m=2.0,
+                max_depth_m=2.0,
+            )
+            for direction, view in views.items()
+        ]
+        return faces, depths
+
+    def fake_constraints(depths, **kwargs):
+        return depths, {
+            "vertical_depth_scale_factors": {
+                direction: 1.0 for direction in directions
+            }
+        }
+
+    def publish_fake_diagnostics(
+        views, raw_depth_maps, used_depth_maps, output_dir, *, stride=3
+    ):
+        output_dir.mkdir(parents=True)
+        (output_dir / "diagnostics-marker.txt").write_text(
+            "published", encoding="utf-8"
+        )
+        return {"directory": str(output_dir), "faces": {}}
+
+    points = np.zeros((3, 3), dtype=np.float32)
+    colors = np.zeros((3, 3), dtype=np.uint8)
+    triangles = np.array([[0, 1, 2]], dtype=np.int32)
+    fake_reconstruction = {
+        "mesh": (points, colors, triangles, 0),
+        "point_cloud": (points, colors, points.copy()),
+        "preview_mesh": (points, colors, triangles, 0),
+        "diagnostics": {},
+    }
+
+    def cancel_during_mesh_write(points, colors, triangles, output_path):
+        output_path.write_bytes(b"partial mesh")
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(routes, "_analyze_views", fake_models)
+    monkeypatch.setattr(routes, "constrain_depth_maps_to_room", fake_constraints)
+    monkeypatch.setattr(routes, "save_face_diagnostics", publish_fake_diagnostics)
+    monkeypatch.setattr(routes, "diagnose_vertical_wall_planes", lambda *args: {})
+    monkeypatch.setattr(
+        routes,
+        "reconstruct_room_surfaces",
+        lambda *args, **kwargs: fake_reconstruction,
+    )
+    monkeypatch.setattr(routes, "save_mesh_ply", cancel_during_mesh_write)
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+
+    panorama = BytesIO()
+    Image.new("RGB", (720, 360), color=(180, 170, 160)).save(
+        panorama, format="PNG"
+    )
+    panorama.seek(0)
+
+    with pytest.raises((asyncio.CancelledError, CancelledError)):
+        client.post(
+            "/api/panorama/analyze",
+            files={"file": ("cancelled_room.png", panorama, "image/png")},
+            data={"room_height_m": "2.6"},
+        )
+
     assert list(tmp_path.rglob("*")) == []
 
 
