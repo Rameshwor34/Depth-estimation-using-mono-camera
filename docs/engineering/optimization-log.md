@@ -319,4 +319,94 @@ The private archive writer now uses Deflate level 1. Paired end-to-end level 1/l
 
 ### Reconstruction quality and runtime consistency
 
-See `docs/testing/reconstruction-quality-report.md` for a fixed-fixture CPU/CUDA and bounded-concurrency report. The results show exact same-device depth-map repeatability and sub-centimeter cross-device differences on jado.jpg; they do not establish accuracy without ground-truth room geometry. A fresh repeat on 2026-11-28 was blocked by Windows Application Control refusing to load torchvision's native extension, so the previously successful model-backed measurements are retained with their original dates and explicit limits.
+See `docs/testing/reconstruction-quality-report.md` for a fixed-fixture CPU/CUDA and bounded-concurrency report. The results show exact same-device depth-map repeatability and sub-centimeter cross-device differences on jado.jpg; they do not establish accuracy without ground-truth room geometry. An earlier fresh repeat on 2026-11-28 was blocked by Windows Application Control refusing to load torchvision's native extension. A later run on the same date succeeded; its measurements and limits are recorded below.
+
+## 2026-11-28 — Panorama endpoint latency diagnosis
+
+### Reconstruction replay and grid normals
+
+On the Windows host, `replay_reconstruction.py` ran in compare mode against
+`replay_baseline.pkl` with the six-face `replay_fixture`, mesh stride 3, preview
+stride 6, and two runs. The uninstrumented best run was 1.29 s. All 102 output
+leaves matched the saved baseline exactly (zero mismatches), whose recorded
+runtime was 2.93 s. This reproduces a 2.28x replay speedup; it is specific to
+this fixture and does not establish end-to-end API latency.
+
+The separate `profile_replay.py` pass instrumented 62 functions and averaged
+4.51 s (4.60 and 4.42 s). Its inclusive `_grid_normals` total was 2.258 s per
+replay. These traced values are not production timings and are not directly
+comparable to the earlier 0.342 s component measurement, which used a
+different tracing run.
+
+The untraced `bench_grid_normals.py` benchmark used six 512x512 faces, step 3,
+and checked exact equality. The reference median was 217.6 ms and the current
+implementation was 179.7 ms (1.21x); measured peak allocations were 56.0 and
+58.3 MiB respectively. This is a standalone single-threaded CPU benchmark.
+
+### End-to-end API measurements
+
+The host run used Python 3.12.10, NumPy 2.5.4, OpenCV 4.14.0, PyTorch
+2.14.1+cu132, CUDA runtime 13.2, and an NVIDIA GeForce RTX 5060 Laptop GPU
+(FP32, 8,150 MiB total VRAM). The input was `jado.jpg` (2047x708, 389,224
+bytes), with a 2.6 m room-height prior. `profile_request.py` used an isolated
+`DATA_ROOT`, one warm-up, three uninstrumented measured requests, and one
+instrumented request. The warm-up took 23.240 s; measured request times were
+14.028, 13.067, and 13.044 s (13.067 s median). The response was 6,973,839
+bytes. The request produced a 43.7 MB point cloud, 65.6 MB mesh, 10.3 MB
+diagnostics archive, and 20.6 MB face-diagnostics directory.
+
+The instrumented request took 13.260 s. Disjoint route-stage timings were:
+
+| Route stage | Time |
+|---|---:|
+| `reconstruct_room_surfaces` | 5.782 s |
+| diagnostics ZIP writing | 2.080 s |
+| six-view analysis | 1.471 s |
+| panorama projection | 0.784 s |
+| vertical wall diagnostics | 0.558 s |
+| face-diagnostics writing | 0.546 s |
+| mesh PLY writing | 0.534 s |
+| depth constraints | 0.431 s |
+| surface preview | 0.379 s |
+| point-cloud PLY writing | 0.339 s |
+| point-cloud preview | 0.136 s |
+
+The residual after summing disjoint route stages was 0.189 s and includes
+framework work, response serialization, and transport. The child-function
+timings overlap their parent stages and must not be added to this table.
+The diagnostics archive writer took 2.080 s in that single instrumented
+request, but this duration did not reproduce in a focused follow-up. On the
+same inputs, five alternating Deflate-1 writes took a median 0.549 s to
+memory and 0.541 s to a file, with identical archived members. Three direct
+calls to the route's file-backed archive helper took a median 0.530 s. The
+manifest was 12,753 bytes; JSON encoding plus indented serialization took a
+median 0.001 s. Stored ZIP took 0.049 s but increased archive size from 10.290
+to 12.591 MB. These measurements do not identify a persistent disk-I/O
+bottleneck and do not justify changing the current compression setting without
+a paired end-to-end comparison.
+
+A separate local Uvicorn run returned HTTP 200 in 31.217 s on its first
+request and 13.392 s on the next request; both delivered the complete response.
+From the running Compose frontend container to `http://backend:8000`, one
+request returned HTTP 200 in 24.852 s with a 6,981,291-byte response. Its
+point-cloud PLY, mesh PLY, archive, and face-diagnostics directory were
+verified in the persistent data volume and intentionally left in place. This
+was a single Docker measurement, not a paired warm/cold comparison.
+
+The frontend uses a 900 s request timeout and Compose connects it directly to
+the backend; the 5 s Compose timeout applies only to the `/health` check. No
+reverse proxy is configured in the project Compose files. These checks show
+the local and Compose frontend-to-backend request paths completing, but do not
+measure browser rendering or concurrent-user contention.
+
+The current 13.067 s warm median is materially higher than the 3.859 s
+measurement recorded on 2026-11-27. The runs were not controlled for host
+load, storage, or other environmental differences, so the cause of that
+discrepancy remains unresolved and no performance regression is claimed.
+
+### Regression tests
+
+On this checkout, `backend/tests/test_room_shell.py` passed (4 tests), the
+panorama build and archive-failure cleanup API tests passed (2 tests), and the
+full backend suite passed (757 tests in 87.88 s). Pytest reported an existing
+cache write permission warning and a Starlette/httpx deprecation warning.
