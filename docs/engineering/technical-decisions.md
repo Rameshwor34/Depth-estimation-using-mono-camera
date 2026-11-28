@@ -219,8 +219,8 @@ Wrap the expensive YOLO and Depth Anything V2 model caches with a single-flight 
 - Concurrent cold requests no longer trigger overlapping loads for these cached models.
 - YOLO calls through this application-level model instance are serialized. The inference package also serializes its established predictor; the application lock covers the model's lazy predictor setup.
 - Warmed depth inference remains concurrent. CPU/GPU outputs and public API behavior are unchanged.
-- The focused lock tests do not measure throughput or verify native model behavior. A full model-backed concurrency rerun is pending because Windows Application Control currently blocks PyTorch DLL loading.
+- Focused tests cover the cache and shared YOLO invocation. Subsequent host checks ran CPU-only inference and CUDA concurrency batches of two and four successfully; see the reconstruction-quality report for results. Docker runtime remains unverified because the daemon is unavailable.
 
 ### Verification
 
-`backend/tests/test_model_cache.py` and `backend/tests/test_yolo_threading.py` passed: **3 passed**. `compileall` passed. The last full backend/frontend/EXIF run was **793 passed** before this change; the current host cannot collect the torch-dependent tests because application control blocks PyTorch native DLLs.
+`backend/tests/test_model_cache.py` and `backend/tests/test_yolo_threading.py` passed: **3 passed**. `compileall` passed. The full backend/frontend/EXIF suite passed after this change: **796 passed, 1 existing warning**. Post-lock CPU and CUDA model-backed runs also succeeded; Docker runtime validation remains unavailable.

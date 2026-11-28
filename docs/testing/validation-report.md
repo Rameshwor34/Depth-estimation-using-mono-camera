@@ -240,3 +240,19 @@ The user confirmed generated images and artifacts should be retained indefinitel
 The output-profile proposal remains deferred at the user's direction; the existing full-output behavior stays unchanged.
 
 The concurrency profiler treats `psutil` as optional: when it is unavailable, request timing, geometry, depth hashes, GPU memory, and output-growth checks can still run, while host RSS/CPU samples are marked unavailable.
+
+## Final post-lock verification — 2026-11-28
+
+The complete backend, frontend, and EXIF regression suite was rerun after the model initialization and YOLO predictor locking changes: **796 passed, 1 existing Starlette `TestClient` deprecation warning** in 37.47 seconds.
+
+The real-model profiler then passed with CPU-forced inference and CUDA concurrency batches of two and four. Every request returned HTTP 200. Within both CUDA batches, all twelve NPY depth maps were byte-identical across requests. The four-request batch completed in 30.726 seconds, generated 560,988,592 output bytes, sampled 1,278 MiB process RSS growth, CUDA allocation/reservation peaked at 1,064/1,188 MiB, and `nvidia-smi` sampled GPU utilization up to 63%. CPU fallback returned HTTP 200 in 49.076 seconds after a 52.849-second warm-up. Detailed values and limitations are in `docs/testing/reconstruction-quality-report.md`.
+
+Default and merged GPU Docker Compose configuration parse correctly. At this earlier checkpoint the daemon was unavailable; the final Docker integration was subsequently completed and is recorded below.
+
+## Final Docker integration verification — 2026-11-28
+
+Without stopping or restarting existing services, the current project backend was confirmed Docker-healthy; `/health` returned HTTP 200 and `{"status":"ok"}`; the frontend returned HTTP 200. Existing backend and frontend restart counts remained zero. Inspection showed the active default-stack backend had `DeviceRequests=null`, which means that running deployment was CPU-only.
+
+The merged GPU Compose overlay was exercised with a disposable `run --rm --no-deps` backend container. PyTorch detected the NVIDIA GeForce RTX 5060 Laptop GPU and successfully allocated and computed a CUDA tensor. A real `jado.jpg` panorama request then returned HTTP 200 using CUDA FP32. Warm-up was 15.345 s; the measured request took 4.393 s. It generated 138,949,047 bytes under a temporary container-local `/tmp` data root, returned a 6,981,038-byte response, and exposed a diagnostics archive with twelve depth arrays. Sampled process RSS grew 581 MiB (3,187 to 3,768 MiB); sampled CPU peaked at 2,048.4%; GPU utilization peaked at 74% over 18 samples; CUDA allocated/reserved memory peaked at 687/764 MiB. Geometry was 1,620,342 point samples, 1,613,781 vertices, and 3,192,127 triangles; all six constrained maps had 262,144 valid pixels. Detailed setup and limitations are in `docs/testing/reconstruction-quality-report.md`.
+
+The disposable container was removed on exit; existing project containers remained running and were not restarted or stopped. The tested GPU overlay provides GPU passthrough, while the active default Compose deployment remains CPU-only. The full backend/frontend/EXIF suite had passed after the latest application-code change: **796 passed, 1 existing Starlette deprecation warning**.
