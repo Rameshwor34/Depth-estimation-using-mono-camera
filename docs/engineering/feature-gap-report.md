@@ -89,3 +89,7 @@ retention. It contains only fixed-name raw and constrained NPY maps and a JSON
 manifest; source panoramas and model files are excluded. The output-profile
 feature still needs a choice of which artifacts and detail levels users should
 control.
+
+## User decision — reconstruction output profiles (2026-11-28)
+
+The user chose to keep reconstruction output profiles deferred. The current full-output behavior remains the only profile; no selector, profile parameter, or reduced-artifact mode is being added. Revisit only after a concrete preview/balanced/high-quality contract is specified.
