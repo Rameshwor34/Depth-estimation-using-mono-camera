@@ -240,3 +240,11 @@ The user confirmed generated images and artifacts should be retained indefinitel
 The output-profile proposal remains deferred at the user's direction; the existing full-output behavior stays unchanged.
 
 The concurrency profiler treats `psutil` as optional: when it is unavailable, request timing, geometry, depth hashes, GPU memory, and output-growth checks can still run, while host RSS/CPU samples are marked unavailable.
+
+## Final post-lock verification — 2026-11-28
+
+The complete backend, frontend, and EXIF regression suite was rerun after the model initialization and YOLO predictor locking changes: **796 passed, 1 existing Starlette `TestClient` deprecation warning** in 37.47 seconds.
+
+The real-model profiler then passed with CPU-forced inference and CUDA concurrency batches of two and four. Every request returned HTTP 200. Within both CUDA batches, all twelve NPY depth maps were byte-identical across requests. The four-request batch completed in 30.726 seconds, generated 560,988,592 output bytes, sampled 1,278 MiB process RSS growth, CUDA allocation/reservation peaked at 1,064/1,188 MiB, and `nvidia-smi` sampled GPU utilization up to 63%. CPU fallback returned HTTP 200 in 49.076 seconds after a 52.849-second warm-up. Detailed values and limitations are in `docs/testing/reconstruction-quality-report.md`.
+
+Default and merged GPU Docker Compose configuration parse correctly. Docker Desktop's daemon remains unavailable, so container health, startup, and GPU passthrough could not be exercised. No container was started, stopped, or restarted.

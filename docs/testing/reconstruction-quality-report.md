@@ -29,3 +29,17 @@ A separate resumed run on 2026-11-28 could not initialize the native torchvision
 GPU utilization was not sampled during these runs. The concurrency harness can now sample CUDA device 0 with `nvidia-smi` when available, in addition to CUDA allocated/reserved memory and process CPU utilization. Rerun it in an allowed CUDA environment before using the measurements for capacity planning.
 
 A larger curated panorama suite (for example, 20–50 stratified scenes) is useful for detecting robustness regressions, and 200–300 scenes can support stronger coverage if the set is maintained. Those images alone still do not produce accuracy scores without reference geometry. A large new image collection is not required to finish this engineering audit; a smaller licensed, stratified set and a ground-truth subset would be a more useful next evaluation milestone.
+
+## Post-lock host verification — 2026-11-28
+
+After the single-flight cache and YOLO inference lock changes, the bounded profiler completed a CPU run and CUDA runs at concurrency two and four. All requests returned HTTP 200. Device was selected by the application and reported accurately; room-height input was 2.6 m, inference precision FP32, and the CUDA host exposed 20 logical CPUs with six face workers.
+
+| Device / batch | Warm-up | Measured request times | Batch wall | Output growth | Host RSS start → peak | CPU peak | GPU utilization peak | CUDA allocation / reservation |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| CUDA, 2 requests | 30.779 s | 16.835 s; 15.340 s | 16.839 s | 280,494,296 bytes | 1,726 → 2,460 MiB (+735 MiB) | 883.2% | 56% (65 samples) | 785 / 900 MiB |
+| CPU, 1 request | 52.849 s | 49.076 s | 49.078 s | 140,233,603 bytes | 2,219 → 2,867 MiB (+648 MiB) | 1,030.6% | Not applicable | 34 / 58 MiB process context only |
+| CUDA, 4 requests | 25.082 s | 29.710 s; 30.723 s; 30.674 s; 30.646 s | 30.726 s | 560,988,592 bytes | 1,727 → 3,004 MiB (+1,278 MiB) | 964.1% | 63% (118 samples) | 1,064 / 1,188 MiB |
+
+All twelve raw and constrained depth arrays were byte-identical across requests within each CUDA batch. The one CPU request also completed with all six 512 × 512 depth maps valid. CPU-to-CUDA depth differences remained at most 0.00602 m raw and 0.00228 m constrained. At four-request concurrency, all four outputs had identical point, vertex, and triangle counts to one another. No OOM or artifact collision occurred.
+
+These are bounded measurements on one host and one panorama, not a production capacity guarantee. The four-request batch generated about 561 MB of persistent output; the confirmed policy is to retain outputs indefinitely and have the operator manage cleanup. The full suite was rerun after the lock changes: **796 passed, 1 existing Starlette deprecation warning** in 37.47 seconds.
