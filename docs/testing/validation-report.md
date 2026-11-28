@@ -228,3 +228,9 @@ The full backend, frontend, and EXIF suite passed after the quality report and b
 Added `test_panorama_cancellation_removes_all_partial_artifacts`. The test cancels the panorama-analysis task during mesh writing after diagnostics, a point cloud, and a partial mesh have been created; the route's `finally` cleanup removed every artifact from the isolated output root. The focused test passed in 1.84 seconds.
 
 The subsequent full backend, frontend, and EXIF regression run passed: **793 passed, 1 existing Starlette deprecation warning** in 72.23 seconds. The only additional code change in this checkpoint is test coverage; production route behavior was not changed.
+
+## Single-flight initialization checkpoint — 2026-11-28
+
+Added a single-flight LRU wrapper for YOLO and Depth Anything V2 model loading and serialized use of the shared YOLO model around lazy predictor setup/invocation. Deterministic tests cover simultaneous cold cache misses and concurrent YOLO callers: **2 passed**. `compileall` also passed.
+
+The last complete suite result (793 passed, 1 existing warning) predates this lock change. A fresh focused invocation that also collected torch-dependent device/inference tests failed during collection because Windows Application Control blocked `c10_cuda.dll` and `torch.dll`. The two non-PyTorch lock tests passed separately. No security policy workaround was attempted.

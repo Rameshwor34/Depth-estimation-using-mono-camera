@@ -200,3 +200,27 @@ The reproducible seven-run compression benchmark measured a 1.614 s median for l
 ### Verification
 
 `backend/tests/bench_diagnostics_compression.py` implements the interleaved benchmark and byte checks. Existing API tests verify archive structure and array preservation; current full-suite results are in `docs/testing/validation-report.md`.
+
+## TD-013 — Serialize cold model initialization and shared YOLO prediction
+
+**Date:** 2026-11-28
+**Status:** Implemented; focused concurrency tests passed
+
+### Context
+
+`functools.lru_cache` protects its cache data structures but can execute the wrapped loader more than once when simultaneous cold calls miss the cache. Duplicate Depth Anything V2 initialization can allocate duplicate model memory. YOLO also lazily constructs a shared predictor on its first call, so simultaneous first requests could race while installing that predictor.
+
+### Decision
+
+Wrap the expensive YOLO and Depth Anything V2 model caches with a single-flight lock. Calls that arrive during a cold load wait for the first load and then receive the cached model. Serialize calls through the shared YOLO model while its predictor is selected and invoked. The cache retains `cache_info` and `cache_clear` for status reporting and tests.
+
+### Consequences and limitations
+
+- Concurrent cold requests no longer trigger overlapping loads for these cached models.
+- YOLO calls through this application-level model instance are serialized. The inference package also serializes its established predictor; the application lock covers the model's lazy predictor setup.
+- Warmed depth inference remains concurrent. CPU/GPU outputs and public API behavior are unchanged.
+- The focused lock tests do not measure throughput or verify native model behavior. A full model-backed concurrency rerun is pending because Windows Application Control currently blocks PyTorch DLL loading.
+
+### Verification
+
+`backend/tests/test_model_cache.py` and `backend/tests/test_yolo_threading.py` passed: **2 passed**. `compileall` passed. The last full backend/frontend/EXIF run was **793 passed** before this change; the current host cannot collect the torch-dependent tests because application control blocks PyTorch native DLLs.
