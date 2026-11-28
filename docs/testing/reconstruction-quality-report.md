@@ -1,0 +1,29 @@
+# Reconstruction quality and repeatability evaluation
+
+**Date:** 2026-11-28
+**Fixture:** repository `jado.jpg`, 2047 × 708 pixels (389,224 input bytes)
+**Parameters:** room-height input 2.6 m; six 512 × 512 cube faces; FP32.
+**Scope:** fixed-fixture geometry consistency and repeatability only. This is not a reconstruction-accuracy study.
+
+## Method
+
+The real-model panorama endpoint was run using isolated `DATA_ROOT` directories on the local Windows host. One CUDA warm-up was followed by two concurrent identical panorama requests. Each response and diagnostics ZIP was checked; the six raw and six constrained depth-map arrays were compared by SHA-256 after decompression. A separate CPU-forced run used one warm-up and one measured request, also in an isolated output root. Same-device array repeatability was checked across each run's outputs. The concurrency harness is `backend/tests/profile_concurrency.py`; it records request status and latency, process RSS and CPU samples, CUDA memory where applicable, geometry counts, plane residuals, depth validity, and exact diagnostic-array hashes.
+
+## Results
+
+| Run | Device / concurrency | Warm-up | Request results | Sampled host RSS | CUDA peak |
+|---|---|---:|---|---:|---:|
+| CUDA | RTX 5060 Laptop, FP32 / 2 requests | 15.095 s | 13.285 s and 14.540 s; both HTTP 200; batch 14.914 s | 1,717 MiB start; 2,453 MiB peak; +736 MiB | 785 MiB allocated / 900 MiB reserved |
+| CPU | Host CPU, FP32 / 1 request | 59.087 s | 47.287 s; HTTP 200 | 1,998 MiB start; 2,832 MiB peak; +835 MiB | 34 MiB allocated / 58 MiB reserved (incidental process CUDA context; model ran on CPU) |
+
+Both CUDA requests and both CPU-run outputs had byte-identical raw and constrained NPY maps within their own device configuration. Across CPU and CUDA, the largest absolute raw-depth difference was 0.00602 m (mean absolute difference 0.000273 m across the six maps); constrained-depth maximum difference was 0.00228 m (mean 0.000111 m). Each of the six constrained maps contained 262,144 valid pixels at 512 × 512. This supports repeatability for this fixture and these runtime settings, not performance or accuracy guarantees for other machines or panoramas.
+
+The quality diagnostics identified four cross-view wall candidates with median plane residuals between 0.0402 m and 0.0522 m. The room height result was 2.6 m under the supplied 2.6 m room-height prior; it therefore cannot be counted as a recovered-height accuracy result. The baseline output had 1,618,893 point samples, 1,612,344 mesh vertices, and 3,189,086 triangles. These counts and plane residuals are internal geometry-consistency measures.
+
+## Limitations and interpretation
+
+No surveyed room dimensions, reference depth maps, or ground-truth panorama geometry are present in the repository. Therefore width, length, height error, depth error, completeness, and true reconstruction accuracy cannot be computed. The residuals are distances to planes fitted from this model's own predictions; a low residual does not prove that a wall is in the correct physical location. The single `jado.jpg` fixture does not represent the range of rooms, materials, lighting, lens stitching, or occlusions seen in use.
+
+A separate resumed run on 2026-11-28 could not initialize the native torchvision extension: Windows Application Control blocked `torchvision/_C_stable.pyd`. The existing Docker daemon was stopped, so container execution was not retried or restarted. This environment restriction prevents a fresh repeat of the earlier successful model-backed runs at this checkpoint; it is reported separately from the successful run measurements above.
+
+A larger curated panorama suite (for example, 20–50 stratified scenes) is useful for detecting robustness regressions, and 200–300 scenes can support stronger coverage if the set is maintained. Those images alone still do not produce accuracy scores without reference geometry. A large new image collection is not required to finish this engineering audit; a smaller licensed, stratified set and a ground-truth subset would be a more useful next evaluation milestone.
