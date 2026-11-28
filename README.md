@@ -309,10 +309,31 @@ The backend configuration supports environment-based storage and upload settings
 |---|---|
 | `DATA_ROOT` | Changes the backend data-storage root |
 | `MAX_UPLOAD_BYTES` | Sets the maximum accepted upload size |
+| `DEPTHROOM_DEVICE` | Selects `auto` (default), `cuda`, or `cpu` for depth inference |
+| `DEPTHROOM_PRECISION` | Selects CUDA precision: `fp32` (default), `tf32`, or `fp16`; CPU remains FP32 |
+| `DEPTHROOM_FACE_WORKERS` | Sets a positive per-face worker count; default is at most six |
 
-By default, application data is stored under `backend/data/`. The configured upload limit defaults to 100 MiB, with additional request-body allowance for multipart overhead.
+By default, application data is stored under `backend/data/`. The upload limit
+defaults to 100 MiB, with an additional request-body allowance for multipart
+overhead.
 
-Generated outputs include PLY reconstruction files and per-face diagnostic artifacts. These can consume significant disk space over time.
+The single-image analysis route stores uploaded images and annotated results.
+Panorama analysis writes PLY reconstruction files and per-face diagnostic
+artifacts. These files are retained indefinitely; the application currently
+has no expiration or automatic cleanup policy. They can consume significant
+disk space over time. Operators should choose a storage location with
+appropriate access controls, monitor its capacity, and define a retention and
+backup policy before hosting persistent user data. The API currently has no
+authentication, so do not expose it to an untrusted network without adding an
+access-control layer.
+
+`DEPTHROOM_DEVICE=auto` selects CUDA only when CUDA is available and passes a
+kernel smoke test; otherwise, it logs and uses CPU. Setting
+`DEPTHROOM_DEVICE=cuda` makes unavailable or unusable CUDA an explicit error.
+The CPU path always uses FP32, even if a CUDA-only precision is configured. On
+CUDA, `DEPTHROOM_PRECISION` accepts `fp32`, `tf32`, and `fp16`.
+`DEPTHROOM_FACE_WORKERS=1` disables face-level threading; invalid or
+non-positive values are rejected.
 
 Avoid committing private panoramas, generated reconstruction outputs, temporary files, or model checkpoints to Git.
 
