@@ -308,3 +308,15 @@ profile used the unique `DATA_ROOT`
 `backend/data/temp/codex-profile-0174774ca1354d8d975a083da670ef9d`; the
 artifacts remain there because the local command policy rejected cleanup of
 that generated directory.
+
+### Diagnostics archive compression experiment — 2026-11-27
+
+On the host (Python 3.12.10, PyTorch 2.14.1+cu132, RTX 5060 Laptop GPU), `jado.jpg` was processed with `auto` device selection, FP32, and a 2.6 m room height. The uninstrumented pass used one warm-up and five measured requests: 3.859, 3.813, 3.932, 3.858, and 4.029 s (median 3.859 s). The response was 6,973,850 bytes; it contained 1,618,893 point samples, 1,612,344 vertices, and 3,189,086 triangles. Peak sampled host RSS was 2,715 MiB; CUDA peak allocated/reserved memory was 753/896 MiB. Each request retained about 140 MB of generated point cloud, mesh, compressed archive, and face diagnostics. These numbers characterize one fixture and one local machine.
+
+The new `backend/tests/bench_diagnostics_compression.py` compares stored ZIP, Deflate level 1, and the previous Deflate level 6 using seven interleaved repetitions of the twelve NPY maps and JSON manifest. It verifies the SHA-256 of every decompressed member on every run. In this run, level 1 had a 1.614 s median and 10.290 MB archive; level 6 had a 2.022 s median and 10.229 MB archive. That is a 20.2% compression-stage median reduction for a 0.59% size increase, with identical decompressed bytes. Stored ZIP was much faster (0.112 s median) but 22.5% larger than level 6, so it was not selected. Host timings had wide ranges and are not a service-level guarantee.
+
+The private archive writer now uses Deflate level 1. Paired end-to-end level 1/level 6 request timings were highly variable (level 6 median 3.941 s, level 1 median 4.722 s) and inconclusive; therefore no request-level speedup is claimed. Existing output schema and geometry are unchanged. The fixture has no ground-truth panorama geometry, so output counts and cross-view plane residuals are consistency observations, not accuracy scores. The full regression result after this change is recorded in the validation report.
+
+### Reconstruction quality and runtime consistency
+
+See `docs/testing/reconstruction-quality-report.md` for a fixed-fixture CPU/CUDA and bounded-concurrency report. The results show exact same-device depth-map repeatability and sub-centimeter cross-device differences on jado.jpg; they do not establish accuracy without ground-truth room geometry. A fresh repeat on 2026-11-28 was blocked by Windows Application Control refusing to load torchvision's native extension, so the previously successful model-backed measurements are retained with their original dates and explicit limits.

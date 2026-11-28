@@ -179,3 +179,24 @@ logged server-side.
 API tests inject fake local paths into model and filesystem errors and assert
 that responses contain only the generic error detail. Full backend and
 frontend/EXIF regression results are recorded in the validation report.
+
+## TD-012 — Use fast Deflate for depth diagnostics archives
+
+**Date:** 2026-11-27
+**Status:** Implemented; request-level effect inconclusive
+
+### Context
+
+The diagnostics archive contains twelve NumPy depth arrays and a JSON manifest. The prior default Deflate level 6 spent measurable time compressing these already-generated arrays.
+
+### Decision
+
+Use ZIP Deflate level 1 in the internal archive writer. Keep the archive format, member names, response schema, and depth array bytes unchanged. The writer's compression-level argument is private and does not change the API.
+
+### Evidence and consequences
+
+The reproducible seven-run compression benchmark measured a 1.614 s median for level 1 versus 2.022 s for level 6 (20.2% lower compression-stage median) and a 0.59% median archive-size increase. Every decompressed member matched the source SHA-256. Stored ZIP was faster but 22.5% larger than level 6. Paired full-request timings were too variable to demonstrate a request-level speedup, so this decision is limited to the measured archive-building component. It modestly favors response generation time over archive size.
+
+### Verification
+
+`backend/tests/bench_diagnostics_compression.py` implements the interleaved benchmark and byte checks. Existing API tests verify archive structure and array preservation; current full-suite results are in `docs/testing/validation-report.md`.

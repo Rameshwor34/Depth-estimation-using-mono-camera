@@ -233,7 +233,7 @@ docker compose up --build
 ### GPU-oriented deployment
 
 ```powershell
-docker compose -f docker-compose.gpu.yml up --build
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
 GPU execution depends on the host NVIDIA driver, Docker GPU support, and the container's installed CUDA/PyTorch compatibility.
