@@ -238,3 +238,5 @@ The last complete suite result (793 passed, 1 existing warning) predates this lo
 The user confirmed generated images and artifacts should be retained indefinitely with operator-managed cleanup. The README now documents this behavior; no automatic deletion mechanism was introduced.
 
 The output-profile proposal remains deferred at the user's direction; the existing full-output behavior stays unchanged.
+
+The concurrency profiler treats `psutil` as optional: when it is unavailable, request timing, geometry, depth hashes, GPU memory, and output-growth checks can still run, while host RSS/CPU samples are marked unavailable.

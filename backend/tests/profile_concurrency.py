@@ -22,10 +22,14 @@ import time
 import zipfile
 from pathlib import Path
 
-import psutil
 import torch
 from fastapi.testclient import TestClient
 from PIL import Image
+
+try:
+    import psutil
+except ImportError:  # Request timing and output checks still work without it.
+    psutil = None
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY_ROOT = BACKEND_ROOT.parent
@@ -47,19 +51,21 @@ def main() -> None:
     from app.vision.device import describe
     from app.vision.parallel import _worker_count
 
-    process = psutil.Process()
+    process = psutil.Process() if psutil is not None else None
     stop_sampling = threading.Event()
     rss_samples: list[int] = []
     cpu_samples: list[float] = []
     gpu_util_samples: list[float] = []
 
     def sample() -> None:
+        if process is None:
+            return
         process.cpu_percent(interval=None)
         while not stop_sampling.wait(SAMPLE_INTERVAL):
             try:
                 rss_samples.append(process.memory_info().rss)
                 cpu_samples.append(process.cpu_percent(interval=None))
-            except psutil.Error:
+            except (psutil.Error, OSError):
                 return
 
     def request(payload_bytes: bytes, index: int) -> tuple[int, float, dict, int, dict[str, str]]:
@@ -147,9 +153,15 @@ def main() -> None:
         for path in OUTPUTS_3D_DIR.rglob("*")
         if path.is_file()
     )
-    rss_samples.append(process.memory_info().rss)
-    sampler = threading.Thread(target=sample, name="depthroom-resource-sampler", daemon=True)
-    sampler.start()
+    if process is not None:
+        rss_samples.append(process.memory_info().rss)
+    sampler = threading.Thread(
+        target=sample,
+        name="depthroom-resource-sampler",
+        daemon=True,
+    )
+    if process is not None:
+        sampler.start()
     try:
         started = time.perf_counter()
         with concurrent.futures.ThreadPoolExecutor(max_workers=CONCURRENCY) as executor:
@@ -158,7 +170,8 @@ def main() -> None:
         batch_elapsed = time.perf_counter() - started
     finally:
         stop_sampling.set()
-        sampler.join(timeout=2)
+        if process is not None:
+            sampler.join(timeout=2)
         if gpu_monitor is not None:
             if gpu_monitor.poll() is None:
                 gpu_monitor.terminate()
@@ -214,6 +227,8 @@ def main() -> None:
             f"sampled_peak={max(rss_samples)/2**20:.0f}MiB "
             f"sampled_delta={(max(rss_samples)-rss_samples[0])/2**20:.0f}MiB"
         )
+    elif psutil is None:
+        print("process RSS/CPU samples unavailable (optional psutil package not installed)")
     if cpu_samples:
         print(f"process CPU sampled peak={max(cpu_samples):.1f}%")
     if gpu_util_samples:
