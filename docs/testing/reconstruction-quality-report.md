@@ -26,6 +26,6 @@ No surveyed room dimensions, reference depth maps, or ground-truth panorama geom
 
 A separate resumed run on 2026-11-28 could not initialize the native torchvision extension: Windows Application Control blocked `torchvision/_C_stable.pyd`. The existing Docker daemon was stopped, so container execution was not retried or restarted. This environment restriction prevents a fresh repeat of the earlier successful model-backed runs at this checkpoint; it is reported separately from the successful run measurements above.
 
-GPU utilization was not sampled during these runs. The concurrency harness reports CUDA allocated/reserved memory and process CPU utilization; add a GPU-utilization-capable monitor in the target deployment environment before using the measurements for capacity planning.
+GPU utilization was not sampled during these runs. The concurrency harness can now sample CUDA device 0 with `nvidia-smi` when available, in addition to CUDA allocated/reserved memory and process CPU utilization. Rerun it in an allowed CUDA environment before using the measurements for capacity planning.
 
 A larger curated panorama suite (for example, 20–50 stratified scenes) is useful for detecting robustness regressions, and 200–300 scenes can support stronger coverage if the set is maintained. Those images alone still do not produce accuracy scores without reference geometry. A large new image collection is not required to finish this engineering audit; a smaller licensed, stratified set and a ground-truth subset would be a more useful next evaluation milestone.

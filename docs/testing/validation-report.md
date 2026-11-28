@@ -221,7 +221,7 @@ A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initializ
 
 The full backend, frontend, and EXIF suite passed after the quality report and bounded-concurrency harness changes: **792 passed, 1 existing Starlette `TestClient` deprecation warning** in 71.31 seconds. Backend application code was unchanged in this checkpoint; the run covers the complete existing regression suite.
 
-`backend/tests/profile_concurrency.py` compiles and now reports worker configuration, request geometry and wall-consistency fields, exact decompressed depth-array hashes, and generated output growth. Its prior successful two-request CUDA and CPU-forced measurements are recorded in the quality report. GPU utilization is not currently sampled. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
+`backend/tests/profile_concurrency.py` compiles and now reports worker configuration, request geometry and wall-consistency fields, exact decompressed depth-array hashes, generated output growth, and optional CUDA device 0 utilization samples via `nvidia-smi`. No GPU utilization samples were captured in the existing runs. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
 
 ## Cancellation-cleanup checkpoint — 2026-11-28
 
@@ -234,3 +234,5 @@ The subsequent full backend, frontend, and EXIF regression run passed: **793 pas
 Added a single-flight LRU wrapper for YOLO and Depth Anything V2 model loading and serialized use of the shared YOLO model around lazy predictor setup/invocation. Deterministic tests cover simultaneous cold cache misses and concurrent YOLO callers: **2 passed**. `compileall` also passed.
 
 The last complete suite result (793 passed, 1 existing warning) predates this lock change. A fresh focused invocation that also collected torch-dependent device/inference tests failed during collection because Windows Application Control blocked `c10_cuda.dll` and `torch.dll`. The two non-PyTorch lock tests passed separately. No security policy workaround was attempted.
+
+The user confirmed generated images and artifacts should be retained indefinitely with operator-managed cleanup. The README now documents this behavior; no automatic deletion mechanism was introduced.
