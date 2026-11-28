@@ -211,6 +211,8 @@ The run does not establish reconstruction accuracy because the fixed `jado.jpg` 
 
 On 2026-11-27, an isolated two-request concurrent CUDA run on `jado.jpg` returned HTTP 200 for both requests. Batch wall time was 14.914 seconds; per-request times were 13.285 and 14.540 seconds. Process RSS rose from 1,717 MiB to a sampled peak of 2,453 MiB (+736 MiB), CUDA peaked at 785 MiB allocated / 900 MiB reserved, and diagnostic NPY arrays were byte-identical across the concurrent outputs. This is a bounded two-request observation, not a capacity limit or production load guarantee.
 
+The isolated CUDA output root contained 420,741,444 bytes across the warm-up and two measured analyses (123 files). The run used six face workers on a 20-logical-CPU host; sampled process CPU peaked at 705.6%. The separate CPU-only output root contained 280,467,206 bytes across warm-up and one measured analysis (82 files); process CPU peaked at 1,030.6%. GPU utilization was not sampled, so this evidence is not sufficient for capacity planning.
+
 A separate CPU-forced run returned HTTP 200 after a 59.087-second warm-up and a 47.287-second request. Sampled RSS rose from 1,998 MiB to 2,832 MiB (+835 MiB); repeat outputs on CPU were byte-identical. CPU and CUDA raw depth differed by at most 0.00602 m and constrained depth by at most 0.00228 m on this fixture. See `docs/testing/reconstruction-quality-report.md` for method and limits.
 
 A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initialization because Windows Application Control blocked its native extension. Docker Desktop's daemon was also unavailable. These are environment execution limits; no policy bypass or Docker restart was attempted. CUDA inference in Docker remains unverified.
@@ -219,7 +221,7 @@ A fresh model-backed attempt on 2026-11-28 failed during `torchvision` initializ
 
 The full backend, frontend, and EXIF suite passed after the quality report and bounded-concurrency harness changes: **792 passed, 1 existing Starlette `TestClient` deprecation warning** in 71.31 seconds. Backend application code was unchanged in this checkpoint; the run covers the complete existing regression suite.
 
-`backend/tests/profile_concurrency.py` compiles and now reports per-request geometry and wall-consistency fields, plus exact decompressed depth-array hashes for concurrent outputs. Its prior successful two-request CUDA and CPU-forced measurements are recorded in the quality report. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
+`backend/tests/profile_concurrency.py` compiles and now reports worker configuration, request geometry and wall-consistency fields, exact decompressed depth-array hashes, and generated output growth. Its prior successful two-request CUDA and CPU-forced measurements are recorded in the quality report. GPU utilization is not currently sampled. A fresh end-to-end execution on this date was blocked before model inference because Windows Application Control denied loading the torchvision native extension. Docker Compose configuration parses, but Docker execution and container GPU behavior are unavailable while the daemon is stopped.
 
 ## Cancellation-cleanup checkpoint — 2026-11-28
 

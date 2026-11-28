@@ -43,6 +43,7 @@ def main() -> None:
     from app.core.config import DATA_ROOT, OUTPUTS_3D_DIR
     from app.main import app
     from app.vision.device import describe
+    from app.vision.parallel import _worker_count
 
     process = psutil.Process()
     stop_sampling = threading.Event()
@@ -92,6 +93,7 @@ def main() -> None:
     print(
         f"fixture={IMAGE.name} dimensions={dimensions} input_bytes={len(payload)} "
         f"room_height_m={ROOM_HEIGHT} device={describe()} concurrency={CONCURRENCY} "
+        f"face_workers={_worker_count()} logical_cpus={os.cpu_count()} "
         f"data_root={DATA_ROOT}"
     )
     warmup = request(payload, 0)
@@ -99,6 +101,11 @@ def main() -> None:
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
+    output_bytes_before = sum(
+        path.stat().st_size
+        for path in OUTPUTS_3D_DIR.rglob("*")
+        if path.is_file()
+    )
     rss_samples.append(process.memory_info().rss)
     sampler = threading.Thread(target=sample, name="depthroom-resource-sampler", daemon=True)
     sampler.start()
@@ -113,6 +120,15 @@ def main() -> None:
         sampler.join(timeout=2)
 
     print(f"concurrent batch wall={batch_elapsed:.3f}s")
+    output_bytes_after = sum(
+        path.stat().st_size
+        for path in OUTPUTS_3D_DIR.rglob("*")
+        if path.is_file()
+    )
+    print(
+        f"generated output growth={output_bytes_after - output_bytes_before} bytes "
+        f"across {len(results)} request(s)"
+    )
     for index, (status, elapsed, body, response_bytes, _) in enumerate(results, start=1):
         layout = body["room_layout_diagnostics"]
         candidates = layout["wall_plane_diagnostics"]["candidate_walls"]
