@@ -231,7 +231,7 @@ The subsequent full backend, frontend, and EXIF regression run passed: **793 pas
 
 ## Single-flight initialization checkpoint — 2026-11-28
 
-Added a single-flight LRU wrapper for YOLO and Depth Anything V2 model loading and serialized use of the shared YOLO model around lazy predictor setup/invocation. Deterministic tests cover simultaneous cold cache misses and concurrent YOLO callers: **2 passed**. `compileall` also passed.
+Added a single-flight LRU wrapper for YOLO and Depth Anything V2 model loading and serialized use of the shared YOLO model around lazy predictor setup/invocation. Deterministic tests cover simultaneous cold cache misses, the actual YOLO loader, and concurrent YOLO callers: **3 passed**. `compileall` also passed.
 
 The last complete suite result (793 passed, 1 existing warning) predates this lock change. A fresh focused invocation that also collected torch-dependent device/inference tests failed during collection because Windows Application Control blocked `c10_cuda.dll` and `torch.dll`. The two non-PyTorch lock tests passed separately. No security policy workaround was attempted.
 

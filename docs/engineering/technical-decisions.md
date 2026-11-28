@@ -223,4 +223,4 @@ Wrap the expensive YOLO and Depth Anything V2 model caches with a single-flight 
 
 ### Verification
 
-`backend/tests/test_model_cache.py` and `backend/tests/test_yolo_threading.py` passed: **2 passed**. `compileall` passed. The last full backend/frontend/EXIF run was **793 passed** before this change; the current host cannot collect the torch-dependent tests because application control blocks PyTorch native DLLs.
+`backend/tests/test_model_cache.py` and `backend/tests/test_yolo_threading.py` passed: **3 passed**. `compileall` passed. The last full backend/frontend/EXIF run was **793 passed** before this change; the current host cannot collect the torch-dependent tests because application control blocks PyTorch native DLLs.
