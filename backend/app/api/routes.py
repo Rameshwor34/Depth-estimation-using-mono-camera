@@ -270,6 +270,7 @@ async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionRe
 async def analyze_panorama(
     file: UploadFile = File(...),
     room_height_m: float = Form(2.6, ge=2.0, le=5.0),
+    scene_mode: str = Form("room"),
 ) -> PanoramaAnalysisResult:
     """Project a panorama, then run object detection and metric depth per view."""
     created_artifacts: list[Path] = []
@@ -328,6 +329,7 @@ async def analyze_panorama(
             depth_maps,
             detections_by_direction,
             mesh_stride=mesh_stride,
+            scene_mode=scene_mode,
         )
         room_layout_diagnostics.update(reconstruction["diagnostics"])
         points, colors, triangles, welded_count = reconstruction["mesh"]
