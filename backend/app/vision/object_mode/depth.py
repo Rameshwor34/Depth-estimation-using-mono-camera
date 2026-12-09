@@ -1,0 +1,1 @@
+"""Object-centric depth normalization."""
