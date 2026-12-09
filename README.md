@@ -1,12 +1,12 @@
-﻿# DepthRoom — Monocular Panorama Reconstruction
+# DepthRoom � Monocular Panorama Reconstruction
 
-DepthRoom is a monocular 360° panorama reconstruction system that transforms a single equirectangular image into six perspective views, estimates metric depth, detects objects, and reconstructs room geometry as downloadable 3D point clouds and surface meshes.
+DepthRoom is a monocular 360� panorama reconstruction system that transforms a single equirectangular image into six perspective views, estimates metric depth, detects objects, and reconstructs room geometry as downloadable 3D point clouds and surface meshes.
 
 The system combines room-layout constraints, geometric plane estimation, occlusion-aware background reconstruction, depth-edge filtering, and mesh-seam welding to produce structured 3D outputs from panoramic imagery.
 
 ## Features
 
-- **360° panorama projection:** Converts an equirectangular panorama into six perspective views: front, right, back, left, up, and down.
+- **360� panorama projection:** Converts an equirectangular panorama into six perspective views: front, right, back, left, up, and down.
 - **Object detection:** Uses YOLO to identify objects in each projected view.
 - **Metric depth estimation:** Uses Depth Anything V2 to estimate depth maps for the six views.
 - **Room-layout constraints:** Applies robust far-depth outlier handling, cross-face depth-scale reconciliation, and a room-height prior.
@@ -25,7 +25,7 @@ The system estimates geometry from image data. Reconstruction quality depends on
 
 ```mermaid
 flowchart TD
-    U[User / 360° Panorama] --> F[Streamlit Frontend]
+    U[User / 360� Panorama] --> F[Streamlit Frontend]
     F --> API[FastAPI Backend]
 
     API --> P[Panorama Projection]
@@ -92,52 +92,52 @@ The room-height parameter is a scale prior used by the room-layout pipeline. It 
 
 ```text
 .
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── routes.py
-│   │   ├── core/
-│   │   │   ├── config.py
-│   │   │   └── ...
-│   │   ├── models/
-│   │   │   └── schemas.py
-│   │   ├── vision/
-│   │   │   ├── depth_anything_v2.py
-│   │   │   ├── layered_depth.py
-│   │   │   ├── panorama.py
-│   │   │   ├── panorama_projection.py
-│   │   │   ├── pointcloud.py
-│   │   │   ├── reconstruction.py
-│   │   │   ├── reconstruction_diagnostics.py
-│   │   │   ├── room_layout.py
-│   │   │   ├── room_shell.py
-│   │   │   ├── fusion.py
-│   │   │   └── yolo.py
-│   │   ├── main.py
-│   │   └── ...
-│   ├── tests/
-│   ├── scripts/
-│   ├── vendor/
-│   ├── weights/
-│   └── data/
-├── frontend/
-│   ├── app.py
-│   └── tests/
-├── EXIF pipeline/
-│   ├── src/
-│   └── tests/
-├── docs/
-│   ├── engineering/
-│   │   ├── optimization-log.md
-│   │   └── technical-decisions.md
-│   └── testing/
-│       ├── test-strategy.md
-│       └── validation-report.md
-├── Dockerfile
-├── docker-compose.yml
-├── docker-compose.gpu.yml
-├── requirements.txt
-└── README.md
++-- backend/
+�   +-- app/
+�   �   +-- api/
+�   �   �   +-- routes.py
+�   �   +-- core/
+�   �   �   +-- config.py
+�   �   �   +-- ...
+�   �   +-- models/
+�   �   �   +-- schemas.py
+�   �   +-- vision/
+�   �   �   +-- depth_anything_v2.py
+�   �   �   +-- layered_depth.py
+�   �   �   +-- panorama.py
+�   �   �   +-- panorama_projection.py
+�   �   �   +-- pointcloud.py
+�   �   �   +-- reconstruction.py
+�   �   �   +-- reconstruction_diagnostics.py
+�   �   �   +-- room_layout.py
+�   �   �   +-- room_shell.py
+�   �   �   +-- fusion.py
+�   �   �   +-- yolo.py
+�   �   +-- main.py
+�   �   +-- ...
+�   +-- tests/
+�   +-- scripts/
+�   +-- vendor/
+�   +-- weights/
+�   +-- data/
++-- frontend/
+�   +-- app.py
+�   +-- tests/
++-- EXIF pipeline/
+�   +-- src/
+�   +-- tests/
++-- docs/
+�   +-- engineering/
+�   �   +-- optimization-log.md
+�   �   +-- technical-decisions.md
+�   +-- testing/
+�       +-- test-strategy.md
+�       +-- validation-report.md
++-- Dockerfile
++-- docker-compose.yml
++-- docker-compose.gpu.yml
++-- requirements.txt
++-- README.md
 ```
 
 Some directories, particularly `backend/data/`, may be created at runtime. Model checkpoints are local assets and should not be committed unless explicitly intended.
@@ -156,10 +156,10 @@ Place the required model weights at:
 
 ```text
 backend/weights/
-├── yolo/
-│   └── yolov8n.pt
-└── depth_anything_v2/
-    └── depth_anything_v2_metric_hypersim_vitb.pth
++-- yolo/
+�   +-- yolov8n.pt
++-- depth_anything_v2/
+    +-- depth_anything_v2_metric_hypersim_vitb.pth
 ```
 
 The Depth Anything V2 model implementation is included under:
@@ -266,7 +266,7 @@ Multipart form parameters:
 | Parameter | Type | Default | Constraints |
 |---|---|---|---|
 | `file` | JPEG/PNG upload | Required | Must be a supported image |
-| `room_height_m` | Float | `2.6` | 2.0–5.0 metres |
+| `room_height_m` | Float | `2.6` | 2.0�5.0 metres |
 
 The response includes:
 
@@ -383,13 +383,17 @@ See the engineering and testing documentation for detailed validation evidence a
 
 The repository includes engineering and testing records:
 
-- `docs/engineering/optimization-log.md` — engineering changes, optimization work, and measured validation results.
-- `docs/engineering/technical-decisions.md` — implementation decisions and engineering trade-offs.
-- `docs/testing/test-strategy.md` — test organization and coverage strategy.
-- `docs/testing/validation-report.md` — recorded validation evidence and limitations.
+- `docs/engineering/optimization-log.md` � engineering changes, optimization work, and measured validation results.
+- `docs/engineering/technical-decisions.md` � implementation decisions and engineering trade-offs.
+- `docs/testing/test-strategy.md` � test organization and coverage strategy.
+- `docs/testing/validation-report.md` � recorded validation evidence and limitations.
 
 These documents provide additional context on the development and verification of the reconstruction system.
 
 ---
 
 Developed as part of the **Fusemachines AI Fellowship '26**.
+
+## Scene modes
+Use scene_mode=room|object|open_scene in the API.
+
