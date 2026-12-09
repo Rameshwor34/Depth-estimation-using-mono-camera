@@ -1,1 +1,2 @@
-def test_edge_placeholder():\n    assert True\n
+def test_edge_placeholder():
+    assert True

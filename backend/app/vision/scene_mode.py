@@ -19,11 +19,9 @@ def normalize_scene_mode(value: object) -> SceneMode:
         if text == mode.value:
             return mode
     raise ValueError(f"Unknown scene_mode: {value!r}")
-'
 
 def fallback_mode(room_confidence: float, threshold: float = 0.5) -> SceneMode:
     """Return object mode when room layout confidence is below threshold."""
     if room_confidence < threshold:
         return SceneMode.OBJECT
     return SceneMode.ROOM
-'
