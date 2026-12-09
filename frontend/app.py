@@ -210,12 +210,12 @@ div[data-testid="stSlider"] [data-baseweb="slider"] > div:nth-child(2) {
 """
 
 
-def run_panorama_analysis(uploaded_file: Any, room_height_m: float) -> dict[str, Any]:
+def run_panorama_analysis(uploaded_file: Any, room_height_m: float, scene_mode: str = "room") -> dict[str, Any]:
     """Request six projected views with real YOLO and metric-depth outputs."""
     try:
         response = requests.post(
             PANORAMA_ANALYZE_URL,
-            data={"room_height_m": room_height_m},
+            data={"room_height_m": room_height_m, "scene_mode": scene_mode},
             files={
                 "file": (
                     uploaded_file.name,
@@ -288,10 +288,10 @@ def render_detection_text(detections: list[dict[str, Any]]) -> None:
     st.markdown(f'<div class="panel-caption">{labels}</div>', unsafe_allow_html=True)
 
 
-def run_analysis_with_spinner(uploaded_file: Any, room_height_m: float) -> dict[str, Any]:
+def run_analysis_with_spinner(uploaded_file: Any, room_height_m: float, scene_mode: str = "room") -> dict[str, Any]:
     """Show an honest wait state while the backend performs inference."""
     with st.spinner("Waiting for the backend to analyze the panorama…"):
-        return run_panorama_analysis(uploaded_file, room_height_m)
+        return run_panorama_analysis(uploaded_file, room_height_m, scene_mode)
 
 
 def create_reconstructed_point_cloud(
@@ -509,7 +509,7 @@ if (
     st.session_state.original = Image.open(io.BytesIO(uploaded_bytes)).convert("RGB")
     st.session_state.uploaded_signature = upload_signature
     st.session_state.uploaded_room_height_m = room_height_m
-    st.session_state.result = run_analysis_with_spinner(upload, room_height_m)
+    st.session_state.result = run_analysis_with_spinner(upload, room_height_m, st.session_state.get("scene_mode", "room"))
 
 result = st.session_state.result
 if result.get("error"):
@@ -735,3 +735,7 @@ if result.get("projected_faces"):
                 )
 if result.get("surface_mesh_triangles"):
     st.caption("The displayed surface is depth-derived and is not a watertight solid.")
+
+
+
+
