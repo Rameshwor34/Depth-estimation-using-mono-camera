@@ -8,10 +8,14 @@ import re
 import shutil
 import warnings
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Concatenate, ParamSpec, TypeVar
 from uuid import uuid4
 
 import cv2
+from anyio import CapacityLimiter
+from anyio.lowlevel import RunVar
 import numpy as np
 from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -48,12 +52,41 @@ from app.vision.room_layout import (
     constrain_depth_maps_to_room,
     diagnose_vertical_wall_planes,
 )
+from app.vision.scene_mode import SceneMode, normalize_scene_mode
 from app.vision.yolo import detect_image
 
 router = APIRouter(prefix="/api", tags=["analysis"])
 logger = logging.getLogger(__name__)
 _DIAGNOSTICS_ID = re.compile(r"^[0-9a-f]{32}$")
 _FACE_ORDER = ("front", "right", "back", "left", "up", "down")
+
+
+# One image pipeline per event loop keeps model and reconstruction memory bounded.
+# Queued requests have not yet copied their spooled uploads into memory.
+_image_pipeline_limiter: RunVar[CapacityLimiter | None] = RunVar(
+    "image_pipeline_limiter", default=None
+)
+_P = ParamSpec("_P")
+_Result = TypeVar("_Result")
+
+
+async def _run_image_pipeline(
+    process: Callable[Concatenate[bytes, str, str | None, _P], _Result],
+    file: UploadFile,
+    default_filename: str,
+    *args: _P.args,
+    **kwargs: _P.kwargs,
+) -> _Result:
+    limiter = _image_pipeline_limiter.get()
+    if limiter is None:
+        limiter = CapacityLimiter(1)
+        _image_pipeline_limiter.set(limiter)
+    async with limiter:
+        data = await _read_upload(file)
+        filename = Path(file.filename or default_filename).name
+        return await run_in_threadpool(
+            process, data, filename, file.content_type, *args, **kwargs
+        )
 
 
 def _write_depth_diagnostics_archive(
@@ -227,25 +260,7 @@ def _decode_uploaded_image(data: bytes, content_type: str | None) -> Image.Image
 async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionResult:
     """Convert an equirectangular upload into six perspective JPEG views."""
     try:
-        data = await _read_upload(file)
-        filename = Path(file.filename or "panorama.jpg").name
-        image = _decode_uploaded_image(data, file.content_type)
-        views = project_equirectangular(image)
-
-        faces = []
-        for direction, view in views.items():
-            encoded_view = io.BytesIO()
-            view.save(encoded_view, format="JPEG", quality=90)
-            faces.append(
-                ProjectedFace(
-                    direction=direction,
-                    filename=f"{Path(filename).stem}_{direction}.jpg",
-                    width=view.width,
-                    height=view.height,
-                    image_base64=base64.b64encode(encoded_view.getvalue()).decode("ascii"),
-                )
-            )
-        return PanoramaProjectionResult(filename=filename, faces=faces)
+        return await _run_image_pipeline(_project_panorama, file, "panorama.jpg")
     except InvalidUploadError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
@@ -266,6 +281,28 @@ async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionRe
         ) from exc
 
 
+def _project_panorama(
+    data: bytes, filename: str, content_type: str | None
+) -> PanoramaProjectionResult:
+    image = _decode_uploaded_image(data, content_type)
+    views = project_equirectangular(image)
+
+    faces = []
+    for direction, view in views.items():
+        encoded_view = io.BytesIO()
+        view.save(encoded_view, format="JPEG", quality=90)
+        faces.append(
+            ProjectedFace(
+                direction=direction,
+                filename=f"{Path(filename).stem}_{direction}.jpg",
+                width=view.width,
+                height=view.height,
+                image_base64=base64.b64encode(encoded_view.getvalue()).decode("ascii"),
+            )
+        )
+    return PanoramaProjectionResult(filename=filename, faces=faces)
+
+
 @router.post("/panorama/analyze", response_model=PanoramaAnalysisResult)
 async def analyze_panorama(
     file: UploadFile = File(...),
@@ -273,17 +310,43 @@ async def analyze_panorama(
     scene_mode: str = Form("room"),
 ) -> PanoramaAnalysisResult:
     """Project a panorama, then run object detection and metric depth per view."""
+    try:
+        mode = normalize_scene_mode(scene_mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    try:
+        return await _run_image_pipeline(
+            _analyze_panorama, file, "panorama.jpg", room_height_m, mode
+        )
+    except HTTPException:
+        raise
+    except InvalidUploadError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Panorama analysis failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Panorama analysis failed.",
+        ) from exc
+
+
+def _analyze_panorama(
+    data: bytes,
+    filename: str,
+    content_type: str | None,
+    room_height_m: float,
+    scene_mode: SceneMode,
+) -> PanoramaAnalysisResult:
     created_artifacts: list[Path] = []
     diagnostic_parent: Path | None = None
     diagnostic_parent_preexisting = False
     completed = False
     try:
-        data = await _read_upload(file)
-        filename = Path(file.filename or "panorama.jpg").name
-        image = _decode_uploaded_image(data, file.content_type)
+        image = _decode_uploaded_image(data, content_type)
         panorama_width = image.width
         views = project_equirectangular(image)
-        faces, depth_maps = await run_in_threadpool(_analyze_views, views)
+        faces, depth_maps = _analyze_views(views)
         raw_depth_maps = {
             direction: depth.copy() for direction, depth in depth_maps.items()
         }
@@ -391,17 +454,6 @@ async def analyze_panorama(
         )
         completed = True
         return result
-    except HTTPException:
-        raise
-    except InvalidUploadError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        logger.exception("Panorama analysis failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Panorama analysis failed.",
-        ) from exc
-
     finally:
         if not completed:
             for artifact_path in reversed(created_artifacts):
@@ -450,17 +502,31 @@ def download_depth_diagnostics(artifact_id: str) -> FileResponse:
         filename="depth_diagnostics.zip",
     )
 
+
 @router.post("/analyze", response_model=DetectionResult)
 async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
     """Save an uploaded image, run YOLO, and return annotated detections."""
+    try:
+        return await _run_image_pipeline(_analyze_image, file, "image.jpg")
+    except HTTPException:
+        raise
+    except InvalidUploadError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("YOLO processing failed")
+        raise HTTPException(
+            status_code=500,
+            detail="YOLO processing failed.",
+        ) from exc
+
+
+def _analyze_image(data: bytes, filename: str, content_type: str | None) -> DetectionResult:
     created_upload_path: Path | None = None
     temporary_output_path: Path | None = None
     completed = False
 
     try:
-        data = await _read_upload(file)
-        filename = Path(file.filename or "image.jpg").name
-        image = _decode_uploaded_image(data, file.content_type)
+        image = _decode_uploaded_image(data, content_type)
         image_base64, detections = detect_image(image)
         result = DetectionResult(
             filename=filename,
@@ -482,16 +548,6 @@ async def analyze_image(file: UploadFile = File(...)) -> DetectionResult:
         temporary_output_path = None
         completed = True
         return result
-    except HTTPException:
-        raise
-    except InvalidUploadError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        logger.exception("YOLO processing failed")
-        raise HTTPException(
-            status_code=500,
-            detail="YOLO processing failed.",
-        ) from exc
     finally:
         if not completed:
             for artifact_path in (temporary_output_path, created_upload_path):

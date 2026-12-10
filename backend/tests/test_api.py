@@ -6,7 +6,9 @@ from io import BytesIO
 import json
 import zipfile
 from pathlib import Path
+from threading import Event
 
+import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -55,6 +57,62 @@ def test_health() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_health_stays_responsive_during_reconstruction(monkeypatch, tmp_path) -> None:
+    release = Event()
+    monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    monkeypatch.setattr(routes, "project_equirectangular", lambda image: {"front": image})
+    monkeypatch.setattr(routes, "_analyze_views", lambda views: ([], {}))
+    monkeypatch.setattr(
+        routes, "constrain_depth_maps_to_room",
+        lambda depths, **kwargs: (depths, {"vertical_depth_scale_factors": {}}),
+    )
+    monkeypatch.setattr(routes, "save_face_diagnostics", lambda *args, **kwargs: {})
+    monkeypatch.setattr(routes, "diagnose_vertical_wall_planes", lambda *args: {})
+
+    async def exercise():
+        loop = asyncio.get_running_loop()
+        entered = asyncio.Event()
+
+        def slow_reconstruction(*args, **kwargs):
+            loop.call_soon_threadsafe(entered.set)
+            release.wait(timeout=5)
+            raise RuntimeError("Stop after exercising reconstruction scheduling")
+
+        monkeypatch.setattr(routes, "reconstruct_room_surfaces", slow_reconstruction)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as async_client:
+            analysis = asyncio.create_task(async_client.post(
+                "/api/panorama/analyze",
+                files={"file": ("panorama.png", _image_bytes(), "image/png")},
+            ))
+            try:
+                await asyncio.wait_for(entered.wait(), timeout=2)
+                health = await asyncio.wait_for(async_client.get("/health"), timeout=2)
+                assert health.status_code == 200
+                assert not analysis.done(), "Health must finish before reconstruction"
+            finally:
+                release.set()
+                result = await analysis
+            assert result.status_code == 500
+
+    asyncio.run(exercise())
+
+
+def test_invalid_scene_mode_is_rejected_before_reading_upload(monkeypatch) -> None:
+    async def unexpected_read(file):
+        pytest.fail("Invalid scene modes must be rejected before reading the upload")
+
+    monkeypatch.setattr(routes, "_read_upload", unexpected_read)
+    response = client.post(
+        "/api/panorama/analyze",
+        files={"file": ("panorama.png", _image_bytes(), "image/png")},
+        data={"scene_mode": "invalid"},
+    )
+    assert response.status_code == 422
+    assert "scene_mode" in response.json()["detail"]
 
 
 def test_analyze_returns_annotated_image_and_detections(monkeypatch, tmp_path) -> None:
