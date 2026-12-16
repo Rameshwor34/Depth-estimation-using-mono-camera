@@ -1,0 +1,58 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 8192,
+    "height": 4096,
+    "pixels_per_degree": 22.755555555555556,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 322,
+      "tilt_deg": 0.27667122588921933,
+      "vertical": [
+        0.002788098971563379,
+        0.9999883412528286,
+        0.003942570549873126
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [],
+  "depth": {
+    "mode": "cube"
+  },
+  "mesh": {
+    "rings": 768,
+    "equator_segments": 1536,
+    "vertices": 751760,
+    "triangles": 1496585,
+    "kept_triangles": 1453555,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 43030,
+      "jump_only": 0,
+      "grazing_only": 44461
+    }
+  },
+  "texture": {
+    "tiles": 15,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "fallback_triangles": 721,
+    "fallback_fraction": 0.0004960252622019807
+  },
+  "glb": "church_meeting_room_phaseC_high.glb",
+  "glb_mb": 55.53,
+  "ceiling_y_m": 4.379170894622803,
+  "floor_y_m": -2.6613152027130127,
+  "timings_s": {
+    "input": 0.597,
+    "depth": 1.671,
+    "mesh": 5.374,
+    "texture": 2.909,
+    "export": 0.722
+  },
+  "total_s": 11.3,
+  "peak_vram_gb": 0.74
+}
