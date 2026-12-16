@@ -1,0 +1,17 @@
+START Wed 12/16/2026 12:44:44.71 
+torch still 2.14.1+cu132 True
+xFormers not available
+xFormers not available
+church_meeting_room:moge2+dap+3 {"seconds": 70.4, "peak_vram_gb": 3.2, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}, "edge_agreement": 0.9267589714608646, "affine_iters": 0.015410264659979364, "range_m_p5_p95": [1.227766752243042, 4.525193691253662]}
+xFormers not available
+xFormers not available
+church_meeting_room:dav2+dap+3 {"seconds": 48.6, "peak_vram_gb": 3.59, "consistency": {"median": 0.008428157652386914, "p95": 0.07531900102105592, "samples": 1153503}, "edge_agreement": 0.9089855891494772, "affine_iters": 0.036834848791346346, "range_m_p5_p95": [1.3584332466125488, 4.438520431518555]}
+carpentry_shop_01:moge2+dap+3 {"seconds": 51.4, "peak_vram_gb": 3.59, "consistency": {"median": 0.006253585191424271, "p95": 0.053726736906560324, "samples": 1152314}, "edge_agreement": 0.940265611754733, "affine_iters": 0.013987967529088865, "range_m_p5_p95": [1.5197083950042725, 6.755465507507324]}
+carpentry_shop_01:dav2+dap+3 {"seconds": 48.1, "peak_vram_gb": 3.59, "consistency": {"median": 0.006197380599598623, "p95": 0.09267578287543254, "samples": 1153870}, "edge_agreement": 0.9284826222096637, "affine_iters": 0.03076732400854772, "range_m_p5_p95": [1.521487832069397, 6.783731460571289]}
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+jado:moge2+dap+3 {"seconds": 32.8, "peak_vram_gb": 3.59, "consistency": {"median": 0.023478822547149614, "p95": 1.0661605851200195, "samples": 588763}, "edge_agreement": 0.890064980179002, "affine_iters": 0.04164800403407265, "range_m_p5_p95": [1.7218071222305298, 4.096998691558838]}
+jado:dav2+dap+3 {"seconds": 29.5, "peak_vram_gb": 3.59, "consistency": {"median": 0.018860485504805624, "p95": 0.09555617141983237, "samples": 591342}, "edge_agreement": 0.8612938820548449, "affine_iters": 0.10546749479010697, "range_m_p5_p95": [1.686417818069458, 3.9282774925231934]}
+'b' is not recognized as an internal or external command,
+operable program or batch file.
+EXIT 9009 Wed 12/16/2026 12:50:13.02 

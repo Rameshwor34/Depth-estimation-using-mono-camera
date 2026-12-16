@@ -1,0 +1,13 @@
+START Wed 12/16/2026 12:16:09.89 
+moge ok C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\moge\__init__.py
+xFormers not available
+xFormers not available
+church_meeting_room:dav2 {"seconds": 39.7, "peak_vram_gb": 0.74, "consistency": {"median": 0.034874916076660156, "p95": 0.14245836436748505, "samples": 1153503}, "edge_agreement": 0.9009042102288782, "affine_iters": 0.043588975449231765, "range_m_p5_p95": [2.8687691688537598, 10.49563980102539]}
+church_meeting_room:moge2 {"error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230d4-4dc19d837cc20adc438c5d58;dd79ea2d-a614-461f-b35f-490dc51500d6)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.", "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingfa
+carpentry_shop_01:dav2 {"seconds": 31.0, "peak_vram_gb": 0.74, "consistency": {"median": 0.022268861532211304, "p95": 0.12664294242858887, "samples": 1153870}, "edge_agreement": 0.9228878214184798, "affine_iters": 0.029529851131445302, "range_m_p5_p95": [3.6943185329437256, 16.05192756652832]}
+carpentry_shop_01:moge2 {"error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230f5-312a93ac1089921b0a9681c1;10a80758-4fb7-44c6-9d46-1a2772e99a20)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.", "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingfa
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+jado:dav2 {"seconds": 15.2, "peak_vram_gb": 0.74, "consistency": {"median": 0.06518048048019409, "p95": 0.24703900516033173, "samples": 591342}, "edge_agreement": 0.8709387388123748, "affine_iters": 0.07977340564057453, "range_m_p5_p95": [6.098400592803955, 16.834247589111328]}
+jado:moge2 {"error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b223105-5019389d775320553afa13a0;851ae812-9d22-4cd8-9528-71ea6bf0aa4b)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.", "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingfa
+EXIT 0 Wed 12/16/2026 12:19:47.90 
