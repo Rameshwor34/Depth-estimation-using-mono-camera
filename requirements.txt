@@ -47,3 +47,4 @@ submitit
 torchmetrics
 scikit-learn
 mmengine
+clip @ git+https://github.com/ultralytics/CLIP.git  # YOLO-World text encoder (open-vocabulary detection)

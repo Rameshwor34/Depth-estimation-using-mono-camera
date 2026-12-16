@@ -1,0 +1,17 @@
+START Wed 12/16/2026 17:29:48.56 
+C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\torch\jit\_serialization.py:176: FutureWarning: `torch.jit.load` is deprecated. Please switch to `torch.export`.
+  warnings.warn(
+xFormers not available
+xFormers not available
+church_meeting_room high fused 168.7s 1499999 tris 74.18 MB
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+jado high fused 80.2s 1499999 tris 39.88 MB
+BUILT 0 Wed 12/16/2026 17:34:01.26 
+{"reprojection_mean": {"psnr_db": 30.23213170032315, "ssim": 0.9319402662557531}, "seam_lon180_ratio": 1.0746763599260252, "fps_1080p": 143.92839864537981, "payload_mb": 74.18, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+{"reprojection_mean": {"psnr_db": 38.28899805620636, "ssim": 0.9804884417794991}, "seam_lon180_ratio": 4.251668891855807, "fps_1080p": 143.94580863674855, "payload_mb": 39.88, "consistency": {"median": 0.01589871531603726, "p95": 0.06886855424525878, "samples": 1051654}}
+EXIT 0 Wed 12/16/2026 17:35:24.35 

@@ -124,7 +124,7 @@ def vertex_colors(uv: np.ndarray, rgb: np.ndarray) -> np.ndarray:
 def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None = None, quality: str | None = None,
              depth_mode: str | None = None, write_ply: bool = True,
              progress: Callable[[str], None] | None = None,
-             room_height_m: float | None = None) -> HifiResult:
+             room_height_m: float | None = None, objects: list[dict] | None = None) -> HifiResult:
     cfg: QualitySettings = settings(quality)
     depth_mode = depth_mode or os.getenv("DEPTHROOM_HIFI_DEPTH", "fused")
 
@@ -167,6 +167,15 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             depth_diag = {"mode": "fused", "global_prior": global_used, **res.diagnostics}
         from app.hifi.depth_models import release
         release()
+    obj_info: dict = {"objects_refined": 0, "objects_given": len(objects or [])}
+    if objects and depth_mode != "cube" and os.getenv("DEPTHROOM_HIFI_OBJECTS", "1") != "0":
+        with timer("objects"):
+            from app.hifi.depth_models import release
+            from app.hifi.objects import refine_objects
+            q, obj_info = refine_objects((1.0 / range_erp).astype(np.float64), pano.rgb, pano.coverage, model_for, objects)
+            obj_info["objects_given"] = len(objects)
+            range_erp = (1.0 / np.maximum(q, 1e-6)).astype(np.float32)
+            release()
     room = {"room_height_prior_m": room_height_m}
     if room_height_m:
         range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
@@ -198,13 +207,25 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             keep = np.ones(len(f), bool)
         mesh.positions = (mesh.positions.astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
     tex_rgb = pano.rgb
+    nadir_info: dict = {"nadir": "disabled"}
+    if os.getenv("DEPTHROOM_HIFI_NADIR", "1") != "0":
+        from app.hifi.objects import nadir_mask
+        fixed, nadir_info = nadir_mask(pano.rgb, pano.coverage)
+        if fixed is not None:
+            tex_rgb = fixed
     nodes_extra: list = []
+    bg_info: dict = {"enabled": False}
+    if os.getenv("DEPTHROOM_HIFI_BACKGROUND", "1") != "0":
+        with timer("background"):
+            bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb, mesh=mesh, keep=keep)
+            if bg_prims:
+                nodes_extra.append(GlbNode("inpainted", bg_prims, {"layer": "inpainted", "measured": False}))
     with timer("texture"):
-        prims, tex_info = textured_primitives(mesh, keep, tex_rgb, cfg.texture_tile_px)
+        prims, tex_info = textured_primitives(mesh, keep, tex_rgb, cfg.texture_tile_px, coverage=pano.coverage)
     out_dir.mkdir(parents=True, exist_ok=True)
     glb_path = out_dir / f"{name}_{cfg.name}.glb"
     with timer("export"):
-        glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True})] + nodes_extra,
+        glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True, "nadir": nadir_info.get("nadir")})] + nodes_extra,
                              extras={"quality": cfg.name, "coverage_v_fov_deg": pano.coverage.v_fov_deg})
         ply_path = None
         tris = mesh.triangles[keep].astype(np.int64)
@@ -217,11 +238,45 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     ys = mesh.positions[np.isfinite(mesh.positions).all(1), 1]
     stats = {"quality": cfg.name, "input": pano.info, "warnings": pano.warnings, "depth": depth_diag, "room": room,
              "mesh": {**mesh.stats, "kept_triangles": int(keep.sum()), "cut": cut_info}, "cleanup": clean_info,
-             "texture": tex_info, "glb": glb_info, "glb_mb": round(glb_info["bytes"] / 1e6, 2),
+             "texture": tex_info, "background": bg_info, "objects": obj_info, "nadir": nadir_info, "glb": glb_info, "glb_mb": round(glb_info["bytes"] / 1e6, 2),
              "ceiling_y_m": float(np.percentile(ys, 99)) if ys.size else None,
              "floor_y_m": float(np.percentile(ys, 1)) if ys.size else None}
     log.info("hifi done %s", json.dumps({"timings": timer.t, "triangles": int(keep.sum())}))
     return HifiResult(glb_path, ply_path, range_erp, pano, stats, timer.t, points, colors, compact)
+
+
+def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: int,
+                          push: float = 1.004, rgb: np.ndarray | None = None, mesh=None,
+                          keep: np.ndarray | None = None) -> tuple[list, dict]:
+    """Inpainted background layer behind near-side depth edges (separate, unmeasured GLB node).
+
+    Seen from the capture point it fills the strips that ``cut_discontinuities`` removes at
+    silhouettes; from other viewpoints it shows plausible background instead of a hole.
+    """
+    from app.hifi.objects import background_layer, observed_cover
+    src = pano.rgb if rgb is None else rgb
+    tw = min(4096, src.shape[1])
+    th = max(2, int(round(tw * range_erp.shape[0] / range_erp.shape[1])))
+    cover = None
+    if mesh is not None:
+        tris = mesh.triangles if keep is None else mesh.triangles[keep]
+        cover = observed_cover(mesh.uv, tris, tw, th)
+    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=tw, cover=cover)
+    info = {"enabled": True, **info}
+    if not np.isfinite(r_bg).any():
+        return [], info
+    bg = build_sphere_mesh(r_bg * push, pano.coverage)
+    finite = np.isfinite(bg.positions).all(1)
+    pole = (bg.uv[:, 1] == 0.0) | (bg.uv[:, 1] == 1.0)
+    ok_v = finite & ~pole
+    keep = ok_v[bg.triangles.astype(np.int64)].all(1)
+    info["triangles"] = int(keep.sum())
+    if not keep.any():
+        return [], info
+    bg.positions = (np.nan_to_num(bg.positions).astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
+    prims, tinfo = textured_primitives(bg, keep, tex, tile_px, name="inpainted", coverage=pano.coverage)
+    info["tiles"] = tinfo.get("tiles")
+    return prims, info
 
 
 def _has_pyfqmr() -> bool:

@@ -89,8 +89,23 @@ def refine_objects(q: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, depth_
     return out, {"objects_refined": len(done), "objects": done}
 
 
+def observed_cover(uv: np.ndarray, tris: np.ndarray, width: int, height: int) -> np.ndarray:
+    """ERP mask (height×width) of the directions the observed mesh covers, from its UVs.
+
+    Rasterised in texture space with 1/16-px precision; no triangle crosses the u seam
+    (seam vertices are duplicated), so plain polygon filling is exact up to the pole fans.
+    """
+    cover = np.zeros((height, width), np.uint8)
+    if len(tris):
+        pts = np.round(uv[tris.astype(np.int64)] * np.array([width, height]) * 16).astype(np.int32)
+        for chunk in np.array_split(pts, max(1, len(pts) // 200_000)):
+            cv2.fillPoly(cover, list(chunk), 1, lineType=cv2.LINE_8, shift=4)
+    return cover.astype(bool)
+
+
 def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge_tau: float = 0.08,
-                     reach_px: int | None = None, tex_width: int = 2048) -> tuple[np.ndarray, np.ndarray, dict]:
+                     reach_px: int | None = None, tex_width: int = 2048,
+                     cover: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """Background range behind near-side depth edges and an inpainted ERP texture.
 
     Returns (r_bg with NaN outside the layer, inpainted texture tex_width×(tex_width/2·cov), info).
@@ -105,16 +120,37 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
     near_side &= cv2.dilate(_edges(lr, edge_tau).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | \
         cv2.dilate(near_side.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
     region = cv2.morphologyEx(near_side.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+    th = max(2, int(round(tex_width * H / W)))
+    holes_geo = None
+    if cover is not None:
+        # every direction the observed mesh leaves open (cut strips, also inside objects) gets layer
+        cover = cv2.resize(cover.astype(np.uint8), (tex_width, th), interpolation=cv2.INTER_NEAREST) > 0
+        holes_geo = cv2.resize((~cover).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA) > 0
+        region |= cv2.dilate(holes_geo.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     r_bg = np.where(region, np.exp(far), np.nan).astype(np.float32)
     # texture: inpaint the foreground pixels from the background around them
-    th = max(2, int(round(tex_width * H / W)))
     tex = cv2.resize(rgb, (tex_width, th), interpolation=cv2.INTER_AREA)
     mask = cv2.resize(region.astype(np.uint8) * 255, (tex_width, th), interpolation=cv2.INTER_NEAREST)
     mask = cv2.dilate(mask, np.ones((5, 5), np.uint8))
     tex_bgr = cv2.inpaint(cv2.cvtColor(tex, cv2.COLOR_RGB2BGR), mask, 9, cv2.INPAINT_TELEA)
+    inpainted = cv2.cvtColor(tex_bgr, cv2.COLOR_BGR2RGB)
+    # From the capture point the layer is seen only through the strips cut at silhouettes, and
+    # there the true colour is the original pixel in that direction: keep original pixels on a
+    # rim of ~3 geometry cells and use the inpainted colours only in the interior hidden behind
+    # the object (what a moved viewer sees behind it).
+    k = max(3, int(round(3 * tex_width / W)))
+    core = cv2.resize(region.astype(np.uint8) * 255, (tex_width, th), interpolation=cv2.INTER_NEAREST)
+    if cover is not None:
+        # exact rule: inpainted only where the observed surface hides the layer from the capture point
+        core = (core > 0) & (cv2.erode(cover.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+    else:
+        core = cv2.erode(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1))) > 0
+    out = np.where(core[..., None], inpainted, tex)
     info = {"edge_tau": edge_tau, "reach_px": reach, "layer_pixels": int(region.sum()),
-            "layer_fraction": float(region.mean())}
-    return r_bg, cv2.cvtColor(tex_bgr, cv2.COLOR_BGR2RGB), info
+            "layer_fraction": float(region.mean()), "texture_px": [tex_width, th], "rim_px": k,
+            "inpainted_fraction": float(core.mean()),
+            "hole_pixels": int(holes_geo.sum()) if holes_geo is not None else None}
+    return r_bg, out, info
 
 
 def _edges(lr: np.ndarray, tau: float) -> np.ndarray:
@@ -166,8 +202,12 @@ def nadir_mask(rgb: np.ndarray, coverage: ErpCoverage, size: int = 512, cap_deg:
     return out, info
 
 
-def open_vocab_detect(img: np.ndarray, conf: float = 0.2):
-    """YOLO-World detections for classes the COCO detector lacks; None if unavailable."""
+def open_vocab_detect(img: np.ndarray | None = None, conf: float = 0.2):
+    """The YOLO-World model (classes the COCO detector lacks) for ``detect_faces``; None if unavailable.
+
+    ``img``/``conf`` are accepted for backward compatibility; detection itself runs in
+    ``views.sliced_detect`` so open-vocabulary boxes get the same slicing and NMS rules.
+    """
     if os.getenv("DEPTHROOM_OPEN_VOCAB", "1") == "0":
         return None
     try:

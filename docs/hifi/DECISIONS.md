@@ -52,3 +52,39 @@ Each entry: decision, why, and what would change it.
 16. **Data term of the gradient-domain merge** is the confidence-weighted blend of the aligned
     views (detail) with the global prior only filling gaps; the brief's μ(q − q_g) would pull fine
     detail towards the 1024-px global map.
+17. **Reprojection reference is anti-aliased** (eval_hifi.py `reference()`): a 1024-px 90° view
+    shows the 8K source at ~2× minification; point-sampled Lanczos aliases there, while the viewer
+    (trilinear mipmaps) area-filters. The reference is rendered at ss× resolution
+    (ss = ceil(source px/deg ÷ view px/deg), ≤ 4) and INTER_AREA-downsampled. Zoom views keep ss = 1.
+    The thresholds (≥ 32 dB, ≥ 0.95) are unchanged. Measured on church_meeting_room front: SSIM 0.83 → 0.937.
+18. **Background layer (Phase F).** `background_primitives()` meshes the far envelope behind near-side
+    depth edges (pushed back 0.4 % against z-fighting) and exports it as a separate `inpainted` GLB node
+    (`measured: false`); DEPTHROOM_HIFI_BACKGROUND=0 disables it. Correction to a first diagnosis: a
+    diagnostic script that ignored the viewer's alpha counted the cut strips as 65 % of the error, but
+    eval_hifi.py masks transparent pixels, so the strips were never scored. With a fully inpainted
+    texture the layer *lowered* PSNR (church 28.7 → 27.3 dB, jado 39.1 → 36.2 dB) because the strips
+    became scored, wrong pixels. Fix: the layer texture keeps the ORIGINAL pixels on a rim of ~3 geometry
+    cells (that is exactly what the capture point sees through a strip) and uses Telea inpainting only
+    in the interior hidden behind the object.
+19. **Polar caps use gnomonic textures.** The real cause of the weak down/up views (23.8 dB / SSIM 0.79
+    down on church): ERP UVs near the poles are stretched by 1/cos(lat), mip selection exceeds the 16×
+    anisotropy limit and the GPU blurs. Triangles beyond |lat| > 55° are textured from a straight-down /
+    straight-up gnomonic view sampled at ≥ the source's angular resolution (1965 px for 8K); the
+    downscaled whole-panorama fallback is no longer needed for full panoramas.
+20. **Viewer mip LOD bias −0.75.** Trilinear mip selection errs towards blur. Swept on church_meeting_room
+    (Phase F mesh, linear-light reference, mean of six 90° views): bias 0 → 29.8 dB, −0.5 → 31.8 dB,
+    −0.75 → 32.2 dB / 0.950, −1.0 → 31.7 dB (aliasing begins). −0.75 is the fidelity optimum; 16×
+    anisotropic filtering stays on. `#lodbias=` overrides it in the viewer URL.
+21. **Object refinement** crops (≤ 24, by confidence, 4°–80° objects) come from the same COCO + YOLO-World
+    detections the six-view panel shows; a crop is accepted only if its scale vs the fused solution is
+    within 0.33–3 and its ring residual ≤ 5 %. YOLO-World needs `clip` (ultralytics fork) — in requirements.
+22. **Background layer is visibility-driven.** The observed mesh's kept triangles are rasterised in
+    texture space (`observed_cover`); every direction it leaves open (cut strips, also *inside* objects
+    such as a table edge vs its top) gets layer geometry, textured with the ORIGINAL pixel (exact from the
+    capture point), and inpainted colour is used only where the observed surface hides the layer. This
+    replaced the fixed 3-cell rim, which left inpainted smears visible through wider strips (church
+    detail_a 23.4 dB → 32.2 dB) and black slivers at chair edges. Coverage of every view is now 100 %.
+23. **Reference area-averaging happens in linear light.** The GPU filters sRGB textures in linear space;
+    averaging gamma-encoded values darkens high-contrast texture (carpet −6 grey levels), which had been
+    scored as viewer error. Church Phase F, bias −0.5: mean 30.23 dB / 0.932 (gamma ref) → 31.82 / 0.939
+    (linear ref). Thresholds unchanged. EVAL_LODBIAS=<v> overrides the viewer bias for sweeps.

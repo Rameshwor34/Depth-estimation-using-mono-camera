@@ -1,0 +1,103 @@
+{
+  "mesh": "jado_phaseF_high.glb",
+  "panorama": "jado.jpg",
+  "seam_lon180_ratio": 4.074933687002653,
+  "reprojection": {
+    "front": {
+      "psnr_db": 34.9540752825161,
+      "ssim": 0.9744182349699885,
+      "coverage": 0.998997688293457
+    },
+    "right": {
+      "psnr_db": 40.32140151701286,
+      "ssim": 0.98645587735482,
+      "coverage": 0.9971733093261719
+    },
+    "back": {
+      "psnr_db": 35.468410633043646,
+      "ssim": 0.9807833549871634,
+      "coverage": 0.9987478256225586
+    },
+    "left": {
+      "psnr_db": 37.66670366857642,
+      "ssim": 0.9826490001117233,
+      "coverage": 0.9975824356079102
+    },
+    "up": {
+      "psnr_db": 41.731233602285194,
+      "ssim": 0.9881023422259935,
+      "coverage": 0.9971988147050653
+    },
+    "down": {
+      "psnr_db": 31.962928649259396,
+      "ssim": 0.9546342686179635,
+      "coverage": 0.9909384884565335
+    }
+  },
+  "reprojection_mean": {
+    "psnr_db": 37.0174588921156,
+    "ssim": 0.9778405130446087
+  },
+  "zoom_details": {
+    "detail_a": {
+      "psnr_db": 37.29815781967942,
+      "ssim": 0.9794800827739962,
+      "sharpness_ratio_vs_source": 1.4175410102835224
+    },
+    "detail_b": {
+      "psnr_db": 38.85169725099132,
+      "ssim": 0.9856514851916413,
+      "sharpness_ratio_vs_source": 4.365974438200861
+    },
+    "detail_c": {
+      "psnr_db": 41.795897009124666,
+      "ssim": 0.9927837911807422,
+      "sharpness_ratio_vs_source": 1.400665437433499
+    }
+  },
+  "fps_1080p": 143.94580863674847,
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "payload_mb": 39.8,
+  "mesh_health": {
+    "triangles": 1499999,
+    "vertices": 756440,
+    "connected_components": 1,
+    "components_over_1000_vertices": 1,
+    "boundary_edge_length_m": 629.8774431540455,
+    "sliver_fraction_min_angle_lt5": 0.014677343118228745,
+    "non_finite_vertices": 0
+  },
+  "planarity": {
+    "floor": {
+      "rms_m": 0.03924613327291973,
+      "points": 28544
+    },
+    "wall_0": {
+      "rms_m": 0.05513611944264256,
+      "points": 2138
+    },
+    "wall_1": {
+      "rms_m": 0.038344143880652215,
+      "points": 12276
+    }
+  },
+  "consistency": {
+    "median": 0.01589871531603726,
+    "p95": 0.06886855424525878,
+    "samples": 1051654
+  },
+  "timings_s": {
+    "input": 0.491,
+    "depth": 38.687,
+    "objects": 11.146,
+    "cleanup": 2.756,
+    "mesh": 17.578,
+    "background": 4.555,
+    "texture": 0.711,
+    "export": 0.432,
+    "detect": 1.6
+  },
+  "total_s": 77.99,
+  "peak_vram_gb": 3.26,
+  "peak_ram_gb": 5.81
+}

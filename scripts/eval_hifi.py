@@ -139,6 +139,17 @@ def planarity(ply: Path, seed: int = 0) -> dict:
     return out
 
 
+def _srgb_to_linear(img: np.ndarray) -> np.ndarray:
+    c = img.astype(np.float32) / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).astype(np.float32)
+
+
+def _linear_to_srgb(lin: np.ndarray) -> np.ndarray:
+    c = np.clip(lin, 0, 1)
+    s = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+    return np.clip(np.round(s * 255), 0, 255).astype(np.uint8)
+
+
 def wait_loaded(page, logs) -> None:
     try:
         page.wait_for_function("window.__depthroom && window.__depthroom.loaded", timeout=150_000)
@@ -174,7 +185,11 @@ def main() -> None:
             return render_view(pano, cov, view)
         big = View(view.forward, view.right, view.up, view.fov_deg, view.size * ss)
         img, obs = render_view(pano, cov, big)
-        img = cv2.resize(img, (view.size, view.size), interpolation=cv2.INTER_AREA)
+        # area-average in LINEAR light, like a lower-resolution camera (and like the GPU, which
+        # filters sRGB textures in linear space); averaging gamma-encoded values darkens
+        # high-contrast texture (carpet: -6 grey levels) and was scored as viewer error.
+        lin = cv2.resize(_srgb_to_linear(img), (view.size, view.size), interpolation=cv2.INTER_AREA)
+        img = _linear_to_srgb(lin)
         obs = cv2.resize(obs.astype(np.float32), (view.size, view.size), interpolation=cv2.INTER_AREA) > 0.999
         return img, obs
     fmt = "ply" if args.mesh.endswith(".ply") else "glb"
@@ -199,6 +214,8 @@ def main() -> None:
             page.on("pageerror", lambda e: logs.append(f"pageerror: {e}"))
             def shot(name):
                 params = {"src": f"{BASE}/api/{route}/{args.mesh}", "fmt": fmt, "shot": name, "mode": "Surface", "color": "RGB", "hide": ""}
+                if os.getenv("EVAL_LODBIAS"):   # viewer mip LOD bias sweep (default: the viewer's own)
+                    params["lodbias"] = os.environ["EVAL_LODBIAS"]
                 page.goto("about:blank"); page.goto(f"{BASE}/viewer/#{urlencode(params)}")
                 wait_loaded(page, logs)
                 page.wait_for_timeout(1500)
