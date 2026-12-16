@@ -221,7 +221,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             if bg_prims:
                 nodes_extra.append(GlbNode("inpainted", bg_prims, {"layer": "inpainted", "measured": False}))
     with timer("texture"):
-        prims, tex_info = textured_primitives(mesh, keep, tex_rgb, cfg.texture_tile_px)
+        prims, tex_info = textured_primitives(mesh, keep, tex_rgb, cfg.texture_tile_px, coverage=pano.coverage)
     out_dir.mkdir(parents=True, exist_ok=True)
     glb_path = out_dir / f"{name}_{cfg.name}.glb"
     with timer("export"):
@@ -253,7 +253,8 @@ def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: i
     silhouettes; from other viewpoints it shows plausible background instead of a hole.
     """
     from app.hifi.objects import background_layer
-    r_bg, tex, info = background_layer(range_erp, pano.rgb if rgb is None else rgb, pano.coverage)
+    src = pano.rgb if rgb is None else rgb
+    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=min(4096, src.shape[1]))
     info = {"enabled": True, **info}
     if not np.isfinite(r_bg).any():
         return [], info
@@ -266,7 +267,7 @@ def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: i
     if not keep.any():
         return [], info
     bg.positions = (np.nan_to_num(bg.positions).astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
-    prims, tinfo = textured_primitives(bg, keep, tex, min(tile_px, 2048), name="inpainted")
+    prims, tinfo = textured_primitives(bg, keep, tex, tile_px, name="inpainted", coverage=pano.coverage)
     info["tiles"] = tinfo.get("tiles")
     return prims, info
 

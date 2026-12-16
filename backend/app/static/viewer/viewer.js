@@ -180,6 +180,20 @@ function fitBounds() {
   controls.maxDistance = bounds.radius * 8;
 }
 
+// Trilinear mip selection errs towards blur (a 2x-minified 8K texture rendered ~0.5 px softer
+// than an area-filtered reference). A -0.5 LOD bias restores that detail; 16x anisotropic
+// filtering keeps it from aliasing. Override with #lodbias=<value> in the viewer URL.
+const LOD_BIAS = (() => { const v = parseFloat(new URLSearchParams(location.hash.slice(1)).get('lodbias')); return Number.isFinite(v) ? v : -0.5; })();
+function sharpenMip(material) {
+  if (!LOD_BIAS) return;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+      `#ifdef USE_MAP\n\tvec4 sampledDiffuseColor = texture( map, vMapUv, ${LOD_BIAS.toFixed(3)} );\n\tdiffuseColor *= sampledDiffuseColor;\n#endif`);
+  };
+  material.customProgramCacheKey = () => `lodbias${LOD_BIAS}`;
+  material.needsUpdate = true;
+}
+
 function adopt(object) {
   // DepthRoom's world is left-handed (+X right, +Y up, +Z forward); three.js is right-handed.
   // Mirror X once here so the scene is not shown mirrored; cameras take data coordinates (see D()).
@@ -187,7 +201,7 @@ function adopt(object) {
   root.traverse(o => {
     if (!o.isMesh) return;
     const map = o.material.map || null;
-    if (map) { map.anisotropy = maxAniso; map.colorSpace = THREE.SRGBColorSpace; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true; }
+    if (map) { map.anisotropy = maxAniso; map.colorSpace = THREE.SRGBColorSpace; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true; sharpenMip(o.material); }
     o.material.side = THREE.DoubleSide;
     sources.push({ mesh: o, map, rgbMaterial: o.material, scalar: {}, layer: (o.parent && o.parent.userData && o.parent.userData.layer) || o.userData.layer });
   });

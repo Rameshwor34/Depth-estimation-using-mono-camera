@@ -101,3 +101,30 @@ def test_tiles_cover_image_and_textured_glb(tmp_path):
     assert js["materials"][0]["extensions"] == {"KHR_materials_unlit": {}}
     assert js["samplers"][0]["minFilter"] == 9987
     assert js["nodes"][0]["extras"]["label"] == "measured"
+
+
+def test_polar_caps_get_gnomonic_textures_that_match_the_source():
+    import numpy as np
+    from app.hifi.mesh import build_sphere_mesh
+    from app.hifi.sphere import detect_coverage, erp_grid
+    from app.hifi.texture import textured_primitives
+
+    w, h = 1024, 512
+    lon, lat = erp_grid(w, h)
+    rgb = np.stack(((np.sin(3 * lon) * 100 + 128), (lat * 70 + 128), np.full_like(lon, 90)), -1).astype(np.uint8)
+    cov = detect_coverage(w, h)
+    mesh = build_sphere_mesh(np.full((128, 256), 3.0, np.float32), cov)
+    keep = np.isfinite(mesh.positions).all(1)[mesh.triangles.astype(np.int64)].all(1)
+    prims, info = textured_primitives(mesh, keep, rgb, 512, coverage=cov)
+    caps = [p for p in prims if "_cap_" in p.name]
+    assert len(caps) == 2 and "polar" not in " ".join(p.name for p in prims)
+    assert info["fallback_triangles"] == 0
+    for cap in caps:
+        assert cap.uv.min() >= 0 and cap.uv.max() <= 1
+        tex = np.asarray(cap.texture)
+        d = cap.positions / np.linalg.norm(cap.positions, axis=1, keepdims=True)
+        vlon, vlat = np.arctan2(d[:, 0], d[:, 2]), np.arcsin(np.clip(d[:, 1], -1, 1))
+        expect_g = vlat * 70 + 128
+        s = tex.shape[0]
+        got_g = tex[np.clip((cap.uv[:, 1] * s).astype(int), 0, s - 1), np.clip((cap.uv[:, 0] * s).astype(int), 0, s - 1), 1]
+        assert np.median(np.abs(got_g - expect_g)) < 4

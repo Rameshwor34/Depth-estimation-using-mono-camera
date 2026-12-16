@@ -2,10 +2,14 @@
 
 Each tile is a crop of the ORIGINAL pixels (no resampling) plus a ``gutter`` of
 neighbouring pixels on every side (wrapping in longitude), so mipmapping and
-bilinear filtering never read across a tile edge. Triangles whose UV footprint
-does not fit one tile (only the narrow polar rings, where ERP is horizontally
-oversampled by 1/cos(lat)) go to one fallback primitive textured with the whole
-panorama, downscaled to the tile limit.
+bilinear filtering never read across a tile edge.
+
+Polar caps (|lat| > 90° − ``cap_deg``) are NOT textured through ERP coordinates: there
+the ERP is stretched horizontally by 1/cos(lat), so the GPU's mip selection exceeds the
+16× anisotropy limit and blurs (the down view lost ~5 dB to this). Each cap gets its own
+gnomonic texture (a straight-down / straight-up view of the source, sampled at ≥ the
+source's angular resolution) and UVs from that projection. Triangles that still do not
+fit one tile go to a fallback primitive textured with the whole panorama, downscaled.
 """
 from __future__ import annotations
 
@@ -17,6 +21,8 @@ from PIL import Image
 
 from app.hifi.glb import Primitive
 from app.hifi.mesh import SphereMesh
+from app.hifi.projection import look_view, render_view
+from app.hifi.sphere import ErpCoverage, detect_coverage, lonlat_to_dirs
 
 Image.MAX_IMAGE_PIXELS = None
 
@@ -57,19 +63,37 @@ def make_tiles(width: int, height: int, tile_px: int, gutter: int = 8) -> list[T
 
 
 def textured_primitives(mesh: SphereMesh, keep: np.ndarray, source: np.ndarray, tile_px: int,
-                        gutter: int = 8, name: str = "observed", sharpen: float = 0.0) -> tuple[list[Primitive], dict]:
+                        gutter: int = 8, name: str = "observed", sharpen: float = 0.0,
+                        coverage: ErpCoverage | None = None, cap_deg: float = 35.0) -> tuple[list[Primitive], dict]:
     h, w = source.shape[:2]
     if sharpen > 0:
         source = _unsharp(source, sharpen)
+    cov = coverage or detect_coverage(w, h)
     tris = mesh.triangles[keep].astype(np.int64)
     uv = mesh.uv
+    prims: list[Primitive] = []
+    cap_info: dict = {}
+    if cap_deg > 0:
+        lat_v = cov.lat_top - uv[:, 1].astype(np.float64) * (cov.lat_top - cov.lat_bottom)
+        lat_t = lat_v[tris].mean(1)
+        edge = math.radians(90.0 - cap_deg)
+        in_cap = np.zeros(len(tris), bool)
+        for top in (True, False):
+            sel_t = lat_t > edge if top else lat_t < -edge
+            reaches = cov.lat_top > edge if top else cov.lat_bottom < -edge
+            if not reaches or not sel_t.any():
+                continue
+            prim, n = _cap_primitive(mesh, tris[sel_t], source, cov, top, cap_deg, tile_px, name)
+            prims.append(prim)
+            in_cap |= sel_t
+            cap_info["cap_top" if top else "cap_bottom"] = n
+        tris = tris[~in_cap]
     px = uv[tris, 0] * w
     py = uv[tris, 1] * h
     # a triangle crossing the u=1 seam cannot exist (seam vertices are duplicated)
     cx, cy = px.mean(1), py.mean(1)
     tiles = make_tiles(w, h, tile_px, gutter)
     assigned = np.full(len(tris), -1, np.int64)
-    prims: list[Primitive] = []
     for ti, tile in enumerate(tiles):
         inside = (cx >= tile.x0) & (cx < tile.x1) & (cy >= tile.y0) & (cy < tile.y1) & (assigned < 0)
         ok = inside & tile.fits(px, py)
@@ -88,9 +112,30 @@ def textured_primitives(mesh: SphereMesh, keep: np.ndarray, source: np.ndarray, 
         verts, inv = np.unique(rest.reshape(-1), return_inverse=True)
         prims.append(Primitive(mesh.positions[verts], uv[verts].astype(np.float32),
                                inv.reshape(-1, 3).astype(np.uint32), full, f"{name}_polar"))
-    info = {"tiles": len(tiles), "tile_px": tile_px, "gutter_px": gutter,
+    info = {"tiles": len(tiles), "tile_px": tile_px, "gutter_px": gutter, "cap_deg": cap_deg, **cap_info,
             "fallback_triangles": int(len(rest)), "fallback_fraction": float(len(rest) / max(1, len(tris)))}
     return prims, info
+
+
+def _cap_primitive(mesh: SphereMesh, tris: np.ndarray, source: np.ndarray, cov: ErpCoverage, top: bool,
+                   cap_deg: float, tile_px: int, name: str) -> tuple[Primitive, dict]:
+    """Gnomonic texture for one polar cap; UVs are the projection of each vertex direction."""
+    verts, inv = np.unique(tris.reshape(-1), return_inverse=True)
+    uv = mesh.uv[verts].astype(np.float64)
+    lon = (uv[:, 0] - 0.5) * 2 * math.pi
+    lat = cov.lat_top - uv[:, 1] * (cov.lat_top - cov.lat_bottom)
+    dirs = lonlat_to_dirs(lon, lat)
+    fov = 2 * cap_deg + 4.0                      # small margin so edge triangles stay inside
+    # source angular resolution, so the cap texture never undersamples it (capped at tile_px)
+    src_px_per_rad = source.shape[1] / (2 * math.pi)
+    size = int(min(tile_px, max(256, math.ceil(2 * math.tan(math.radians(fov / 2)) * src_px_per_rad))))
+    view = look_view(0.0, 90.0 if top else -90.0, fov, size)
+    img, _ = render_view(source, cov, view)
+    px, py, _front = view.project(dirs)
+    cuv = np.stack(((px + 0.5) / size, (py + 0.5) / size), 1).astype(np.float32)
+    prim = Primitive(mesh.positions[verts], cuv, inv.reshape(-1, 3).astype(np.uint32), Image.fromarray(img),
+                     f"{name}_cap_{'top' if top else 'bottom'}")
+    return prim, {"triangles": int(len(tris)), "texture_px": size, "fov_deg": fov}
 
 
 def _unsharp(src: np.ndarray, amount: float) -> np.ndarray:
