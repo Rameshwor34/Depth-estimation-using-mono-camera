@@ -39,6 +39,9 @@ class HifiResult:
     pano: PanoramaInput
     stats: dict = field(default_factory=dict)
     timings: dict = field(default_factory=dict)
+    points: np.ndarray | None = None      # compact kept vertices (world frame)
+    colors: np.ndarray | None = None      # their source colours
+    triangles: np.ndarray | None = None   # kept triangles into points
 
 
 class Timer:
@@ -84,6 +87,33 @@ def cube_range_erp(pano: PanoramaInput, depth_fn: DepthFn, erp_w: int, face: int
     return np.where(den > 0, num / np.maximum(den, 1), np.nan)
 
 
+def scale_to_room_height(range_erp: np.ndarray, pano: PanoramaInput, room_height_m: float) -> tuple[np.ndarray, dict]:
+    """One global scale so floor-to-ceiling equals the user's room-height prior (as in
+    the standard path). Floor/ceiling heights are medians of the near-vertical rays
+    (|lat| > 60°) in the gravity-levelled frame; skipped when either is not observed."""
+    from app.hifi.sphere import erp_grid, lonlat_to_dirs
+
+    H, W = range_erp.shape
+    lon, lat = erp_grid(W, H, pano.coverage)
+    pts = (lonlat_to_dirs(lon, lat) * range_erp[..., None]) @ pano.gravity_rotation.T
+    y = pts[..., 1]
+    down = (lat < -math.radians(60)) & np.isfinite(y)
+    up = (lat > math.radians(60)) & np.isfinite(y)
+    info = {"room_height_prior_m": room_height_m}
+    if down.sum() < 100 or up.sum() < 100:
+        info.update(applied=False, reason="floor or ceiling not observed")
+        return range_erp, info
+    floor, ceil = float(np.median(y[down])), float(np.median(y[up]))
+    raw = ceil - floor
+    info["raw_up_down_height_m"] = raw
+    if not 0.3 < room_height_m / max(raw, 1e-6) < 5.0:
+        info.update(applied=False, reason="implausible scale")
+        return range_erp, info
+    s = room_height_m / raw
+    info.update(applied=True, scale=s)
+    return range_erp * s, info
+
+
 def vertex_colors(uv: np.ndarray, rgb: np.ndarray) -> np.ndarray:
     h, w = rgb.shape[:2]
     x = np.clip((uv[:, 0] * w).astype(np.int64), 0, w - 1)
@@ -93,7 +123,8 @@ def vertex_colors(uv: np.ndarray, rgb: np.ndarray) -> np.ndarray:
 
 def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None = None, quality: str | None = None,
              depth_mode: str | None = None, write_ply: bool = True,
-             progress: Callable[[str], None] | None = None) -> HifiResult:
+             progress: Callable[[str], None] | None = None,
+             room_height_m: float | None = None) -> HifiResult:
     cfg: QualitySettings = settings(quality)
     depth_mode = depth_mode or os.getenv("DEPTHROOM_HIFI_DEPTH", "fused")
 
@@ -136,6 +167,9 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             depth_diag = {"mode": "fused", "global_prior": global_used, **res.diagnostics}
         from app.hifi.depth_models import release
         release()
+    room = {"room_height_prior_m": room_height_m}
+    if room_height_m:
+        range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     with timer("mesh"):
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=range_erp.shape[0], ring_width=erp_w)
         keep, cut_info = cut_discontinuities(mesh)
@@ -148,20 +182,21 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
         glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True})],
                              extras={"quality": cfg.name, "coverage_v_fov_deg": pano.coverage.v_fov_deg})
         ply_path = None
+        tris = mesh.triangles[keep].astype(np.int64)
+        used, inv = np.unique(tris.reshape(-1), return_inverse=True)
+        points, colors, compact = mesh.positions[used], vertex_colors(mesh.uv[used], pano.rgb), inv.reshape(-1, 3).astype(np.int32)
         if write_ply:
             from app.vision.pointcloud import save_mesh_ply
             ply_path = out_dir / f"{name}_{cfg.name}_mesh.ply"
-            tris = mesh.triangles[keep].astype(np.int64)
-            used, inv = np.unique(tris.reshape(-1), return_inverse=True)
-            save_mesh_ply(mesh.positions[used], vertex_colors(mesh.uv[used], pano.rgb), inv.reshape(-1, 3).astype(np.int32), ply_path)
+            save_mesh_ply(points, colors, compact, ply_path)
     ys = mesh.positions[np.isfinite(mesh.positions).all(1), 1]
-    stats = {"quality": cfg.name, "input": pano.info, "warnings": pano.warnings, "depth": depth_diag,
+    stats = {"quality": cfg.name, "input": pano.info, "warnings": pano.warnings, "depth": depth_diag, "room": room,
              "mesh": {**mesh.stats, "kept_triangles": int(keep.sum()), "cut": cut_info},
              "texture": tex_info, "glb": glb_info, "glb_mb": round(glb_info["bytes"] / 1e6, 2),
              "ceiling_y_m": float(np.percentile(ys, 99)) if ys.size else None,
              "floor_y_m": float(np.percentile(ys, 1)) if ys.size else None}
     log.info("hifi done %s", json.dumps({"timings": timer.t, "triangles": int(keep.sum())}))
-    return HifiResult(glb_path, ply_path, range_erp, pano, stats, timer.t)
+    return HifiResult(glb_path, ply_path, range_erp, pano, stats, timer.t, points, colors, compact)
 
 
 def cache_key(data: bytes, quality: str) -> str:
