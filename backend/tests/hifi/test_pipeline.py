@@ -28,3 +28,12 @@ def test_non_2_to_1_input_keeps_coverage(tmp_path):
     res = run_hifi(rgb, tmp_path, "crop", fake_depth, quality="high", depth_mode="cube", write_ply=False)
     assert abs(res.stats["input"]["v_fov_deg"] - 360 * 177 / 512) < 1e-6
     assert res.range_erp.shape[0] < res.range_erp.shape[1] / 2
+
+
+def test_run_hifi_fused_mode_reports_consistency(tmp_path):
+    rgb = np.full((256, 512, 3), 90, np.uint8)
+    res = run_hifi(rgb, tmp_path, "fused", fake_depth, quality="high", depth_mode="fused", write_ply=False)
+    depth = res.stats["depth"]
+    assert depth["mode"] == "fused" and depth["views"] == 18
+    assert depth["consistency"]["median"] is not None
+    assert np.isfinite(res.range_erp).mean() > 0.99

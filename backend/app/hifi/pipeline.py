@@ -91,30 +91,39 @@ def vertex_colors(uv: np.ndarray, rgb: np.ndarray) -> np.ndarray:
     return rgb[y, x]
 
 
-def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn, quality: str | None = None,
+def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None = None, quality: str | None = None,
              depth_mode: str | None = None, write_ply: bool = True,
              progress: Callable[[str], None] | None = None) -> HifiResult:
     cfg: QualitySettings = settings(quality)
-    depth_mode = depth_mode or os.getenv("DEPTHROOM_HIFI_DEPTH", "cube")
+    depth_mode = depth_mode or os.getenv("DEPTHROOM_HIFI_DEPTH", "fused")
+
+    def model_for(fov_deg: float) -> DepthFn:
+        # a fixed depth_fn (tests, callers) wins; otherwise the configured model, told the view FOV
+        if depth_fn is not None:
+            return depth_fn
+        from app.hifi.depth_models import get_depth_fn
+        return get_depth_fn(fov_deg)
     timer = Timer()
     with timer("input"):
         pano = prepare(rgb)
     erp_w = cfg.geometry_width
     with timer("depth"):
         if depth_mode == "cube":
-            range_erp = cube_range_erp(pano, depth_fn, erp_w)
+            range_erp = cube_range_erp(pano, model_for(90.0), erp_w)
             depth_diag = {"mode": "cube"}
         else:
             from app.hifi.fusion import fuse
 
             def global_prior() -> np.ndarray:
-                return 1.0 / cube_range_erp(pano, depth_fn, max(256, erp_w // 4))
+                return 1.0 / cube_range_erp(pano, model_for(90.0), max(256, erp_w // 4))
 
-            res = fuse(pano.rgb, pano.coverage, depth_fn, erp_w, views=cfg.tangent_views,
+            res = fuse(pano.rgb, pano.coverage, model_for(cfg.tangent_fov_deg), erp_w, views=cfg.tangent_views,
                        fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
                        rotation=pano.gravity_rotation, global_fn=global_prior, progress=progress)
             range_erp = res.range_erp
             depth_diag = {"mode": "fused", **res.diagnostics}
+        from app.hifi.depth_models import release
+        release()
     with timer("mesh"):
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=range_erp.shape[0], ring_width=erp_w)
         keep, cut_info = cut_discontinuities(mesh)

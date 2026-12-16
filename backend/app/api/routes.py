@@ -442,7 +442,7 @@ def _analyze_panorama(
                 np.asarray(image),
                 OUTPUTS_3D_DIR,
                 f"{Path(filename).stem}_{uuid4().hex[:8]}",
-                depth_fn=lambda rgb: estimate_depth(Image.fromarray(rgb)),
+                depth_fn=None,  # DEPTHROOM_DEPTH_MODEL picks the model; each view passes its FOV
                 quality=quality,
                 write_ply=False,
             )
