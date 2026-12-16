@@ -1,0 +1,1246 @@
+[
+  {
+    "metric": "face_handedness_right_x_up_dot_forward",
+    "value": {
+      "front": 1.0,
+      "right": 1.0,
+      "back": 1.0,
+      "left": 1.0,
+      "up": 1.0,
+      "down": 1.0
+    },
+    "n": 6,
+    "input_manifest": "CUBE_BASES (backend/app/hifi/projection.py)",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json"
+  },
+  {
+    "metric": "erp_cube_erp_round_trip_px_coslat_weighted",
+    "value": {
+      "width": 512,
+      "face": 256,
+      "coverage": 1.0,
+      "mean_px": 0.007047902467870916,
+      "p95_px": 0.01895359210820509,
+      "max_px": 0.14755740663643943
+    },
+    "n": 131072,
+    "input_manifest": "analytic unit-direction field 512x256",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json"
+  },
+  {
+    "metric": "BoxRoom.exact.edge_rel_disagreement",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.0003396162336558236,
+      "worst_p95": 0.00033961623365620435,
+      "worst_max": 0.008554110043551215,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic BoxRoom(lo=(-2.5, -1.5, -3.0), hi=(3.5, 1.2, 4.0)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.0,
+        "p95": 0.00033961623365597564,
+        "max": 0.003240070565736691,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.0,
+        "p95": 0.00033961623365613176,
+        "max": 0.004796474177058757,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.00033961623365544265,
+        "p95": 0.00033961623365607983,
+        "max": 0.008554110043551215,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.0003396162336556774,
+        "p95": 0.00033961623365620435,
+        "max": 0.008554110043551215,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.00033961623365562,
+        "p95": 0.00033961623365607045,
+        "max": 0.00033961623365624176,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.0003396162336556216,
+        "p95": 0.0003396162336560346,
+        "max": 0.00033961623365624176,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.00033961623365562,
+        "p95": 0.0003396162336560432,
+        "max": 0.00033961623365629776,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.0003396162336556216,
+        "p95": 0.0003396162336560346,
+        "max": 0.00033961623365624176,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.00033961623365582217,
+        "p95": 0.00033961623365618874,
+        "max": 0.00033961623365628626,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.0003396162336558236,
+        "p95": 0.0003396162336561985,
+        "max": 0.00033961623365630773,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.00033961623365582233,
+        "p95": 0.000339616233656188,
+        "max": 0.00033961623365628626,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.00033961623365581924,
+        "p95": 0.0003396162336561985,
+        "max": 0.00033961623365630773,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "BoxRoom.scaled_noisy.before_alignment",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.49970291211988893,
+      "worst_p95": 0.5114852747081191,
+      "worst_max": 0.5230047144490987,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic BoxRoom(lo=(-2.5, -1.5, -3.0), hi=(3.5, 1.2, 4.0)) face=96px seed=1 scale={'front': 1.25, 'right': 0.8, 'back': 1.1, 'left': 0.9, 'up': 1.3, 'down': 0.75} noise=0.005",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.4411393458523223,
+        "p95": 0.45711627902635177,
+        "max": 0.4722222128679539,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.3155161978809874,
+        "p95": 0.3317005441585105,
+        "max": 0.3458440030757878,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.20062171643129117,
+        "p95": 0.21472679083344373,
+        "max": 0.2247188563510348,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.326827884363136,
+        "p95": 0.3389396211057396,
+        "max": 0.3494308849805392,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.04045210007472422,
+        "p95": 0.054806320750337645,
+        "max": 0.07231491525654521,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.47713437269676673,
+        "p95": 0.4916997594278406,
+        "max": 0.5044348495155313,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.16599924153498302,
+        "p95": 0.17950381791581352,
+        "max": 0.1906940311080106,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.36379784101273505,
+        "p95": 0.3749903447627398,
+        "max": 0.3843864391804934,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.49970291211988893,
+        "p95": 0.5114852747081191,
+        "max": 0.5230047144490987,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.06387689465147015,
+        "p95": 0.07643006322288814,
+        "max": 0.09196456203680381,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.37776030178929776,
+        "p95": 0.3908724373003722,
+        "max": 0.39947677510513535,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.1802168320417571,
+        "p95": 0.19757197695159673,
+        "max": 0.20330130626205284,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "BoxRoom.scaled_noisy.after_legacy_default",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.05689304594481703,
+      "worst_p95": 0.07288606584292134,
+      "worst_max": 0.08904256531879727,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic BoxRoom(lo=(-2.5, -1.5, -3.0), hi=(3.5, 1.2, 4.0)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.007572069483306399,
+        "p95": 0.021324396859812477,
+        "max": 0.04455189398095463,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.00688557121561015,
+        "p95": 0.018681327807337497,
+        "max": 0.03292449341993327,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.006671789634898048,
+        "p95": 0.0205264329815446,
+        "max": 0.033857662044863235,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.01692244970362595,
+        "p95": 0.03425934211750972,
+        "max": 0.046367165161329355,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.03255166971644238,
+        "p95": 0.048134516695461205,
+        "max": 0.0681688340516927,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.028367110787723755,
+        "p95": 0.04377763248913855,
+        "max": 0.05852737483801356,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.011200476161426295,
+        "p95": 0.024009907291292633,
+        "max": 0.03228720163903698,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.007569767791988315,
+        "p95": 0.01960898148878033,
+        "max": 0.02752291501547697,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.04040175169291337,
+        "p95": 0.05651885138224644,
+        "max": 0.08132852829635702,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.05556082759146899,
+        "p95": 0.07288606584292134,
+        "max": 0.08904256531879727,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.05689304594481703,
+        "p95": 0.07178459640139831,
+        "max": 0.07999562295197209,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.03350387902475826,
+        "p95": 0.05555902473794147,
+        "max": 0.07245722025292867,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "BoxRoom.scaled_noisy.after_legacy_damped100_stride1",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.014094704081473761,
+      "worst_p95": 0.028345466066628335,
+      "worst_max": 0.05293703267576472,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic BoxRoom(lo=(-2.5, -1.5, -3.0), hi=(3.5, 1.2, 4.0)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.007706294877469211,
+        "p95": 0.021018292213631624,
+        "max": 0.04779324911827143,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.007540723132753311,
+        "p95": 0.018910060054873286,
+        "max": 0.03093211695527775,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.006700883161692216,
+        "p95": 0.02071349667298343,
+        "max": 0.03404404209495493,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.006292985943772169,
+        "p95": 0.02093765523469895,
+        "max": 0.03304773111962459,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.014094704081473761,
+        "p95": 0.028345466066628335,
+        "max": 0.04586539808677496,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.011735644221114814,
+        "p95": 0.027110583036408738,
+        "max": 0.04067975041598522,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.010120391208493004,
+        "p95": 0.023550014109100653,
+        "max": 0.03484044285316188,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.008742824674963366,
+        "p95": 0.019670295455185838,
+        "max": 0.029373718794039015,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.012606467801220465,
+        "p95": 0.02794254868242064,
+        "max": 0.05293703267576472,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.01108579327579564,
+        "p95": 0.023548563269957613,
+        "max": 0.03984215520137808,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.01083902615590587,
+        "p95": 0.02353210404894889,
+        "max": 0.03943742673931209,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.01005351709849372,
+        "p95": 0.024380796621460723,
+        "max": 0.03666961028435169,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "SphereRoom.exact.edge_rel_disagreement",
+    "value": {
+      "pairs": 12,
+      "worst_median": 5.5229661346630315e-05,
+      "worst_p95": 6.585801148027869e-05,
+      "worst_max": 6.599291535265583e-05,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic SphereRoom(radius=4.0, centre=(0.4, -0.2, 0.7)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 1.4608283326681157e-05,
+        "p95": 1.7615392650560452e-05,
+        "max": 1.7654486957022534e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 5.5229661346630315e-05,
+        "p95": 6.585801148027869e-05,
+        "max": 6.599291535265583e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 1.4998513625959133e-05,
+        "p95": 1.766394628232155e-05,
+        "max": 1.7697123775791205e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 5.482628644455928e-05,
+        "p95": 6.580413820015627e-05,
+        "max": 6.59472092323673e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 4.4624901364384354e-05,
+        "p95": 5.3700345165069145e-05,
+        "max": 5.381490238073273e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 2.98800970000443e-05,
+        "p95": 3.596092930987748e-05,
+        "max": 3.603844382551349e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 2.5053850977948415e-05,
+        "p95": 2.964006518776308e-05,
+        "max": 2.969677214593596e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 1.0027471405522633e-05,
+        "p95": 1.1952494226406531e-05,
+        "max": 1.1976990869374863e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 2.4502560165059768e-05,
+        "p95": 2.9551029277763918e-05,
+        "max": 2.9618370372359785e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 9.869117677933802e-06,
+        "p95": 1.1913987966787755e-05,
+        "max": 1.1941139122121453e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 4.518593314020131e-05,
+        "p95": 5.379048241238732e-05,
+        "max": 5.389556507513912e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 3.0039594792527027e-05,
+        "p95": 3.6001216902193183e-05,
+        "max": 3.607527685878837e-05,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "SphereRoom.scaled_noisy.before_alignment",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.4999712150068808,
+      "worst_p95": 0.5117522525709297,
+      "worst_max": 0.523340943049859,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic SphereRoom(radius=4.0, centre=(0.4, -0.2, 0.7)) face=96px seed=1 scale={'front': 1.25, 'right': 0.8, 'back': 1.1, 'left': 0.9, 'up': 1.3, 'down': 0.75} noise=0.005",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.4411193093551387,
+        "p95": 0.45711238039028623,
+        "max": 0.4724537933562049,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.3153612362773174,
+        "p95": 0.3317382081984801,
+        "max": 0.3459174015716061,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.20056885001482927,
+        "p95": 0.21508649661759804,
+        "max": 0.22501692953665203,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.32698965660688306,
+        "p95": 0.3392380215291153,
+        "max": 0.34203330730997444,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.04017805972820022,
+        "p95": 0.05440217065305886,
+        "max": 0.07184394396101743,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.4768385837153872,
+        "p95": 0.4914012556861771,
+        "max": 0.5041058463486916,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.16565356324567065,
+        "p95": 0.1791431048705429,
+        "max": 0.1901910273376998,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.3634963645668646,
+        "p95": 0.37464208002338856,
+        "max": 0.3840543055591601,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.4999712150068808,
+        "p95": 0.5117522525709297,
+        "max": 0.523340943049859,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.06413155017470143,
+        "p95": 0.07681607982059796,
+        "max": 0.0922934804620946,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.37816738591568644,
+        "p95": 0.3913042642237567,
+        "max": 0.39995698582072803,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.1806143134648897,
+        "p95": 0.19793066496145922,
+        "max": 0.20368321226479025,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "SphereRoom.scaled_noisy.after_legacy_default",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.009202630969705899,
+      "worst_p95": 0.023849267445299048,
+      "worst_max": 0.047828111203271066,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic SphereRoom(radius=4.0, centre=(0.4, -0.2, 0.7)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.007809189531192019,
+        "p95": 0.02122405319551641,
+        "max": 0.047828111203271066,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.00787190914729111,
+        "p95": 0.02159363280420078,
+        "max": 0.03618919328314322,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.007087228037509398,
+        "p95": 0.02065973560502687,
+        "max": 0.02856951250042145,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.006503434016735872,
+        "p95": 0.01971529015193365,
+        "max": 0.03203768420211356,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.006820965919859461,
+        "p95": 0.02190198478920837,
+        "max": 0.04047194665740868,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.009202630969705899,
+        "p95": 0.023849267445299048,
+        "max": 0.03725735116038658,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.005430384818674345,
+        "p95": 0.01696923791411562,
+        "max": 0.03156733617693517,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.005370103516497171,
+        "p95": 0.015859686793399826,
+        "max": 0.02889253678461732,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.0062731893265814895,
+        "p95": 0.018783863037520426,
+        "max": 0.04303181418611664,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.006408267097648997,
+        "p95": 0.01881872422179213,
+        "max": 0.03245979775078524,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.006175065562200649,
+        "p95": 0.01840582881973031,
+        "max": 0.028299256456518197,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.008069577320328982,
+        "p95": 0.022364228753890995,
+        "max": 0.02772954901271154,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "SphereRoom.scaled_noisy.after_legacy_damped100_stride1",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.007627197617401592,
+      "worst_p95": 0.021275180103547696,
+      "worst_max": 0.04697103341297599,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic SphereRoom(radius=4.0, centre=(0.4, -0.2, 0.7)) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.007627197617401592,
+        "p95": 0.021275180103547696,
+        "max": 0.04697103341297599,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.007402877787975392,
+        "p95": 0.01912349703257698,
+        "max": 0.03214263689032253,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.0066113430612317675,
+        "p95": 0.020019859662540766,
+        "max": 0.031334610835815194,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.006035447722061453,
+        "p95": 0.018514948001102996,
+        "max": 0.03083764292672978,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.0048654012671437005,
+        "p95": 0.018385065455580742,
+        "max": 0.03457877197330864,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.005077760208775248,
+        "p95": 0.018697495678821327,
+        "max": 0.030318822614929915,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.005827975097329397,
+        "p95": 0.01819634831405543,
+        "max": 0.032425848425515304,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.005358860354473355,
+        "p95": 0.01621495741608136,
+        "max": 0.02958667607268577,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.006078190216457413,
+        "p95": 0.017560715800448563,
+        "max": 0.04109138231360847,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.005918756579786678,
+        "p95": 0.018486615947639895,
+        "max": 0.028730060524779884,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.00512439536461806,
+        "p95": 0.017289618900640666,
+        "max": 0.02690020638020761,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.0068660961860857565,
+        "p95": 0.019988686730034805,
+        "max": 0.02700502049427228,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "CylinderRoom.exact.edge_rel_disagreement",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.00033961623365603874,
+      "worst_p95": 0.00033961623365654045,
+      "worst_max": 0.002413107135225816,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic CylinderRoom(radius=3.5, axis_xz=(0.5, -0.3), floor_y=-1.4, ceiling_y=1.6) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 5.441326994793012e-05,
+        "p95": 5.441326994842079e-05,
+        "max": 5.441326994848365e-05,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 1.3428347940387147e-05,
+        "p95": 1.342834794129478e-05,
+        "max": 0.000595815952696647,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 5.443845124746988e-05,
+        "p95": 5.443845124833941e-05,
+        "max": 0.002413107135225816,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 1.3452309252170939e-05,
+        "p95": 1.3452309252685173e-05,
+        "max": 0.0005988565042483973,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.00033961623365603874,
+        "p95": 0.00033961623365654045,
+        "max": 0.00033961623365672813,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.0003396162336560347,
+        "p95": 0.000339616233656533,
+        "max": 0.00033961623365672813,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.00033961623365603874,
+        "p95": 0.00033961623365654045,
+        "max": 0.0003396162336567386,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.0003396162336560347,
+        "p95": 0.0003396162336565264,
+        "max": 0.0003396162336567386,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.00033961623365562555,
+        "p95": 0.000339616233656012,
+        "max": 0.0003396162336561532,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.000339616233655657,
+        "p95": 0.0003396162336560149,
+        "max": 0.0003396162336561532,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.00033961623365564013,
+        "p95": 0.000339616233656012,
+        "max": 0.0003396162336561532,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.0003396162336556666,
+        "p95": 0.0003396162336560149,
+        "max": 0.0003396162336561532,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "CylinderRoom.scaled_noisy.before_alignment",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.49970291211988904,
+      "worst_p95": 0.5114852747081197,
+      "worst_max": 0.5230047144490989,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic CylinderRoom(radius=3.5, axis_xz=(0.5, -0.3), floor_y=-1.4, ceiling_y=1.6) face=96px seed=1 scale={'front': 1.25, 'right': 0.8, 'back': 1.1, 'left': 0.9, 'up': 1.3, 'down': 0.75} noise=0.005",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.4411715536768721,
+        "p95": 0.4570782138614823,
+        "max": 0.47253340393379684,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.31531481965349795,
+        "p95": 0.3315797700787714,
+        "max": 0.3458440030757878,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.20062278931926236,
+        "p95": 0.21498340857237036,
+        "max": 0.2249525128207971,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.32703819683888075,
+        "p95": 0.3393008466928825,
+        "max": 0.34209674353488617,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.040452100074724356,
+        "p95": 0.05480632075033784,
+        "max": 0.07231491525654529,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.4771343726967665,
+        "p95": 0.49169975942784055,
+        "max": 0.5044348495155309,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.16599924153498258,
+        "p95": 0.1795038179158131,
+        "max": 0.19069403110801042,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.36379784101273516,
+        "p95": 0.37499034476274007,
+        "max": 0.38438643918049303,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.49970291211988904,
+        "p95": 0.5114852747081197,
+        "max": 0.5230047144490989,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.06387689465147015,
+        "p95": 0.07643006322288834,
+        "max": 0.09196456203680425,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.3777603017892981,
+        "p95": 0.3908724373003722,
+        "max": 0.39947677510513463,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.1802168320417573,
+        "p95": 0.19757197695159667,
+        "max": 0.20330130626205267,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "CylinderRoom.scaled_noisy.after_legacy_default",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.055878603413350506,
+      "worst_p95": 0.07274401108160039,
+      "worst_max": 0.08465232305653915,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic CylinderRoom(radius=3.5, axis_xz=(0.5, -0.3), floor_y=-1.4, ceiling_y=1.6) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.011521186851695574,
+        "p95": 0.027453774438588596,
+        "max": 0.043726262286021625,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.00981819976834174,
+        "p95": 0.02548896659518843,
+        "max": 0.030918907994911697,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.008215493862360968,
+        "p95": 0.022509216564743143,
+        "max": 0.0316941723340522,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.006415839580002659,
+        "p95": 0.01956640028113377,
+        "max": 0.03179435867462425,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.028783252591074115,
+        "p95": 0.04521771016265678,
+        "max": 0.06759102550274301,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.029880538238608242,
+        "p95": 0.04849640045560886,
+        "max": 0.05948006884016817,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.01028837184897892,
+        "p95": 0.024787957740996416,
+        "max": 0.03253590574965697,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.011390633974504707,
+        "p95": 0.024428919693986754,
+        "max": 0.034286154074303264,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.036049915469228366,
+        "p95": 0.054462970966975624,
+        "max": 0.07787637387946202,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.05537792576896797,
+        "p95": 0.07186863870397966,
+        "max": 0.08465232305653915,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.055878603413350506,
+        "p95": 0.07274401108160039,
+        "max": 0.08319274901980411,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.03818788069224284,
+        "p95": 0.05826416193824349,
+        "max": 0.07432351268470677,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  },
+  {
+    "metric": "CylinderRoom.scaled_noisy.after_legacy_damped100_stride1",
+    "value": {
+      "pairs": 12,
+      "worst_median": 0.011994410087612511,
+      "worst_p95": 0.02681639483018108,
+      "worst_max": 0.050837859769442634,
+      "min_coverage": 1.0
+    },
+    "n": 3072,
+    "input_manifest": "analytic CylinderRoom(radius=3.5, axis_xz=(0.5, -0.3), floor_y=-1.4, ceiling_y=1.6) face=96px seed=1",
+    "command": "python scripts/hifi/six_view_validation.py",
+    "git_sha": "ef2e15b",
+    "artifact_path": "docs/hifi/six_views/validation_synthetic.json",
+    "detail": {
+      "front-right": {
+        "median": 0.007643714439604072,
+        "p95": 0.021344714744694307,
+        "max": 0.04597762569778871,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "right-back": {
+        "median": 0.007893408624707691,
+        "p95": 0.018478259282112636,
+        "max": 0.030238451557365455,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "back-left": {
+        "median": 0.006830237037505968,
+        "p95": 0.020116114838668802,
+        "max": 0.0324229766317815,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "left-front": {
+        "median": 0.006609305012484907,
+        "p95": 0.01671611725931732,
+        "max": 0.028944609319841715,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-front": {
+        "median": 0.011994410087612511,
+        "p95": 0.026245526388403446,
+        "max": 0.04376607914550504,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-right": {
+        "median": 0.011448127015141432,
+        "p95": 0.02681639483018108,
+        "max": 0.04038900524534373,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-back": {
+        "median": 0.010509842817332552,
+        "p95": 0.023937627207881874,
+        "max": 0.03522181580405107,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "up-left": {
+        "median": 0.010472010179186007,
+        "p95": 0.021630445819459103,
+        "max": 0.03137615083036975,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-front": {
+        "median": 0.010605296359432685,
+        "p95": 0.025842642480902067,
+        "max": 0.050837859769442634,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-right": {
+        "median": 0.010791864711535992,
+        "p95": 0.02325872444991324,
+        "max": 0.03955715294842277,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-back": {
+        "median": 0.011211584241030696,
+        "p95": 0.023926152737391463,
+        "max": 0.03981976691295174,
+        "coverage": 1.0,
+        "n": 256
+      },
+      "down-left": {
+        "median": 0.011237023360811895,
+        "p95": 0.02638353493728177,
+        "max": 0.038672381331575356,
+        "coverage": 1.0,
+        "n": 256
+      }
+    }
+  }
+]

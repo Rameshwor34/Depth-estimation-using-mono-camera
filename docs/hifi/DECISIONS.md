@@ -88,3 +88,22 @@ Each entry: decision, why, and what would change it.
     averaging gamma-encoded values darkens high-contrast texture (carpet −6 grey levels), which had been
     scored as viewer error. Church Phase F, bias −0.5: mean 30.23 dB / 0.932 (gamma ref) → 31.82 / 0.939
     (linear ref). Thresholds unchanged. EVAL_LODBIAS=<v> overrides the viewer bias for sweeps.
+
+24. **Cube-face frame (pinned 16 Dec, `backend/tests/hifi/test_six_view_geometry.py`).** World
+    +Y up, +Z front, +X right. Every face in `CUBE_BASES` satisfies `right × up = forward`
+    (one left-handed camera frame for all six faces: OpenCV x-right / z-forward with image y
+    flipped so row 0 is up). Pixel centres at `(i + 0.5) / N` (no align_corners). The shared
+    cube edge lies exactly on the outer pixel boundary of both faces. The three.js viewer
+    (right-handed, camera looks along −Z) receives world-frame vertices, so no face frame
+    reaches it. Change only with a written reason and an updated test.
+25. **Legacy edge aligner gap (finding, not changed).** On analytic box and cylinder rooms
+    with pure per-face scale errors (±25 %) and zero noise, `align_depth_maps` with its default
+    `gradient_damping=1.0` leaves a worst-pair median disagreement of 5.7 % (down-face edges):
+    the per-face tilt terms absorb part of a pure scale error. `gradient_damping=100, stride=1`
+    brings it to 1.2–1.4 %. The standard pipeline and its equivalence tests depend on the
+    default, so it is left unchanged; it matters to HiFi only in `DEPTHROOM_HIFI_DEPTH=cube` and
+    in the DAP-failure fallback prior. Pinned by a strict xfail. Evidence:
+    `docs/hifi/six_views/validation_synthetic.json`.
+26. **Cloud CPU runs are labelled as such.** The 16 Dec Duet session ran on a Linux cloud
+    container (Python 3.13, torch CPU from PyPI, no GPU, no weights, no panoramas_8k). Its test
+    counts are not the laptop's; GPU-gated and panorama-marked tests skip there.
