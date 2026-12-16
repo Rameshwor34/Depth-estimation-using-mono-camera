@@ -89,3 +89,7 @@ class PanoramaAnalysisResult(BaseModel):
     depth_scale_factors: dict[str, float]
     seam_vertices_welded: int
     room_layout_diagnostics: dict[str, object]
+    # HiFi path (DEPTHROOM_QUALITY=high|ultra): textured GLB for the 3D panel.
+    quality: str = "standard"
+    textured_mesh_url: str | None = None
+    hifi_stats: dict[str, object] | None = None

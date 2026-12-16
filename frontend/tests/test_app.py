@@ -218,3 +218,27 @@ def test_backend_connection_failure_is_displayed_without_app_exception():
     assert len(app.error) == 1
     assert "synthetic backend unavailable" in app.error[0].value
     assert app.session_state["result"]["source"] == "error"
+
+
+def test_textured_viewer_replaces_plotly_inside_the_same_panel():
+    def mocked_post(*args, **kwargs):
+        response = _mock_successful_post(*args, **kwargs)
+        payload = _successful_payload()
+        payload["textured_mesh_url"] = "/api/mesh/room_high.glb"
+        payload["hifi_stats"] = {"ceiling_y_m": 1.2}
+        response.json.return_value = payload
+        return response
+
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    with patch("requests.post", side_effect=mocked_post):
+        app.file_uploader[0].upload("room.png", _png_bytes((1, 2, 3)), "image/png").run()
+    _assert_no_app_exceptions(app)
+    iframes = app.get("iframe")
+    assert len(iframes) == 1
+    src = iframes[0].proto.src
+    assert "/viewer/#" in src and "room_high.glb" in src
+    assert "preset=Free+rotate" in src and "hide=0.950" in src
+    assert len(app.get("plotly_chart")) == 0
+    # the visible widgets are the same as for the standard renderer
+    assert [s.label for s in app.selectbox][-3:] == ["3D representation", "Color by", "Camera view"]
+    assert app.checkbox[0].label.startswith("Hide ceiling")

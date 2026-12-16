@@ -1,0 +1,1 @@
+three.js r171 (npm three@0.171.0), MIT. Vendored for offline Docker use.

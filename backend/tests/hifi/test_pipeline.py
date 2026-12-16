@@ -1,0 +1,30 @@
+import numpy as np
+
+from app.hifi.glb import read_glb_json
+from app.hifi.pipeline import run_hifi
+
+
+def fake_depth(img):
+    h, w = img.shape[:2]
+    return np.full((h, w), 3.0, np.float32)
+
+
+def test_run_hifi_cube_mode_writes_textured_glb_and_ply(tmp_path):
+    rng = np.random.default_rng(0)
+    rgb = (rng.random((256, 512, 3)) * 255).astype(np.uint8)
+    res = run_hifi(rgb, tmp_path, "synthetic", fake_depth, quality="high", depth_mode="cube")
+    assert res.glb_path.exists() and res.ply_path.exists()
+    js = read_glb_json(res.glb_path)
+    assert js["nodes"][0]["name"] == "observed"
+    assert all("baseColorTexture" in m["pbrMetallicRoughness"] for m in js["materials"])
+    assert res.stats["mesh"]["kept_triangles"] > 100_000
+    assert res.stats["mesh"]["cut"]["cut_triangles"] == 0      # a box room has no discontinuities to cut
+    assert set(res.timings) >= {"input", "depth", "mesh", "texture", "export"}
+    assert np.isfinite(res.range_erp).mean() > 0.99
+
+
+def test_non_2_to_1_input_keeps_coverage(tmp_path):
+    rgb = np.zeros((177, 512, 3), np.uint8)
+    res = run_hifi(rgb, tmp_path, "crop", fake_depth, quality="high", depth_mode="cube", write_ply=False)
+    assert abs(res.stats["input"]["v_fov_deg"] - 360 * 177 / 512) < 1e-6
+    assert res.range_erp.shape[0] < res.range_erp.shape[1] / 2

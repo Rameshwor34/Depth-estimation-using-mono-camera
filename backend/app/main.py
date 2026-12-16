@@ -1,6 +1,10 @@
 """FastAPI application entry point for the DepthRoom backend."""
 
+import mimetypes
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.core.config import MAX_REQUEST_BODY_BYTES, ensure_storage_directories
@@ -14,6 +18,16 @@ app.add_middleware(
     max_bytes=MAX_REQUEST_BODY_BYTES,
 )
 app.include_router(router)
+# Windows registries often map .js to text/plain, which browsers refuse for ES
+# modules; pin the types the viewer needs.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("model/gltf-binary", ".glb")
+# Textured-surface viewer (three.js, vendored so it works offline in Docker).
+app.mount(
+    "/viewer",
+    StaticFiles(directory=Path(__file__).resolve().parent / "static" / "viewer", html=True),
+    name="viewer",
+)
 
 
 @app.get("/health", tags=["system"])

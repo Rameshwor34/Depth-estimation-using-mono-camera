@@ -30,8 +30,8 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | 0A UI-before screenshots | done | ui_before/ (jado, church_meeting_room) | 21f766d |
 | Phase A audit | done | AUDIT.md, before/*/metrics.json | 81a7cf2 |
 | hifi/audit-baseline delivery | done | personal issue #3, PR #4 | main 2246af7 |
-| hifi/input-projection (B) | done (delivery pending) | phaseB/ before/after faces, inputs_report.json | a63dae6..ccdf7f3 |
-| hifi/textured-viewer (C) | todo | | |
+| hifi/input-projection (B) | done | phaseB/, personal issue #5, PR #6 | main 0f7878a |
+| hifi/textured-viewer (C) | done (delivery pending) | phaseC/*_before_after.jpg, phaseC/shots/render_report.json (144 FPS cap, RTX 5060 via D3D11) | 8271506..7e692a7 |
 | hifi/depth-fusion (D) | todo | | |
 | hifi/six-views (0B) | todo | | |
 | hifi/mesh-quality (E) | todo | | |

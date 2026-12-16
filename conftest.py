@@ -31,6 +31,8 @@ def panorama_dir() -> Path | None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    # Existing tests exercise the standard pipeline; HiFi tests opt in explicitly.
+    os.environ.setdefault("DEPTHROOM_QUALITY", "standard")
     config.addinivalue_line(
         "markers", "panoramas: needs the local panoramas_8k folder; skipped when absent"
     )

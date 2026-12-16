@@ -1,0 +1,61 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 2047,
+    "height": 708,
+    "pixels_per_degree": 5.686111111111111,
+    "v_fov_deg": 124.51392281387396,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 274,
+      "tilt_deg": 0.3514655698866599,
+      "vertical": [
+        -0.001896529524171862,
+        0.9999811856615507,
+        0.005833652259340405
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [
+    "Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved",
+    "Source resolution limits close-zoom clarity (5.7 px/deg)"
+  ],
+  "depth": {
+    "mode": "cube"
+  },
+  "mesh": {
+    "rings": 531,
+    "equator_segments": 1536,
+    "vertices": 664835,
+    "triangles": 1320092,
+    "kept_triangles": 1281322,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 38770,
+      "jump_only": 0,
+      "grazing_only": 53599
+    }
+  },
+  "texture": {
+    "tiles": 2,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "fallback_triangles": 0,
+    "fallback_fraction": 0.0
+  },
+  "glb": "jado_phaseC_high.glb",
+  "glb_mb": 28.97,
+  "ceiling_y_m": 6.289329528808594,
+  "floor_y_m": -6.500303745269775,
+  "timings_s": {
+    "input": 0.577,
+    "depth": 4.195,
+    "mesh": 2.909,
+    "texture": 0.501,
+    "export": 0.365
+  },
+  "total_s": 8.57,
+  "peak_vram_gb": 0.74
+}
