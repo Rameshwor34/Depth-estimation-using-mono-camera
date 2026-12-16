@@ -10,9 +10,16 @@ import numpy as np
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
+# The textured 3D viewer runs in the user's browser, which cannot resolve the
+# Docker service name "backend"; it needs the published address.
+BACKEND_PUBLIC_URL = os.getenv(
+    "BACKEND_PUBLIC_URL",
+    "http://localhost:8000" if "//backend:" in BACKEND_URL else BACKEND_URL,
+).rstrip("/")
 PANORAMA_ANALYZE_URL = f"{BACKEND_URL}/api/panorama/analyze"
 
 CAMERA_PRESETS = {
@@ -270,6 +277,8 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float, scene_mode: 
             "surface_mesh_vertices": payload["surface_mesh_vertices"],
             "surface_mesh_triangles": payload["surface_mesh_triangles"],
             "room_layout_diagnostics": payload["room_layout_diagnostics"],
+            "textured_mesh_url": payload.get("textured_mesh_url"),
+            "hifi_stats": payload.get("hifi_stats"),
         }
     except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
         return {"source": "error", "error": str(exc)}
@@ -422,6 +431,29 @@ def apply_camera_view(figure: go.Figure, view_name: str, data_revision: str) -> 
         }
     )
     return figure
+
+
+def textured_viewer_src(
+    mesh_url: str,
+    representation: str,
+    color_by: str,
+    camera_view: str,
+    hide_above_y: float | None,
+    point_size: int = 2,
+) -> str:
+    """Viewer URL; every widget value lives in the hash so changing one does not reload the mesh."""
+    from urllib.parse import urlencode
+
+    params = {
+        "src": f"{BACKEND_PUBLIC_URL}{mesh_url}",
+        "fmt": "glb",
+        "mode": representation,
+        "color": color_by,
+        "preset": camera_view,
+        "hide": "" if hide_above_y is None else f"{hide_above_y:.3f}",
+        "size": str(point_size),
+    }
+    return f"{BACKEND_PUBLIC_URL}/viewer/#{urlencode(params)}"
 
 
 def metric_card(label: str, value: str, unit: str = "") -> None:
@@ -628,46 +660,63 @@ with right_panel:
             disabled=ceiling_y is None,
         )
         hide_above_y = float(ceiling_y) - 0.25 if hide_ceiling and ceiling_y is not None else None
-        if representation == "Points":
-            point_size = st.slider("Point size", 1, 10, 2)
-            if hide_above_y is not None:
-                keep = [index for index, y in enumerate(point_cloud_preview["y"]) if y < hide_above_y]
-                point_cloud_preview = {
-                    key: [values[index] for index in keep]
-                    for key, values in point_cloud_preview.items()
-                }
-            reconstruction_figure = create_reconstructed_point_cloud(
-                point_cloud_preview,
-                color_by,
-                point_size,
+        textured_mesh_url = result.get("textured_mesh_url")
+        if textured_mesh_url:
+            # HiFi: textured GLB in a three.js viewer, same panel position and size.
+            hifi_ceiling = (result.get("hifi_stats") or {}).get("ceiling_y_m")
+            point_size = st.slider("Point size", 1, 10, 2) if representation == "Points" else 2
+            components.iframe(
+                textured_viewer_src(
+                    textured_mesh_url,
+                    representation,
+                    color_by,
+                    camera_view,
+                    float(hifi_ceiling) - 0.25 if hide_ceiling and hifi_ceiling is not None else None,
+                    point_size,
+                ),
+                height=475,
             )
         else:
-            reconstruction_figure = create_surface_mesh(mesh_preview, color_by, hide_above_y)
-        camera_revision = (
-            f"{st.session_state.get('uploaded_signature', '')}:"
-            f"{st.session_state.get('uploaded_room_height_m', room_height_m)}"
-        )
-        reconstruction_figure = apply_camera_view(
-            reconstruction_figure,
-            camera_view,
-            camera_revision,
-        )
-        st.plotly_chart(
-            reconstruction_figure,
-            width="stretch",
-            config={
-                "displaylogo": False,
-                "displayModeBar": True,
-                "scrollZoom": True,
-                "doubleClick": "reset",
-                "modeBarButtonsToAdd": [
-                    "orbitRotation",
-                    "tableRotation",
-                    "resetCameraDefault3d",
-                    "resetCameraLastSave3d",
-                ],
-            },
-        )
+            if representation == "Points":
+                point_size = st.slider("Point size", 1, 10, 2)
+                if hide_above_y is not None:
+                    keep = [index for index, y in enumerate(point_cloud_preview["y"]) if y < hide_above_y]
+                    point_cloud_preview = {
+                        key: [values[index] for index in keep]
+                        for key, values in point_cloud_preview.items()
+                    }
+                reconstruction_figure = create_reconstructed_point_cloud(
+                    point_cloud_preview,
+                    color_by,
+                    point_size,
+                )
+            else:
+                reconstruction_figure = create_surface_mesh(mesh_preview, color_by, hide_above_y)
+            camera_revision = (
+                f"{st.session_state.get('uploaded_signature', '')}:"
+                f"{st.session_state.get('uploaded_room_height_m', room_height_m)}"
+            )
+            reconstruction_figure = apply_camera_view(
+                reconstruction_figure,
+                camera_view,
+                camera_revision,
+            )
+            st.plotly_chart(
+                reconstruction_figure,
+                width="stretch",
+                config={
+                    "displaylogo": False,
+                    "displayModeBar": True,
+                    "scrollZoom": True,
+                    "doubleClick": "reset",
+                    "modeBarButtonsToAdd": [
+                        "orbitRotation",
+                        "tableRotation",
+                        "resetCameraDefault3d",
+                        "resetCameraLastSave3d",
+                    ],
+                },
+            )
         point_count = result["point_cloud_points"]
         st.markdown(
             f'<div class="panel-caption">{point_count:,} points · Color by {color_by}</div>',
