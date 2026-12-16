@@ -52,3 +52,13 @@ Each entry: decision, why, and what would change it.
 16. **Data term of the gradient-domain merge** is the confidence-weighted blend of the aligned
     views (detail) with the global prior only filling gaps; the brief's μ(q − q_g) would pull fine
     detail towards the 1024-px global map.
+17. **Reprojection reference is anti-aliased** (eval_hifi.py `reference()`): a 1024-px 90° view
+    shows the 8K source at ~2× minification; point-sampled Lanczos aliases there, while the viewer
+    (trilinear mipmaps) area-filters. The reference is rendered at ss× resolution
+    (ss = ceil(source px/deg ÷ view px/deg), ≤ 4) and INTER_AREA-downsampled. Zoom views keep ss = 1.
+    The thresholds (≥ 32 dB, ≥ 0.95) are unchanged. Measured on church_meeting_room front: SSIM 0.83 → 0.937.
+18. **Silhouette gaps are filled by the Phase F background layer.** Diagnosis: 1.1 % of the front-view
+    pixels (the strips cut at depth discontinuities) carried 65 % of the squared error (PSNR without them
+    31.1 dB). `background_primitives()` meshes the far envelope behind near-side edges (pushed back 0.4 %
+    to avoid z-fighting), textures it with the Telea-inpainted panorama, and exports it as a separate
+    `inpainted` GLB node (`measured: false`). Disable with DEPTHROOM_HIFI_BACKGROUND=0.

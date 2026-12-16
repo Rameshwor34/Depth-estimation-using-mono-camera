@@ -33,12 +33,18 @@ def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float,
             model = get_model()
         except Exception:  # noqa: BLE001 - missing weights or ultralytics: analyse without boxes
             model = None
+        from app.hifi.objects import open_vocab_detect
+        world = open_vocab_detect()
     elif detector is not None:
         model = detector
     coverage = prepare(rgb, level=False).coverage
     detected = detect_faces(rgb, coverage, model, open_vocab=world)
+    from app.hifi.objects import detections_to_directions
+    from app.hifi.projection import cube_view
+    face_views = {f["direction"]: cube_view(f["direction"], int(f["image"].shape[1])) for f in detected}
+    objects = detections_to_directions(detected, face_views)
     res = run_hifi(rgb, out_dir, stem, depth_fn, quality=quality, write_ply=True,
-                   room_height_m=room_height_m if scene_mode == "room" else None)
+                   room_height_m=room_height_m if scene_mode == "room" else None, objects=objects)
     created += [p for p in (res.glb_path, res.ply_path) if p]
     pano = res.pano
     faces = add_depth(detected, res.range_erp, pano.coverage)

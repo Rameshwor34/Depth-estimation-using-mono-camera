@@ -7,6 +7,7 @@ docs/hifi/<tag>/<name>/stats.json.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import time
@@ -34,6 +35,24 @@ def peak_ram_gb() -> float | None:
         return None
 
 
+def detect_objects(rgb: np.ndarray) -> tuple[list[dict], float]:
+    if os.getenv("DEPTHROOM_HIFI_DETECT", "1") == "0":
+        return [], 0.0
+    t = time.perf_counter()
+    from app.hifi.inputs import prepare
+    from app.hifi.objects import detections_to_directions, open_vocab_detect
+    from app.hifi.projection import cube_view
+    from app.hifi.views import detect_faces
+    try:
+        from app.vision.yolo import get_model
+        model = get_model()
+    except Exception:  # noqa: BLE001
+        model = None
+    faces = detect_faces(rgb, prepare(rgb, level=False).coverage, model, open_vocab=open_vocab_detect())
+    views = {f["direction"]: cube_view(f["direction"], int(f["image"].shape[1])) for f in faces}
+    return detections_to_directions(faces, views), time.perf_counter() - t
+
+
 def main() -> None:
     tag, quality, mode = sys.argv[1:4]
     for arg in sys.argv[4:]:
@@ -42,8 +61,10 @@ def main() -> None:
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         t0 = time.perf_counter()
+        objects, det_s = detect_objects(rgb)     # same detection path as the app (COCO + YOLO-World)
         res = run_hifi(rgb, OUTPUTS_3D_DIR, f"{path.stem}_{tag}", None,   # configured models (moge2 + dap)
-                       quality=quality, depth_mode=mode, write_ply=True)
+                       quality=quality, depth_mode=mode, write_ply=True, objects=objects)
+        res.timings["detect"] = round(det_s, 2)
         total = time.perf_counter() - t0
         out = ROOT / "docs" / "hifi" / tag / path.stem
         out.mkdir(parents=True, exist_ok=True)
