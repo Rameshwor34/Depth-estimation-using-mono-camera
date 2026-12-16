@@ -47,6 +47,8 @@ services:
     environment:
       BACKEND_URL: http://backend:8000
       STREAMLIT_SERVER_HEADLESS: "true"
+      # Writable home for Streamlit's config/cache (was /nonexistent -> PermissionError).
+      HOME: /tmp
     ports:
       - "8501:8501"
     volumes:

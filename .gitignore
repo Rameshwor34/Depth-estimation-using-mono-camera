@@ -35,3 +35,17 @@ outputs/
 .DS_Store
 Thumbs.db
 .venv-py312/
+
+# DepthRoom HiFi: never commit panoramas, test temp dirs or large replay fixtures.
+panoramas_8k/
+data/panoramas_8k/
+.pytest_tmp/
+replay_baseline*.pkl
+*.glb
+scripts/win/*.log
+
+# capture logs
+docs/hifi/**/backend.log
+docs/hifi/**/frontend.log
+scripts/gh_texts/
+docs/hifi/logs/gh_*.txt

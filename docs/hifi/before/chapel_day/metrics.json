@@ -1,0 +1,116 @@
+{
+  "file": "panoramas_8k\\chapel_day.jpg",
+  "input": {
+    "width": 8192,
+    "height": 4096,
+    "h_over_w": 0.5,
+    "pixels_per_degree": 22.755555555555556,
+    "implied_vfov_deg_if_full_wrap": 180.0
+  },
+  "faces": {
+    "face_size_px": 512,
+    "face_px_per_degree": 5.688888888888889,
+    "source_px_per_degree": 22.755555555555556,
+    "recommended_face_size_ceil_W_over_pi": 2608,
+    "angular_detail_kept_fraction": 0.19631901840490798
+  },
+  "per_face": {
+    "front": {
+      "detections": 3,
+      "min_depth_m": 1.8729417324066162,
+      "max_depth_m": 19.916166305541992
+    },
+    "right": {
+      "detections": 5,
+      "min_depth_m": 1.9348841905593872,
+      "max_depth_m": 19.773244857788086
+    },
+    "back": {
+      "detections": 0,
+      "min_depth_m": 1.321989893913269,
+      "max_depth_m": 8.1701078414917
+    },
+    "left": {
+      "detections": 2,
+      "min_depth_m": 1.333779215812683,
+      "max_depth_m": 8.978032112121582
+    },
+    "up": {
+      "detections": 1,
+      "min_depth_m": 10.246748924255371,
+      "max_depth_m": 19.28392791748047
+    },
+    "down": {
+      "detections": 0,
+      "min_depth_m": 1.4490697383880615,
+      "max_depth_m": 2.6179401874542236
+    }
+  },
+  "H4_seam_disagreement_raw_planar": {
+    "median": 0.11440878003480306,
+    "p95": 1.7488800406647016
+  },
+  "H4_seam_disagreement_raw_radial": {
+    "median": 0.11440878003480306,
+    "p95": 1.7488800406647016
+  },
+  "H4_seam_disagreement_after_alignment_radial": {
+    "median": 0.04375470943360174,
+    "p95": 0.1585713427366202
+  },
+  "face_scale_factors": {
+    "front": 0.2604,
+    "right": 0.2463,
+    "back": 0.2804,
+    "left": 0.2901,
+    "up": 0.1306,
+    "down": 0.2801
+  },
+  "H5_snap": {
+    "snapped_fraction_by_face": {
+      "front": 0.1773,
+      "right": 0.186,
+      "back": 0.0915,
+      "left": 0.1609,
+      "up": 0.0304,
+      "down": 0.3215
+    },
+    "planes": 3,
+    "moved_gt_1pct_fraction": 0.12836647033691406,
+    "moved_p99_rel": 0.05994437157403234
+  },
+  "mesh_standard": {
+    "triangles": 3432269,
+    "vertices": 1767741,
+    "non_finite_vertices": 0,
+    "sliver_fraction_min_angle_lt5": 0.004252580435857446,
+    "curtain_fraction_edge_gt_5pct_range": 0.00042508323211263454,
+    "zero_area_fraction": 0.0
+  },
+  "mesh_standard_snap_off": {
+    "triangles": 3449352,
+    "vertices": 1772262,
+    "non_finite_vertices": 0,
+    "sliver_fraction_min_angle_lt5": 0.00371432083475389,
+    "curtain_fraction_edge_gt_5pct_range": 0.00042442754465186507,
+    "zero_area_fraction": 0.0
+  },
+  "H1_display": {
+    "renderer": "Plotly Mesh3d with per-vertex colour (frontend/app.py)",
+    "preview_vertices": 48592,
+    "preview_triangles": 89182,
+    "preview_stride_px": 6,
+    "colour_samples_per_degree_preview": 0.9481481481481482,
+    "colour_samples_per_degree_full_mesh": 5.688888888888889,
+    "source_px_per_degree": 22.755555555555556,
+    "payload_mb_estimate": 5.638992
+  },
+  "point_cloud_points": 1780677,
+  "timings_s": {
+    "decode_s": 2.191801899999973,
+    "project_s": 1.4217882000002646,
+    "detect_and_depth_s": 1.30779769999981,
+    "align_s": 0.37299790000042776,
+    "reconstruct_s": 5.066088500000205
+  }
+}

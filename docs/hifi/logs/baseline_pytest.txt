@@ -1,0 +1,69 @@
+START Wed 12/16/2026 11:23:33.81 
+........................................................................ [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 26%]
+........................................................................ [ 35%]
+........................................................................ [ 44%]
+........................................................................ [ 53%]
+........................................................................ [ 62%]
+........................................................................ [ 71%]
+........................................................................ [ 80%]
+........................................................................ [ 89%]
+...........................................F............................ [ 98%]
+.........                                                                [100%]
+================================== FAILURES ===================================
+__________________ test_upload_cache_invalidation_and_reset ___________________
+
+    def test_upload_cache_invalidation_and_reset():
+        post_calls = []
+    
+        def mocked_post(*args, **kwargs):
+            post_calls.append((args, kwargs))
+            return _mock_successful_post(*args, **kwargs)
+    
+        first_image = _png_bytes((255, 0, 0))
+        second_image = _png_bytes((0, 255, 0))
+    
+        app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+        _assert_no_app_exceptions(app)
+    
+        with patch("requests.post", side_effect=mocked_post):
+            app.file_uploader[0].upload(
+                "first.png",
+                first_image,
+                "image/png",
+            ).run()
+    
+            _assert_no_app_exceptions(app)
+            assert len(post_calls) == 1
+            assert len(app.success) == 1
+            assert app.success[0].value == "Backend panorama analysis completed."
+            assert app.session_state["result"]["diagnostics_url"] == (
+                "/api/diagnostics/0123456789abcdef0123456789abcdef"
+            )
+    
+            first_args, first_kwargs = post_calls[0]
+            assert first_args[0].endswith("/api/panorama/analyze")
+>           assert first_kwargs["data"] == {"room_height_m": 2.6}
+E           AssertionError: assert {'room_height...mode': 'room'} == {'room_height_m': 2.6}
+E             
+E             Omitting 1 identical items, use -vv to show
+E             Left contains 1 more item:
+E             {'scene_mode': 'room'}
+E             Use -v to get more diff
+
+frontend\tests\test_app.py:150: AssertionError
+---------------------------- Captured stderr call -----------------------------
+2026-12-16 11:24:42.967 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+------------------------------ Captured log call ------------------------------
+WARNING  streamlit.runtime.scriptrunner_utils.script_run_context:script_run_context.py:522 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED frontend/tests/test_app.py::test_upload_cache_invalidation_and_reset
+1 failed, 800 passed, 1 warning in 70.55s (0:01:10)
+EXIT 1 Wed 12/16/2026 11:24:46.18 

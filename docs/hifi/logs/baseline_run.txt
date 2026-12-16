@@ -1,0 +1,8 @@
+START Wed 12/16/2026 11:27:09.65 
+xFormers not available
+xFormers not available
+jado {"decode_s": 0.011956299999837938, "project_s": 0.1444056999998793, "detect_and_depth_s": 5.269378999999844, "align_s": 0.09155280000004495, "reconstruct_s": 1.6304356000000553}
+room {"decode_s": 0.02675230000022566, "project_s": 0.15396299999974872, "detect_and_depth_s": 0.6162196000000222, "align_s": 0.08678589999999531, "reconstruct_s": 1.2618334000003415}
+church_meeting_room {"decode_s": 2.165792799999963, "project_s": 1.156064900000274, "detect_and_depth_s": 1.3655631999999969, "align_s": 0.3793565999999373, "reconstruct_s": 4.293519800000013}
+chapel_day {"decode_s": 2.191801899999973, "project_s": 1.4217882000002646, "detect_and_depth_s": 1.30779769999981, "align_s": 0.37299790000042776, "reconstruct_s": 5.066088500000205}
+EXIT 0 Wed 12/16/2026 11:28:39.14 

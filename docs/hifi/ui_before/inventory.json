@@ -1,0 +1,906 @@
+{
+  "states": [
+    {
+      "state": "empty",
+      "widgets": [
+        {
+          "kind": "stSlider",
+          "text": "Assumed room height (m)\n\n2.60\n\n2.00\n\n5.00",
+          "x": 364,
+          "y": 124,
+          "w": 758,
+          "h": 68
+        },
+        {
+          "kind": "stFileUploader",
+          "text": "upload\n\nUpload\n\n200MB per file \u2022 JPG, PNG",
+          "x": 1138,
+          "y": 66,
+          "w": 270,
+          "h": 100
+        },
+        {
+          "kind": "stButton",
+          "text": "Reset",
+          "x": 1425,
+          "y": 66,
+          "w": 131,
+          "h": 40
+        }
+      ]
+    },
+    {
+      "state": "result:jado.jpg",
+      "seconds": 24.0,
+      "error_elements": 0,
+      "widgets": [
+        {
+          "kind": "stSlider",
+          "text": "Assumed room height (m)\n\n2.60\n\n2.00\n\n5.00",
+          "x": 364,
+          "y": 124,
+          "w": 758,
+          "h": 68
+        },
+        {
+          "kind": "stFileUploader",
+          "text": "jado.jpg\n380.1KB\nadd icon\nadd",
+          "x": 1138,
+          "y": 69,
+          "w": 270,
+          "h": 95
+        },
+        {
+          "kind": "stButton",
+          "text": "Reset",
+          "x": 1425,
+          "y": 69,
+          "w": 131,
+          "h": 40
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 336,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 375,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 413,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 451,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 490,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 528,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "span.panel-title",
+          "text": "Panorama image view",
+          "x": 380,
+          "y": 352,
+          "w": 155,
+          "h": 26
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 380,
+          "y": 390,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stImage",
+          "text": "",
+          "x": 380,
+          "y": 446,
+          "w": 532,
+          "h": 184
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Uploaded 360\u00b0 equirectangular panorama. The square front view is one of the six perspective projections used for analysis.",
+          "x": 380,
+          "y": 645,
+          "w": 532,
+          "h": 61
+        },
+        {
+          "kind": "span.panel-title",
+          "text": "Reconstructed room surface",
+          "x": 1008,
+          "y": 352,
+          "w": 198,
+          "h": 26
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 1008,
+          "y": 390,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 1008,
+          "y": 446,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "Camera view",
+          "x": 1008,
+          "y": 502,
+          "w": 532,
+          "h": 68
+        },
+        {
+          "kind": "stCheckbox",
+          "text": "Hide ceiling (see into the room from above)",
+          "x": 1008,
+          "y": 586,
+          "w": 299,
+          "h": 24
+        },
+        {
+          "kind": "stPlotlyChart",
+          "text": "",
+          "x": 1008,
+          "y": 626,
+          "w": 532,
+          "h": 475
+        },
+        {
+          "kind": "div.panel-caption",
+          "text": "1,620,428 points \u00b7 Color by RGB",
+          "x": 1008,
+          "y": 1117,
+          "w": 532,
+          "h": 20
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download colored point cloud (.PLY)",
+          "x": 1008,
+          "y": 1137,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download surface mesh (.PLY)",
+          "x": 1008,
+          "y": 1193,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download depth and diagnostics (.ZIP)",
+          "x": 1008,
+          "y": 1249,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Includes six raw and room-constrained float32 depth maps, plus a JSON manifest.",
+          "x": 1008,
+          "y": 1305,
+          "w": 532,
+          "h": 38
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Surface mesh\n3,192,385 triangles",
+          "x": 364,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Front-view detections\n1 objects",
+          "x": 772,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Mean front-view confidence\n28.6 %",
+          "x": 1180,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "h3",
+          "text": "Six analyzed panorama views",
+          "x": 364,
+          "y": 1488,
+          "w": 1192,
+          "h": 62
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Each tile shows the YOLO boxes above and its metric-depth preview below.",
+          "x": 364,
+          "y": 1550,
+          "w": 1192,
+          "h": 38
+        },
+        {
+          "kind": "stImage",
+          "text": "Front \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 364,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Front \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 366,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 3.67\u201316.36 m",
+          "x": 364,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 3.67\u201316.36 m",
+          "x": 366,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Right \u00b7 3 detections \u00b7 512\u00d7512",
+          "x": 772,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Right \u00b7 3 detections \u00b7 512\u00d7512",
+          "x": 774,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 3.58\u20138.18 m",
+          "x": 772,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 3.58\u20138.18 m",
+          "x": 774,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Back \u00b7 0 detections \u00b7 512\u00d7512",
+          "x": 1180,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Back \u00b7 0 detections \u00b7 512\u00d7512",
+          "x": 1182,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 3.97\u20139.55 m",
+          "x": 1180,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 3.97\u20139.55 m",
+          "x": 1182,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Left \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 364,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Left \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 366,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 5.30\u201311.16 m",
+          "x": 364,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 5.30\u201311.16 m",
+          "x": 366,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Up \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 772,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Up \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 774,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 4.85\u20136.98 m",
+          "x": 772,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 4.85\u20136.98 m",
+          "x": 774,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Down \u00b7 0 detections \u00b7 512\u00d7512",
+          "x": 1180,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Down \u00b7 0 detections \u00b7 512\u00d7512",
+          "x": 1182,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 0.60\u20134.07 m",
+          "x": 1180,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 0.60\u20134.07 m",
+          "x": 1182,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "The displayed surface is depth-derived and is not a watertight solid.",
+          "x": 364,
+          "y": 3286,
+          "w": 1192,
+          "h": 38
+        }
+      ]
+    },
+    {
+      "state": "result:church_meeting_room.jpg",
+      "seconds": 21.0,
+      "error_elements": 0,
+      "widgets": [
+        {
+          "kind": "stSlider",
+          "text": "Assumed room height (m)\n\n2.60\n\n2.00\n\n5.00",
+          "x": 364,
+          "y": 124,
+          "w": 758,
+          "h": 68
+        },
+        {
+          "kind": "stFileUploader",
+          "text": "church_...g_room.jpg\n52.5MB\nadd icon\nadd",
+          "x": 1138,
+          "y": 69,
+          "w": 270,
+          "h": 95
+        },
+        {
+          "kind": "stButton",
+          "text": "Reset",
+          "x": 1425,
+          "y": 69,
+          "w": 131,
+          "h": 40
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 336,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 375,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 413,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 451,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "",
+          "x": 381,
+          "y": 490,
+          "w": 1158,
+          "h": 38
+        },
+        {
+          "kind": "span.panel-title",
+          "text": "Panorama image view",
+          "x": 380,
+          "y": 352,
+          "w": 155,
+          "h": 26
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 380,
+          "y": 390,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stImage",
+          "text": "",
+          "x": 380,
+          "y": 446,
+          "w": 532,
+          "h": 266
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Uploaded 360\u00b0 equirectangular panorama. The square front view is one of the six perspective projections used for analysis.",
+          "x": 380,
+          "y": 728,
+          "w": 532,
+          "h": 61
+        },
+        {
+          "kind": "span.panel-title",
+          "text": "Reconstructed room surface",
+          "x": 1008,
+          "y": 352,
+          "w": 198,
+          "h": 26
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 1008,
+          "y": 390,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "",
+          "x": 1008,
+          "y": 446,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stSelectbox",
+          "text": "Camera view",
+          "x": 1008,
+          "y": 502,
+          "w": 532,
+          "h": 68
+        },
+        {
+          "kind": "stCheckbox",
+          "text": "Hide ceiling (see into the room from above)",
+          "x": 1008,
+          "y": 586,
+          "w": 299,
+          "h": 24
+        },
+        {
+          "kind": "stPlotlyChart",
+          "text": "",
+          "x": 1008,
+          "y": 626,
+          "w": 532,
+          "h": 475
+        },
+        {
+          "kind": "div.panel-caption",
+          "text": "1,690,111 points \u00b7 Color by RGB",
+          "x": 1008,
+          "y": 1117,
+          "w": 532,
+          "h": 20
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download colored point cloud (.PLY)",
+          "x": 1008,
+          "y": 1137,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download surface mesh (.PLY)",
+          "x": 1008,
+          "y": 1193,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stLinkButton",
+          "text": "Download depth and diagnostics (.ZIP)",
+          "x": 1008,
+          "y": 1249,
+          "w": 532,
+          "h": 40
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Includes six raw and room-constrained float32 depth maps, plus a JSON manifest.",
+          "x": 1008,
+          "y": 1305,
+          "w": 532,
+          "h": 38
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Surface mesh\n3,297,007 triangles",
+          "x": 364,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Front-view detections\n1 objects",
+          "x": 772,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "div.metric-card",
+          "text": "Mean front-view confidence\n34.1 %",
+          "x": 1180,
+          "y": 1376,
+          "w": 376,
+          "h": 97
+        },
+        {
+          "kind": "h3",
+          "text": "Six analyzed panorama views",
+          "x": 364,
+          "y": 1488,
+          "w": 1192,
+          "h": 62
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Each tile shows the YOLO boxes above and its metric-depth preview below.",
+          "x": 364,
+          "y": 1550,
+          "w": 1192,
+          "h": 38
+        },
+        {
+          "kind": "stImage",
+          "text": "Front \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 364,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Front \u00b7 1 detections \u00b7 512\u00d7512",
+          "x": 366,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 1.15\u20137.41 m",
+          "x": 364,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 1.15\u20137.41 m",
+          "x": 366,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Right \u00b7 10 detections \u00b7 512\u00d7512",
+          "x": 772,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Right \u00b7 10 detections \u00b7 512\u00d7512",
+          "x": 774,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 0.70\u20138.33 m",
+          "x": 772,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 0.70\u20138.33 m",
+          "x": 774,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Back \u00b7 4 detections \u00b7 512\u00d7512",
+          "x": 1180,
+          "y": 1588,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Back \u00b7 4 detections \u00b7 512\u00d7512",
+          "x": 1182,
+          "y": 1972,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 0.96\u20138.40 m",
+          "x": 1180,
+          "y": 2012,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 0.96\u20138.40 m",
+          "x": 1182,
+          "y": 2396,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Left \u00b7 7 detections \u00b7 512\u00d7512",
+          "x": 364,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Left \u00b7 7 detections \u00b7 512\u00d7512",
+          "x": 366,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 2.86\u201312.57 m",
+          "x": 364,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 2.86\u201312.57 m",
+          "x": 366,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Up \u00b7 3 detections \u00b7 512\u00d7512",
+          "x": 772,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Up \u00b7 3 detections \u00b7 512\u00d7512",
+          "x": 774,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 1.47\u20133.56 m",
+          "x": 772,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 1.47\u20133.56 m",
+          "x": 774,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Down \u00b7 2 detections \u00b7 512\u00d7512",
+          "x": 1180,
+          "y": 2437,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Down \u00b7 2 detections \u00b7 512\u00d7512",
+          "x": 1182,
+          "y": 2821,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stImage",
+          "text": "Predicted depth \u00b7 0.61\u20132.36 m",
+          "x": 1180,
+          "y": 2861,
+          "w": 376,
+          "h": 408
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "Predicted depth \u00b7 0.61\u20132.36 m",
+          "x": 1182,
+          "y": 3245,
+          "w": 372,
+          "h": 22
+        },
+        {
+          "kind": "stCaptionContainer",
+          "text": "The displayed surface is depth-derived and is not a watertight solid.",
+          "x": 364,
+          "y": 3286,
+          "w": 1192,
+          "h": 38
+        }
+      ]
+    }
+  ],
+  "console": [
+    "warning: Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+  ]
+}
