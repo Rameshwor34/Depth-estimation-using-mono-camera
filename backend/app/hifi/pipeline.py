@@ -1,0 +1,147 @@
+"""HiFi reconstruction: one panorama -> textured GLB (+ PLY for download).
+
+Stages are timed and logged; GPU tensors are released between stages by the
+depth module. Selected with DEPTHROOM_QUALITY=high|ultra (standard keeps the
+old path).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import math
+import os
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+import cv2
+import numpy as np
+
+from app.hifi.config import QualitySettings, settings
+from app.hifi.glb import GlbNode, write_glb
+from app.hifi.inputs import PanoramaInput, prepare
+from app.hifi.mesh import build_sphere_mesh, cut_discontinuities
+from app.hifi.projection import CUBE_BASES, cube_view, render_view, view_to_erp
+from app.hifi.sphere import planar_to_radial
+from app.hifi.texture import textured_primitives
+
+log = logging.getLogger("depthroom.hifi")
+DepthFn = Callable[[np.ndarray], np.ndarray]
+
+
+@dataclass
+class HifiResult:
+    glb_path: Path
+    ply_path: Path | None
+    range_erp: np.ndarray
+    pano: PanoramaInput
+    stats: dict = field(default_factory=dict)
+    timings: dict = field(default_factory=dict)
+
+
+class Timer:
+    def __init__(self) -> None:
+        self.t: dict[str, float] = {}
+
+    def __call__(self, name: str):
+        timer = self
+
+        class _Ctx:
+            def __enter__(self):
+                self.start = time.perf_counter()
+                log.info("hifi stage %s: start", name)
+
+            def __exit__(self, *exc):
+                timer.t[name] = round(time.perf_counter() - self.start, 3)
+                log.info("hifi stage %s: %.2fs", name, timer.t[name])
+        return _Ctx()
+
+
+def cube_range_erp(pano: PanoramaInput, depth_fn: DepthFn, erp_w: int, face: int = 518) -> np.ndarray:
+    """Phase C depth: six correctly projected 90° faces, scale-aligned at shared
+    edges by the existing aligner, merged to a radial ERP range map."""
+    from app.vision.pointcloud import align_depth_maps
+
+    erp_h = max(2, int(round(erp_w * (pano.coverage.lat_top - pano.coverage.lat_bottom) / (2 * math.pi))))
+    depths, observed = {}, {}
+    for name in CUBE_BASES:
+        img, obs = render_view(pano.rgb, pano.coverage, cube_view(name, face), cv2.INTER_AREA)
+        depths[name] = np.asarray(depth_fn(img), np.float32)
+        observed[name] = obs
+    try:
+        aligned, _ = align_depth_maps(depths)
+    except ValueError:
+        aligned = depths
+    num = np.zeros((erp_h, erp_w)); den = np.zeros((erp_h, erp_w))
+    for name, z in aligned.items():
+        r = planar_to_radial(z, 90.0).astype(np.float32)
+        r[~observed[name]] = np.nan
+        r_erp, seen = view_to_erp(r, cube_view(name, face), erp_w, erp_h, pano.coverage)
+        ok = seen & np.isfinite(r_erp)
+        num[ok] += r_erp[ok]; den[ok] += 1
+    return np.where(den > 0, num / np.maximum(den, 1), np.nan)
+
+
+def vertex_colors(uv: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+    h, w = rgb.shape[:2]
+    x = np.clip((uv[:, 0] * w).astype(np.int64), 0, w - 1)
+    y = np.clip((uv[:, 1] * h).astype(np.int64), 0, h - 1)
+    return rgb[y, x]
+
+
+def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn, quality: str | None = None,
+             depth_mode: str | None = None, write_ply: bool = True,
+             progress: Callable[[str], None] | None = None) -> HifiResult:
+    cfg: QualitySettings = settings(quality)
+    depth_mode = depth_mode or os.getenv("DEPTHROOM_HIFI_DEPTH", "cube")
+    timer = Timer()
+    with timer("input"):
+        pano = prepare(rgb)
+    erp_w = cfg.geometry_width
+    with timer("depth"):
+        if depth_mode == "cube":
+            range_erp = cube_range_erp(pano, depth_fn, erp_w)
+            depth_diag = {"mode": "cube"}
+        else:
+            from app.hifi.fusion import fuse
+
+            def global_prior() -> np.ndarray:
+                return 1.0 / cube_range_erp(pano, depth_fn, max(256, erp_w // 4))
+
+            res = fuse(pano.rgb, pano.coverage, depth_fn, erp_w, views=cfg.tangent_views,
+                       fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
+                       rotation=pano.gravity_rotation, global_fn=global_prior, progress=progress)
+            range_erp = res.range_erp
+            depth_diag = {"mode": "fused", **res.diagnostics}
+    with timer("mesh"):
+        mesh = build_sphere_mesh(range_erp, pano.coverage, rows=range_erp.shape[0], ring_width=erp_w)
+        keep, cut_info = cut_discontinuities(mesh)
+        mesh.positions = (mesh.positions.astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
+    with timer("texture"):
+        prims, tex_info = textured_primitives(mesh, keep, pano.rgb, cfg.texture_tile_px)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    glb_path = out_dir / f"{name}_{cfg.name}.glb"
+    with timer("export"):
+        glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True})],
+                             extras={"quality": cfg.name, "coverage_v_fov_deg": pano.coverage.v_fov_deg})
+        ply_path = None
+        if write_ply:
+            from app.vision.pointcloud import save_mesh_ply
+            ply_path = out_dir / f"{name}_{cfg.name}_mesh.ply"
+            tris = mesh.triangles[keep].astype(np.int64)
+            used, inv = np.unique(tris.reshape(-1), return_inverse=True)
+            save_mesh_ply(mesh.positions[used], vertex_colors(mesh.uv[used], pano.rgb), inv.reshape(-1, 3).astype(np.int32), ply_path)
+    ys = mesh.positions[np.isfinite(mesh.positions).all(1), 1]
+    stats = {"quality": cfg.name, "input": pano.info, "warnings": pano.warnings, "depth": depth_diag,
+             "mesh": {**mesh.stats, "kept_triangles": int(keep.sum()), "cut": cut_info},
+             "texture": tex_info, "glb": glb_info, "glb_mb": round(glb_info["bytes"] / 1e6, 2),
+             "ceiling_y_m": float(np.percentile(ys, 99)) if ys.size else None,
+             "floor_y_m": float(np.percentile(ys, 1)) if ys.size else None}
+    log.info("hifi done %s", json.dumps({"timings": timer.t, "triangles": int(keep.sum())}))
+    return HifiResult(glb_path, ply_path, range_erp, pano, stats, timer.t)
+
+
+def cache_key(data: bytes, quality: str) -> str:
+    return hashlib.sha256(data + quality.encode()).hexdigest()[:16]
