@@ -47,5 +47,5 @@ scripts/win/*.log
 # capture logs
 docs/hifi/**/backend.log
 docs/hifi/**/frontend.log
-scripts/win/gh/
+scripts/gh_texts/
 docs/hifi/logs/gh_*.txt
