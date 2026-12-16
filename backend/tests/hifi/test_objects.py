@@ -36,3 +36,18 @@ def test_object_refinement_rejects_inconsistent_crops():
     wild = lambda fov: (lambda img: np.random.default_rng(0).uniform(0.5, 9, img.shape[:2]))  # noqa: E731
     out, info = refine_objects(q, rgb, cov, wild, [{"label": "chair", "confidence": 0.9, "lon": 0, "lat": -10, "size_deg": 20}], size=64)
     assert info["objects_refined"] == 0 and np.allclose(out, q)
+
+
+def test_background_layer_fills_cut_strips_with_original_pixels():
+    from app.hifi.objects import observed_cover
+    cov = detect_coverage(512, 256)
+    r = np.full((128, 256), 4.0)
+    rgb = (np.random.default_rng(1).random((256, 512, 3)) * 255).astype(np.uint8)
+    # observed surface everywhere except a vertical strip (a cut at a silhouette)
+    uv = np.array([[0, 0], [1, 0], [0, 1], [1, 1]], np.float32)
+    full = observed_cover(uv, np.array([[0, 1, 2], [1, 3, 2]]), 512, 256)
+    assert full.mean() > 0.99
+    cover = full.copy(); cover[:, 200:212] = False
+    r_bg, tex, info = background_layer(r, rgb, cov, tex_width=512, cover=cover)
+    assert info["hole_pixels"] > 0 and np.isfinite(r_bg[:, 100:106]).all()
+    assert np.array_equal(tex[:, 200:212], rgb[:, 200:212])     # seen from the capture point: the photo

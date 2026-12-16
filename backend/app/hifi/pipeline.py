@@ -217,7 +217,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     bg_info: dict = {"enabled": False}
     if os.getenv("DEPTHROOM_HIFI_BACKGROUND", "1") != "0":
         with timer("background"):
-            bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb)
+            bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb, mesh=mesh, keep=keep)
             if bg_prims:
                 nodes_extra.append(GlbNode("inpainted", bg_prims, {"layer": "inpainted", "measured": False}))
     with timer("texture"):
@@ -246,15 +246,22 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
 
 
 def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: int,
-                          push: float = 1.004, rgb: np.ndarray | None = None) -> tuple[list, dict]:
+                          push: float = 1.004, rgb: np.ndarray | None = None, mesh=None,
+                          keep: np.ndarray | None = None) -> tuple[list, dict]:
     """Inpainted background layer behind near-side depth edges (separate, unmeasured GLB node).
 
     Seen from the capture point it fills the strips that ``cut_discontinuities`` removes at
     silhouettes; from other viewpoints it shows plausible background instead of a hole.
     """
-    from app.hifi.objects import background_layer
+    from app.hifi.objects import background_layer, observed_cover
     src = pano.rgb if rgb is None else rgb
-    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=min(4096, src.shape[1]))
+    tw = min(4096, src.shape[1])
+    th = max(2, int(round(tw * range_erp.shape[0] / range_erp.shape[1])))
+    cover = None
+    if mesh is not None:
+        tris = mesh.triangles if keep is None else mesh.triangles[keep]
+        cover = observed_cover(mesh.uv, tris, tw, th)
+    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=tw, cover=cover)
     info = {"enabled": True, **info}
     if not np.isfinite(r_bg).any():
         return [], info

@@ -78,3 +78,13 @@ Each entry: decision, why, and what would change it.
 21. **Object refinement** crops (≤ 24, by confidence, 4°–80° objects) come from the same COCO + YOLO-World
     detections the six-view panel shows; a crop is accepted only if its scale vs the fused solution is
     within 0.33–3 and its ring residual ≤ 5 %. YOLO-World needs `clip` (ultralytics fork) — in requirements.
+22. **Background layer is visibility-driven.** The observed mesh's kept triangles are rasterised in
+    texture space (`observed_cover`); every direction it leaves open (cut strips, also *inside* objects
+    such as a table edge vs its top) gets layer geometry, textured with the ORIGINAL pixel (exact from the
+    capture point), and inpainted colour is used only where the observed surface hides the layer. This
+    replaced the fixed 3-cell rim, which left inpainted smears visible through wider strips (church
+    detail_a 23.4 dB → 32.2 dB) and black slivers at chair edges. Coverage of every view is now 100 %.
+23. **Reference area-averaging happens in linear light.** The GPU filters sRGB textures in linear space;
+    averaging gamma-encoded values darkens high-contrast texture (carpet −6 grey levels), which had been
+    scored as viewer error. Church Phase F, bias −0.5: mean 30.23 dB / 0.932 (gamma ref) → 31.82 / 0.939
+    (linear ref). Thresholds unchanged. EVAL_LODBIAS=<v> overrides the viewer bias for sweeps.
