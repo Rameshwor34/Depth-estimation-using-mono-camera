@@ -1,0 +1,10 @@
+START Wed 12/16/2026 16:01:24.76 
+{"reprojection_mean": {"psnr_db": 23.692817030983672, "ssim": 0.7626162778486907}, "seam_lon180_ratio": 1.1658283031522467, "fps_1080p": 71.93374841322616, "payload_mb": 56.08, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+{"reprojection_mean": {"psnr_db": 23.661563646034836, "ssim": 0.7644578304791024}, "seam_lon180_ratio": 1.2421843114847768, "fps_1080p": 143.85880077369427, "payload_mb": 56.38, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+{"reprojection_mean": {"psnr_db": 39.15494807404278, "ssim": 0.9831171150657437}, "seam_lon180_ratio": 3.4035192365046227, "fps_1080p": 143.92839864537976, "payload_mb": 29.57, "consistency": {"median": 0.023478822547149614, "p95": 1.0661605851200195, "samples": 588763}}
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+{"reprojection_mean": {"psnr_db": 39.062552194029266, "ssim": 0.9828711848267407}, "seam_lon180_ratio": 3.950745301360985, "fps_1080p": 71.90332326283988, "payload_mb": 33.62, "consistency": {"median": 0.01589871531603726, "p95": 0.06886855424525878, "samples": 1051654}}
+EXIT 0 Wed 12/16/2026 16:07:12.20 

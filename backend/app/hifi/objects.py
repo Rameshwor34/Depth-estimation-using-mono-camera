@@ -1,0 +1,192 @@
+"""Phase F: objects, occlusions and honesty.
+
+* refine_objects: each detected object gets its own higher-resolution tangent view
+  through the depth model; the prediction is aligned (disparity affine) to the fused
+  solution on a ring just outside the object and blended in with a feathered mask.
+* background_layer: a single viewpoint cannot see behind objects. Near-side depth
+  edges get a background surface (far-side range extended under the object) and an
+  inpainted texture. It is exported as a separate GLB node labelled "inpainted" and
+  never mixed into the measured geometry.
+* nadir_mask: tripod / stitching patch at the nadir, detected in a nadir tangent view
+  and inpainted there; those triangles also go to the "inpainted" node.
+* open_vocab_detect: YOLO-World with classes the COCO model lacks (pews, altar, lamps,
+  frames, railings), merged with the face detections.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import os
+
+import cv2
+import numpy as np
+
+from app.hifi.projection import View, look_view, render_view, view_to_erp
+from app.hifi.sphere import ErpCoverage, dirs_to_lonlat, erp_grid, lonlat_to_dirs, planar_to_radial
+
+log = logging.getLogger("depthroom.hifi")
+OPEN_VOCAB_CLASSES = ["pew", "church bench", "altar", "lamp", "chandelier", "candle", "picture frame", "painting",
+                      "railing", "statue", "plant", "chair", "table", "door", "window", "workbench", "shelf", "tool"]
+
+
+def detections_to_directions(faces: list[dict], face_views: dict[str, View]) -> list[dict]:
+    """Face-normalised boxes -> object centre direction and angular size."""
+    objs = []
+    for face in faces:
+        v = face_views[face["direction"]]
+        for det in face["detections"]:
+            x1, y1, x2, y2 = (c * v.size for c in det["box"])
+            corners = np.array([[x1, y1], [x2, y1], [x1, y2], [x2, y2], [(x1 + x2) / 2, (y1 + y2) / 2]])
+            f, r, u = (np.asarray(a, float) for a in (v.forward, v.right, v.up))
+            t = math.tan(math.radians(v.fov_deg) / 2)
+            d = f + ((2 * (corners[:, 0] + 0.5) / v.size - 1) * t)[:, None] * r + ((1 - 2 * (corners[:, 1] + 0.5) / v.size) * t)[:, None] * u
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            ang = math.degrees(max(math.acos(np.clip(d[i] @ d[4], -1, 1)) for i in range(4))) * 2
+            lon, lat = dirs_to_lonlat(d[4])
+            objs.append({"label": det["label"], "confidence": det["confidence"], "lon": math.degrees(float(lon)),
+                         "lat": math.degrees(float(lat)), "size_deg": ang})
+    return objs
+
+
+def refine_objects(q: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, depth_for_fov, objects: list[dict],
+                   max_objects: int = 24, size: int = 518) -> tuple[np.ndarray, dict]:
+    H, W = q.shape
+    out = q.copy()
+    done = []
+    for obj in sorted(objects, key=lambda o: -o["confidence"])[:max_objects]:
+        if obj["size_deg"] < 4 or obj["size_deg"] > 80:
+            continue
+        fov = float(np.clip(obj["size_deg"] * 1.6, 12, 90))
+        view = look_view(obj["lon"], obj["lat"], fov, size)
+        img, observed = render_view(rgb, coverage, view)
+        if observed.mean() < 0.9:
+            continue
+        z = np.asarray(depth_for_fov(fov)(img), np.float64)
+        q_v = 1.0 / np.maximum(planar_to_radial(z, fov), 1e-3)
+        q_e, seen = view_to_erp(q_v.astype(np.float32), view, W, H, coverage)
+        # object region = the central 1/1.6 of the view; ring = the outer band
+        a = (np.arange(size) + 0.5) / size * 2 - 1
+        xx, yy = np.meshgrid(a, a)
+        rad = np.maximum(np.abs(xx), np.abs(yy))
+        inner = (rad < 1 / 1.6).astype(np.float32)
+        ring = ((rad > 0.7) & (rad < 0.95)).astype(np.float32)
+        inner_e, _ = view_to_erp(cv2.GaussianBlur(inner, (0, 0), size * 0.03), view, W, H, coverage)
+        ring_e, _ = view_to_erp(ring, view, W, H, coverage)
+        ok = seen & np.isfinite(q_e) & np.isfinite(out)
+        rsel = ok & (np.nan_to_num(ring_e) > 0.5)
+        if rsel.sum() < 200:
+            continue
+        A = np.stack((q_e[rsel], np.ones(rsel.sum())), 1)
+        (sa, sb), *_ = np.linalg.lstsq(A, out[rsel], rcond=None)
+        if not 0.33 < sa < 3.0:   # both models are metric: a wild scale means the crop is unreliable
+            continue
+        resid = np.median(np.abs(sa * q_e[rsel] + sb - out[rsel]) / out[rsel])
+        if resid > 0.05:          # the crop disagrees with its surroundings: keep the fused solution
+            continue
+        w = np.clip(np.nan_to_num(inner_e), 0, 1) * ok
+        out = np.where(w > 0, (1 - w) * out + w * (sa * q_e + sb), out)
+        done.append({"label": obj["label"], "fov_deg": round(fov, 1), "ring_residual": float(resid)})
+    return out, {"objects_refined": len(done), "objects": done}
+
+
+def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge_tau: float = 0.08,
+                     reach_px: int | None = None, tex_width: int = 2048) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Background range behind near-side depth edges and an inpainted ERP texture.
+
+    Returns (r_bg with NaN outside the layer, inpainted texture tex_width×(tex_width/2·cov), info).
+    """
+    H, W = r.shape
+    reach = reach_px or max(4, W // 128)
+    lr = np.log(np.nan_to_num(r, nan=np.nanmedian(r)))
+    # far envelope: grey-scale dilation of log range (farther wins) removes narrow near objects
+    k = 2 * reach + 1
+    far = cv2.dilate(lr.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    near_side = (far - lr) > edge_tau
+    near_side &= cv2.dilate(_edges(lr, edge_tau).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | \
+        cv2.dilate(near_side.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    region = cv2.morphologyEx(near_side.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+    r_bg = np.where(region, np.exp(far), np.nan).astype(np.float32)
+    # texture: inpaint the foreground pixels from the background around them
+    th = max(2, int(round(tex_width * H / W)))
+    tex = cv2.resize(rgb, (tex_width, th), interpolation=cv2.INTER_AREA)
+    mask = cv2.resize(region.astype(np.uint8) * 255, (tex_width, th), interpolation=cv2.INTER_NEAREST)
+    mask = cv2.dilate(mask, np.ones((5, 5), np.uint8))
+    tex_bgr = cv2.inpaint(cv2.cvtColor(tex, cv2.COLOR_RGB2BGR), mask, 9, cv2.INPAINT_TELEA)
+    info = {"edge_tau": edge_tau, "reach_px": reach, "layer_pixels": int(region.sum()),
+            "layer_fraction": float(region.mean())}
+    return r_bg, cv2.cvtColor(tex_bgr, cv2.COLOR_BGR2RGB), info
+
+
+def _edges(lr: np.ndarray, tau: float) -> np.ndarray:
+    gx = np.abs(np.roll(lr, -1, 1) - lr); gy = np.zeros_like(lr); gy[:-1] = np.abs(lr[1:] - lr[:-1])
+    return (gx > tau) | (gy > tau)
+
+
+def nadir_mask(rgb: np.ndarray, coverage: ErpCoverage, size: int = 512, cap_deg: float = 14.0
+               ) -> tuple[np.ndarray | None, dict]:
+    """Detect a tripod / retouched patch around the nadir and inpaint it in a nadir view.
+
+    Returns the ERP pixels to replace (H×W×3 uint8 with the inpainted values, or None) and info.
+    """
+    if coverage.lat_bottom > -math.radians(90 - cap_deg):
+        return None, {"nadir": "not captured"}
+    view = look_view(0, -90, 2 * cap_deg + 20, size)
+    img, observed = render_view(rgb, coverage, view)
+    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    a = (np.arange(size) + 0.5) / size * 2 - 1
+    xx, yy = np.meshgrid(a, a)
+    rr = np.hypot(xx, yy)
+    t = math.tan(math.radians(cap_deg)) / math.tan(math.radians((2 * cap_deg + 20) / 2))
+    inner = rr < t
+    ring = (rr > t) & (rr < t * 1.6)
+    # tripods are dark, retouched patches are flat: either differs from the floor ring around them
+    lap = cv2.Laplacian(gray, cv2.CV_32F)
+    dark = (gray[inner].mean() < gray[ring].mean() - 25) or (np.percentile(gray[inner], 10) < np.percentile(gray[ring], 10) - 30)
+    flat = lap[inner].var() < 0.25 * lap[ring].var()
+    info = {"nadir_dark": bool(dark), "nadir_flat": bool(flat), "cap_deg": cap_deg}
+    if not (dark or flat):
+        info["nadir"] = "clean"
+        return None, info
+    mask = (inner * 255).astype(np.uint8)
+    fixed = cv2.cvtColor(cv2.inpaint(cv2.cvtColor(img, cv2.COLOR_RGB2BGR), mask, 15, cv2.INPAINT_TELEA), cv2.COLOR_BGR2RGB)
+    # write back into the panorama copy used for texturing (only inside the cap)
+    H, W = rgb.shape[:2]
+    lon, lat = erp_grid(W, H, coverage)
+    cap = lat < -math.radians(90 - cap_deg)
+    rows = np.flatnonzero(cap.any(1))
+    out = rgb.copy()
+    d = lonlat_to_dirs(lon[rows], lat[rows])
+    px, py, front = view.project(d.reshape(-1, 3))
+    vals = cv2.remap(fixed, px.reshape(len(rows), W).astype(np.float32), py.reshape(len(rows), W).astype(np.float32),
+                     cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    sub = out[rows]
+    sub[cap[rows]] = vals[cap[rows]]
+    out[rows] = sub
+    info.update(nadir="inpainted", pixels=int(cap.sum()))
+    return out, info
+
+
+def open_vocab_detect(img: np.ndarray, conf: float = 0.2):
+    """YOLO-World detections for classes the COCO detector lacks; None if unavailable."""
+    if os.getenv("DEPTHROOM_OPEN_VOCAB", "1") == "0":
+        return None
+    try:
+        from ultralytics import YOLOWorld
+    except ImportError:
+        return None
+    global _WORLD
+    try:
+        _WORLD
+    except NameError:
+        _WORLD = None
+    if _WORLD is None:
+        try:
+            path = os.getenv("DEPTHROOM_YOLO_WORLD", "yolov8s-worldv2.pt")
+            _WORLD = YOLOWorld(path)
+            _WORLD.set_classes(OPEN_VOCAB_CLASSES)
+        except Exception as exc:  # noqa: BLE001 - download blocked or incompatible weights
+            log.warning("YOLO-World unavailable: %s", exc)
+            _WORLD = False
+    if _WORLD is False:
+        return None
+    return _WORLD

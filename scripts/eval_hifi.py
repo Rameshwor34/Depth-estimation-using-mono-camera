@@ -27,7 +27,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.hifi.projection import cube_view, look_view, render_view  # noqa: E402
+from app.hifi.inputs import prepare  # noqa: E402
+from app.hifi.projection import View, cube_view, look_view, render_view  # noqa: E402
 from app.hifi.sphere import detect_coverage  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
@@ -154,6 +155,28 @@ def main() -> None:
     out = ROOT / args.out; out.mkdir(parents=True, exist_ok=True)
     pano = np.asarray(Image.open(ROOT / args.panorama).convert("RGB"))
     cov = detect_coverage(pano.shape[1], pano.shape[0])
+    # The mesh lives in the gravity-levelled world frame (world = R @ camera). Render the
+    # reference views along the same world rays: camera-frame axes are R^T @ world axes.
+    R = np.eye(3) if args.mesh.endswith(".ply") and "standard" in args.mesh else prepare(pano).gravity_rotation
+
+    def levelled(view: View) -> View:
+        return View(tuple(R.T @ np.asarray(view.forward)), tuple(R.T @ np.asarray(view.right)),
+                    tuple(R.T @ np.asarray(view.up)), view.fov_deg, view.size)
+    src_px_per_deg = pano.shape[1] / 360.0
+
+    def reference(view: View) -> tuple[np.ndarray, np.ndarray]:
+        # Anti-aliased ground truth: when the view minifies the source, supersample the exact
+        # projection and area-average it (what a correctly prefiltered renderer converges to).
+        # Plain point sampling at 2x minification aliases (carpet, ceiling boards) and would be
+        # scored as viewer error. Zoomed views (source coarser than the view) use ss = 1.
+        ss = int(min(4, max(1, np.ceil(src_px_per_deg / (view.size / view.fov_deg)))))
+        if ss == 1:
+            return render_view(pano, cov, view)
+        big = View(view.forward, view.right, view.up, view.fov_deg, view.size * ss)
+        img, obs = render_view(pano, cov, big)
+        img = cv2.resize(img, (view.size, view.size), interpolation=cv2.INTER_AREA)
+        obs = cv2.resize(obs.astype(np.float32), (view.size, view.size), interpolation=cv2.INTER_AREA) > 0.999
+        return img, obs
     fmt = "ply" if args.mesh.endswith(".ply") else "glb"
     route = "pointcloud" if fmt == "ply" else "mesh"
     proc = None
@@ -186,7 +209,7 @@ def main() -> None:
             per = {}
             for face in CUBES:
                 img, mask = shot(f"cube_{face}")
-                src, obs = render_view(pano, cov, cube_view(face, args.size))
+                src, obs = reference(levelled(cube_view(face, args.size)))
                 m = mask & obs
                 per[face] = {"psnr_db": psnr(img, src, m), "ssim": ssim(img, src, m), "coverage": float(m.mean() / max(obs.mean(), 1e-9))}
                 if face == "back":   # longitude ±180° runs down the centre column
@@ -200,7 +223,7 @@ def main() -> None:
             det = {}
             for name, (lon, lat) in DETAILS.items():
                 img, mask = shot(name)
-                src, obs = render_view(pano, cov, look_view(lon, lat, 20, args.size))
+                src, obs = reference(levelled(look_view(lon, lat, 20, args.size)))
                 m = mask & obs
                 det[name] = {"psnr_db": psnr(img, src, m), "ssim": ssim(img, src, m),
                              "sharpness_ratio_vs_source": sharpness(img, m) / max(sharpness(src, m), 1e-9)}

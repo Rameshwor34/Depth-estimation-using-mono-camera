@@ -1,0 +1,204 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 2047,
+    "height": 708,
+    "pixels_per_degree": 5.686111111111111,
+    "v_fov_deg": 124.51392281387396,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 277,
+      "tilt_deg": 0.3648027344801274,
+      "vertical": [
+        -0.001963722871313708,
+        0.9999797306677097,
+        0.00605657049984587
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [
+    "Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved",
+    "Source resolution limits close-zoom clarity (5.7 px/deg)"
+  ],
+  "depth": {
+    "mode": "fused",
+    "global_prior": {
+      "model": "dap"
+    },
+    "views": 20,
+    "fov_deg": 105.0,
+    "view_size": 518,
+    "erp": [
+      1536,
+      531
+    ],
+    "affine": {
+      "pairs": 300000,
+      "grid": 3,
+      "rejected_views": 0,
+      "relative_pair_residual_by_iter": [
+        0.1669235640853328,
+        0.02859293136199592,
+        0.02840070052184749,
+        0.028486877163363764,
+        0.028568172385828473,
+        0.028622396997278726,
+        0.028656143165381977,
+        0.02867663971331352
+      ]
+    },
+    "merge": {
+      "cg_iterations": 314,
+      "relative_residual": 9.902299287803922e-07
+    },
+    "consistency": {
+      "median": 0.01589871531603726,
+      "p95": 0.06886855424525878,
+      "samples": 1051654
+    }
+  },
+  "room": {
+    "room_height_prior_m": null
+  },
+  "mesh": {
+    "rings": 706,
+    "equator_segments": 2042,
+    "vertices": 1174954,
+    "triangles": 2346590,
+    "kept_triangles": 1500000,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 11256,
+      "jump_only": 0,
+      "grazing_only": 115539
+    }
+  },
+  "cleanup": {
+    "spikes": {
+      "spike_k_mad": 6.0,
+      "spikes_replaced": 527,
+      "mad_log": 1e-06
+    },
+    "denoise": {
+      "bnf_iterations": 2,
+      "sigma_n": 0.15,
+      "sigma_r": 0.03
+    },
+    "planes": {
+      "planes": [
+        {
+          "plane": "floor",
+          "normal": [
+            -0.0598,
+            -0.9982,
+            0.0001
+          ],
+          "offset_m": 2.267,
+          "support_px": 22226,
+          "rms_m_before": 0.016231433380337026,
+          "applied": false
+        },
+        {
+          "plane": "ceiling",
+          "normal": [
+            -0.0191,
+            -0.9998,
+            -0.0036
+          ],
+          "offset_m": -1.3227,
+          "support_px": 100400,
+          "rms_m_before": 0.016689459207290244,
+          "applied": false
+        },
+        {
+          "plane": "wall_19",
+          "normal": [
+            -0.9925,
+            0.0193,
+            0.1203
+          ],
+          "offset_m": -1.7516,
+          "support_px": 24723,
+          "rms_m_before": 0.013931568886945888,
+          "applied": false
+        },
+        {
+          "plane": "wall_16",
+          "normal": [
+            -0.9864,
+            0.0493,
+            -0.1567
+          ],
+          "offset_m": -1.6814,
+          "support_px": 24435,
+          "rms_m_before": 0.014669741707391616,
+          "applied": false
+        },
+        {
+          "plane": "wall_18",
+          "normal": [
+            0.9926,
+            -0.0193,
+            -0.1201
+          ],
+          "offset_m": 1.7512,
+          "support_px": 25036,
+          "rms_m_before": 0.01410311207261167,
+          "applied": false
+        },
+        {
+          "plane": "wall_15",
+          "normal": [
+            0.9869,
+            -0.0495,
+            0.1533
+          ],
+          "offset_m": 1.6789,
+          "support_px": 24810,
+          "rms_m_before": 0.015142862420904443,
+          "applied": false
+        }
+      ],
+      "rms_gate_m": 0.012,
+      "band_rel": 0.015
+    },
+    "components": {
+      "components": 1,
+      "min_component_triangles": 1167,
+      "components_dropped": 0,
+      "triangles_dropped": 0
+    },
+    "silhouettes": {
+      "boundary_vertices": 12801,
+      "smoothing_iterations": 2
+    },
+    "decimation": {
+      "decimation": "pyfqmr",
+      "triangles_after": 1500000
+    }
+  },
+  "texture": {
+    "tiles": 2,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "fallback_triangles": 0,
+    "fallback_fraction": 0.0
+  },
+  "glb": "jado_phaseE_high.glb",
+  "glb_mb": 33.62,
+  "ceiling_y_m": 1.3629440069198608,
+  "floor_y_m": -2.4350905418395996,
+  "timings_s": {
+    "input": 0.493,
+    "depth": 55.661,
+    "cleanup": 2.733,
+    "mesh": 13.258,
+    "texture": 0.568,
+    "export": 0.411
+  },
+  "total_s": 73.15,
+  "peak_vram_gb": 3.2,
+  "peak_ram_gb": 4.95
+}

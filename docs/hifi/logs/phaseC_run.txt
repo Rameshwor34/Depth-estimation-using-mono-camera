@@ -1,0 +1,13 @@
+START Wed 12/16/2026 12:09:09.83 
+  TCP    0.0.0.0:8000           0.0.0.0:0              LISTENING       6072
+  TCP    0.0.0.0:8501           0.0.0.0:0              LISTENING       6072
+  TCP    [::]:8000              [::]:0                 LISTENING       6072
+  TCP    [::]:8501              [::]:0                 LISTENING       6072
+  TCP    [::1]:8000             [::]:0                 LISTENING       984
+  TCP    [::1]:8501             [::]:0                 LISTENING       984
+  TCP    [2400:1a00:4b22:8f75:91f8:3aca:534f:5391]:49421  [2409:40f2:2167:b86e:8000::]:64170  SYN_SENT        26612
+jado_standard_mesh {'fps': 143.92839864537976, 'render_info': {'frame': 838, 'calls': 1, 'triangles': 3189086, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 65643519}
+jado_phaseC_high {'fps': 143.9632228405516, 'render_info': {'frame': 822, 'calls': 2, 'triangles': 1281322, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 28969576}
+church_meeting_room_standard_mesh {'fps': 143.94580863674855, 'render_info': {'frame': 833, 'calls': 1, 'triangles': 3296764, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 68085308}
+church_meeting_room_phaseC_high {'fps': 143.9632228405516, 'render_info': {'frame': 841, 'calls': 16, 'triangles': 1453555, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 55531496}
+EXIT 0 Wed 12/16/2026 12:10:55.20 
