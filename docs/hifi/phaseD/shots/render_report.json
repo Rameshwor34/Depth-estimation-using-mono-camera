@@ -1,0 +1,43 @@
+{
+  "jado_phaseD_high": {
+    "fps": 143.9283986453799,
+    "render_info": {
+      "frame": 820,
+      "calls": 2,
+      "triangles": 1316349,
+      "points": 0,
+      "lines": 0
+    },
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bytes": 29574868
+  },
+  "church_meeting_room_phaseD_high": {
+    "fps": 143.87619393060098,
+    "render_info": {
+      "frame": 850,
+      "calls": 16,
+      "triangles": 1483713,
+      "points": 0,
+      "lines": 0
+    },
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "bytes": 56075164
+  },
+  "console_tail": [
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "error: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384",
+    "info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384"
+  ]
+}

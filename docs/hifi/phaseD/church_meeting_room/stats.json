@@ -1,0 +1,93 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 8192,
+    "height": 4096,
+    "pixels_per_degree": 22.755555555555556,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 321,
+      "tilt_deg": 0.25362728086528197,
+      "vertical": [
+        0.00263321055156212,
+        0.9999902024844447,
+        0.0035582491917407477
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [],
+  "depth": {
+    "mode": "fused",
+    "global_prior": {
+      "model": "dap"
+    },
+    "views": 18,
+    "fov_deg": 105.0,
+    "view_size": 518,
+    "erp": [
+      1536,
+      768
+    ],
+    "affine": {
+      "pairs": 300000,
+      "grid": 3,
+      "rejected_views": 0,
+      "relative_pair_residual_by_iter": [
+        0.18995771251061006,
+        0.01618039686103587,
+        0.015587749147809754,
+        0.01541992784152418,
+        0.015380055154259773,
+        0.015381203421817497,
+        0.015394690760819445,
+        0.015410264659979364
+      ]
+    },
+    "merge": {
+      "cg_iterations": 400,
+      "relative_residual": 0.0005058016856326566
+    },
+    "consistency": {
+      "median": 0.0071061376337312465,
+      "p95": 0.04039241044985369,
+      "samples": 1153945
+    }
+  },
+  "mesh": {
+    "rings": 768,
+    "equator_segments": 1536,
+    "vertices": 751760,
+    "triangles": 1501980,
+    "kept_triangles": 1483713,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 18267,
+      "jump_only": 0,
+      "grazing_only": 64052
+    }
+  },
+  "texture": {
+    "tiles": 15,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "fallback_triangles": 737,
+    "fallback_fraction": 0.0004967267928500998
+  },
+  "glb": "church_meeting_room_phaseD_high.glb",
+  "glb_mb": 56.08,
+  "ceiling_y_m": 2.4816761016845703,
+  "floor_y_m": -1.4401328563690186,
+  "timings_s": {
+    "input": 0.575,
+    "depth": 54.363,
+    "mesh": 5.272,
+    "texture": 2.864,
+    "export": 0.655
+  },
+  "total_s": 63.76,
+  "peak_vram_gb": 3.2,
+  "peak_ram_gb": 5.52
+}

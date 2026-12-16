@@ -1,0 +1,284 @@
+{
+  "church_meeting_room:dav2": {
+    "seconds": 39.7,
+    "peak_vram_gb": 0.74,
+    "consistency": {
+      "median": 0.034874916076660156,
+      "p95": 0.14245836436748505,
+      "samples": 1153503
+    },
+    "edge_agreement": 0.9009042102288782,
+    "affine_iters": 0.043588975449231765,
+    "range_m_p5_p95": [
+      2.8687691688537598,
+      10.49563980102539
+    ]
+  },
+  "church_meeting_room:moge2": {
+    "error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230d4-4dc19d837cc20adc438c5d58;dd79ea2d-a614-461f-b35f-490dc51500d6)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.",
+    "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1799, in _get_metadata_or_catch_error\n    metadata = get_hf_file_metadata(\n               ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_validators.py\", line 89, in _inner_fn\n    return fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1706, in get_hf_file_metadata\n    response = _httpx2_follow_hub_redirects_with_backoff(\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 779, in _httpx2_follow_hub_redirects_with_backoff\n    hf_raise_for_status(response)\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 900, in hf_raise_for_status\n    raise _format(RemoteEntryNotFoundError, message, response, repo_type=repo_type, repo_id=repo_id) from e\nhuggingface_hub.errors.RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230d4-4dc19d837cc20adc438c5d58;dd79ea2d-a614-461f-b35f-490dc51500d6)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.\n"
+  },
+  "carpentry_shop_01:dav2": {
+    "seconds": 31.0,
+    "peak_vram_gb": 0.74,
+    "consistency": {
+      "median": 0.022268861532211304,
+      "p95": 0.12664294242858887,
+      "samples": 1153870
+    },
+    "edge_agreement": 0.9228878214184798,
+    "affine_iters": 0.029529851131445302,
+    "range_m_p5_p95": [
+      3.6943185329437256,
+      16.05192756652832
+    ]
+  },
+  "carpentry_shop_01:moge2": {
+    "error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230f5-312a93ac1089921b0a9681c1;10a80758-4fb7-44c6-9d46-1a2772e99a20)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.",
+    "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1799, in _get_metadata_or_catch_error\n    metadata = get_hf_file_metadata(\n               ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_validators.py\", line 89, in _inner_fn\n    return fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1706, in get_hf_file_metadata\n    response = _httpx2_follow_hub_redirects_with_backoff(\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 779, in _httpx2_follow_hub_redirects_with_backoff\n    hf_raise_for_status(response)\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 900, in hf_raise_for_status\n    raise _format(RemoteEntryNotFoundError, message, response, repo_type=repo_type, repo_id=repo_id) from e\nhuggingface_hub.errors.RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b2230f5-312a93ac1089921b0a9681c1;10a80758-4fb7-44c6-9d46-1a2772e99a20)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.\n"
+  },
+  "jado:dav2": {
+    "seconds": 15.2,
+    "peak_vram_gb": 0.74,
+    "consistency": {
+      "median": 0.06518048048019409,
+      "p95": 0.24703900516033173,
+      "samples": 591342
+    },
+    "edge_agreement": 0.8709387388123748,
+    "affine_iters": 0.07977340564057453,
+    "range_m_p5_p95": [
+      6.098400592803955,
+      16.834247589111328
+    ]
+  },
+  "jado:moge2": {
+    "error": "RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b223105-5019389d775320553afa13a0;851ae812-9d22-4cd8-9528-71ea6bf0aa4b)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.",
+    "trace": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1799, in _get_metadata_or_catch_error\n    metadata = get_hf_file_metadata(\n               ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_validators.py\", line 89, in _inner_fn\n    return fn(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\file_download.py\", line 1706, in get_hf_file_metadata\n    response = _httpx2_follow_hub_redirects_with_backoff(\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 779, in _httpx2_follow_hub_redirects_with_backoff\n    hf_raise_for_status(response)\n  File \"C:\\Users\\LENOVO\\Desktop\\Depth-estimation-using-mono-camera\\.venv\\Lib\\site-packages\\huggingface_hub\\utils\\_http.py\", line 900, in hf_raise_for_status\n    raise _format(RemoteEntryNotFoundError, message, response, repo_type=repo_type, repo_id=repo_id) from e\nhuggingface_hub.errors.RemoteEntryNotFoundError: 404 Client Error. (Request ID: Root=1-6b223105-5019389d775320553afa13a0;851ae812-9d22-4cd8-9528-71ea6bf0aa4b)\n\nEntry Not Found for url: https://huggingface.co/Ruicheng/moge-2-vitl-normal/resolve/main/model.pt.\n"
+  },
+  "church_meeting_room:dav2+cube+1": {
+    "seconds": 41.7,
+    "peak_vram_gb": 0.74,
+    "consistency": {
+      "median": 0.03945915562134761,
+      "p95": 0.1539172506462019,
+      "samples": 1153503
+    },
+    "edge_agreement": 0.9068380898558915,
+    "affine_iters": 0.066665147570665,
+    "range_m_p5_p95": [
+      2.096888303756714,
+      8.003339767456055
+    ]
+  },
+  "church_meeting_room:dav2+cube+3": {
+    "seconds": 51.6,
+    "peak_vram_gb": 0.74,
+    "consistency": {
+      "median": 0.00952716052061997,
+      "p95": 0.0843581408903711,
+      "samples": 1153503
+    },
+    "edge_agreement": 0.9075445040972026,
+    "affine_iters": 0.025640684245898788,
+    "range_m_p5_p95": [
+      2.0939719676971436,
+      8.251076698303223
+    ]
+  },
+  "church_meeting_room:dav2+dap+3": {
+    "seconds": 48.6,
+    "peak_vram_gb": 3.59,
+    "consistency": {
+      "median": 0.008428157652386914,
+      "p95": 0.07531900102105592,
+      "samples": 1153503
+    },
+    "edge_agreement": 0.9089855891494772,
+    "affine_iters": 0.036834848791346346,
+    "range_m_p5_p95": [
+      1.3584332466125488,
+      4.438520431518555
+    ]
+  },
+  "church_meeting_room:moge2+dap+3": {
+    "seconds": 70.4,
+    "peak_vram_gb": 3.2,
+    "consistency": {
+      "median": 0.0071061376337312465,
+      "p95": 0.04039241044985369,
+      "samples": 1153945
+    },
+    "edge_agreement": 0.9267589714608646,
+    "affine_iters": 0.015410264659979364,
+    "range_m_p5_p95": [
+      1.227766752243042,
+      4.525193691253662
+    ]
+  },
+  "carpentry_shop_01:dav2+cube+1": {
+    "seconds": 34.2,
+    "peak_vram_gb": 1.42,
+    "consistency": {
+      "median": 0.024163998606039294,
+      "p95": 0.13276028548350582,
+      "samples": 1153870
+    },
+    "edge_agreement": 0.9235942356597909,
+    "affine_iters": 0.041822879719680225,
+    "range_m_p5_p95": [
+      2.726130962371826,
+      12.847957611083984
+    ]
+  },
+  "carpentry_shop_01:dav2+cube+3": {
+    "seconds": 48.0,
+    "peak_vram_gb": 1.42,
+    "consistency": {
+      "median": 0.005803510447875748,
+      "p95": 0.09680530250854641,
+      "samples": 1153870
+    },
+    "edge_agreement": 0.925572195535462,
+    "affine_iters": 0.01754519574317059,
+    "range_m_p5_p95": [
+      2.6674070358276367,
+      12.909573554992676
+    ]
+  },
+  "carpentry_shop_01:dav2+dap+3": {
+    "seconds": 48.1,
+    "peak_vram_gb": 3.59,
+    "consistency": {
+      "median": 0.006197380599598623,
+      "p95": 0.09267578287543254,
+      "samples": 1153870
+    },
+    "edge_agreement": 0.9284826222096637,
+    "affine_iters": 0.03076732400854772,
+    "range_m_p5_p95": [
+      1.521487832069397,
+      6.783731460571289
+    ]
+  },
+  "carpentry_shop_01:moge2+dap+3": {
+    "seconds": 51.4,
+    "peak_vram_gb": 3.59,
+    "consistency": {
+      "median": 0.006253585191424271,
+      "p95": 0.053726736906560324,
+      "samples": 1152314
+    },
+    "edge_agreement": 0.940265611754733,
+    "affine_iters": 0.013987967529088865,
+    "range_m_p5_p95": [
+      1.5197083950042725,
+      6.755465507507324
+    ]
+  },
+  "jado:dav2+cube+1": {
+    "seconds": 17.3,
+    "peak_vram_gb": 1.42,
+    "consistency": {
+      "median": 0.03021477409300699,
+      "p95": 0.11572589799255603,
+      "samples": 591342
+    },
+    "edge_agreement": 0.852588990150803,
+    "affine_iters": 0.051644425509061724,
+    "range_m_p5_p95": [
+      5.622193813323975,
+      9.5841064453125
+    ]
+  },
+  "jado:dav2+cube+3": {
+    "seconds": 28.9,
+    "peak_vram_gb": 1.42,
+    "consistency": {
+      "median": 0.013099716081579116,
+      "p95": 0.08076617246152858,
+      "samples": 591342
+    },
+    "edge_agreement": 0.8587600637541379,
+    "affine_iters": 0.030333680146974365,
+    "range_m_p5_p95": [
+      5.487930774688721,
+      10.27090835571289
+    ]
+  },
+  "jado:dav2+dap+3": {
+    "seconds": 29.5,
+    "peak_vram_gb": 3.59,
+    "consistency": {
+      "median": 0.018860485504805624,
+      "p95": 0.09555617141983237,
+      "samples": 591342
+    },
+    "edge_agreement": 0.8612938820548449,
+    "affine_iters": 0.10546749479010697,
+    "range_m_p5_p95": [
+      1.686417818069458,
+      3.9282774925231934
+    ]
+  },
+  "jado:moge2+dap+3": {
+    "seconds": 32.8,
+    "peak_vram_gb": 3.59,
+    "consistency": {
+      "median": 0.023478822547149614,
+      "p95": 1.0661605851200195,
+      "samples": 588763
+    },
+    "edge_agreement": 0.890064980179002,
+    "affine_iters": 0.04164800403407265,
+    "range_m_p5_p95": [
+      1.7218071222305298,
+      4.096998691558838
+    ]
+  },
+  "church_meeting_room:moge2+cube+3": {
+    "seconds": 52.1,
+    "peak_vram_gb": 1.81,
+    "consistency": {
+      "median": 0.007841390357356648,
+      "p95": 0.04625971934759035,
+      "samples": 1153945
+    },
+    "edge_agreement": 0.9289912404634078,
+    "affine_iters": 0.018304149915764463,
+    "range_m_p5_p95": [
+      1.1230260133743286,
+      5.388664245605469
+    ]
+  },
+  "carpentry_shop_01:moge2+cube+3": {
+    "seconds": 51.9,
+    "peak_vram_gb": 1.81,
+    "consistency": {
+      "median": 0.006242436119350991,
+      "p95": 0.05765595817441478,
+      "samples": 1152314
+    },
+    "edge_agreement": 0.9423848544786663,
+    "affine_iters": 0.01270872234227627,
+    "range_m_p5_p95": [
+      2.016615152359009,
+      9.553742408752441
+    ]
+  },
+  "jado:moge2+cube+3": {
+    "seconds": 33.1,
+    "peak_vram_gb": 1.81,
+    "consistency": {
+      "median": 0.027501697454210383,
+      "p95": 0.2840423222519862,
+      "samples": 588763
+    },
+    "edge_agreement": 0.8951734848175242,
+    "affine_iters": 0.032823416431596475,
+    "range_m_p5_p95": [
+      2.3968546390533447,
+      6.832959175109863
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 2047,
+    "height": 708,
+    "pixels_per_degree": 5.686111111111111,
+    "v_fov_deg": 124.51392281387396,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 277,
+      "tilt_deg": 0.3648027344801274,
+      "vertical": [
+        -0.001963722871313708,
+        0.9999797306677097,
+        0.00605657049984587
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [
+    "Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved",
+    "Source resolution limits close-zoom clarity (5.7 px/deg)"
+  ],
+  "depth": {
+    "mode": "fused",
+    "global_prior": {
+      "model": "dap"
+    },
+    "views": 18,
+    "fov_deg": 105.0,
+    "view_size": 518,
+    "erp": [
+      1536,
+      531
+    ],
+    "affine": {
+      "pairs": 300000,
+      "grid": 3,
+      "rejected_views": 1,
+      "relative_pair_residual_by_iter": [
+        0.20788890212006828,
+        0.038318111442765625,
+        0.03982364233168986,
+        0.04072677726476716,
+        0.04122167851885383,
+        0.04147310046287738,
+        0.04159270738061685,
+        0.04164800403407265
+      ]
+    },
+    "merge": {
+      "cg_iterations": 216,
+      "relative_residual": 9.522088046880162e-07
+    },
+    "consistency": {
+      "median": 0.023478822547149614,
+      "p95": 1.0661605851200195,
+      "samples": 588763
+    }
+  },
+  "mesh": {
+    "rings": 531,
+    "equator_segments": 1536,
+    "vertices": 664835,
+    "triangles": 1327172,
+    "kept_triangles": 1316349,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 10823,
+      "jump_only": 0,
+      "grazing_only": 51955
+    }
+  },
+  "texture": {
+    "tiles": 2,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "fallback_triangles": 0,
+    "fallback_fraction": 0.0
+  },
+  "glb": "jado_phaseD_high.glb",
+  "glb_mb": 29.57,
+  "ceiling_y_m": 1.4824060201644897,
+  "floor_y_m": -2.3399758338928223,
+  "timings_s": {
+    "input": 0.488,
+    "depth": 47.718,
+    "mesh": 2.703,
+    "texture": 0.488,
+    "export": 0.343
+  },
+  "total_s": 51.76,
+  "peak_vram_gb": 3.2,
+  "peak_ram_gb": 5.52
+}

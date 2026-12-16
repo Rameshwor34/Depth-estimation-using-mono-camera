@@ -21,9 +21,17 @@ from PIL import Image  # noqa: E402
 
 from app.core.config import OUTPUTS_3D_DIR  # noqa: E402
 from app.hifi.pipeline import run_hifi  # noqa: E402
-from app.vision.depth_anything_v2 import estimate_depth  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
+
+
+def peak_ram_gb() -> float | None:
+    try:
+        import psutil
+        info = psutil.Process().memory_info()
+        return round(getattr(info, "peak_wset", info.rss) / 1e9, 2)
+    except ImportError:
+        return None
 
 
 def main() -> None:
@@ -34,13 +42,14 @@ def main() -> None:
         if torch.cuda.is_available():
             torch.cuda.reset_peak_memory_stats()
         t0 = time.perf_counter()
-        res = run_hifi(rgb, OUTPUTS_3D_DIR, f"{path.stem}_{tag}", lambda a: estimate_depth(Image.fromarray(a)),
+        res = run_hifi(rgb, OUTPUTS_3D_DIR, f"{path.stem}_{tag}", None,   # configured models (moge2 + dap)
                        quality=quality, depth_mode=mode, write_ply=True)
         total = time.perf_counter() - t0
         out = ROOT / "docs" / "hifi" / tag / path.stem
         out.mkdir(parents=True, exist_ok=True)
         stats = {**res.stats, "timings_s": res.timings, "total_s": round(total, 2), "glb": res.glb_path.name,
-                 "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if torch.cuda.is_available() else None}
+                 "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if torch.cuda.is_available() else None,
+                 "peak_ram_gb": peak_ram_gb()}
         (out / "stats.json").write_text(json.dumps(stats, indent=2, default=float))
         np.save(OUTPUTS_3D_DIR / f"{path.stem}_{tag}_range.npy", res.range_erp.astype(np.float32))
         print(path.stem, quality, mode, f"{total:.1f}s", stats["mesh"]["kept_triangles"], "tris", stats["glb_mb"], "MB", flush=True)

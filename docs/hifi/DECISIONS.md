@@ -36,3 +36,19 @@ Each entry: decision, why, and what would change it.
     to them (404s). Recorded in `logs/phaseC_run.txt`.
 12. **Tests default to `DEPTHROOM_QUALITY=standard`** (root conftest) so existing API tests keep
     exercising the unchanged pipeline; HiFi tests call the HiFi code directly.
+13. **Phase D models (benchmarked on the RTX 5060, `docs/hifi/phaseD/bench_depth.json`):**
+    local = MoGe-2 ViT-L (`microsoft/moge-2-vitl-normal`, told each view's true FOV), global =
+    Depth Any Panoramas (DAP). Both downloaded on first use into the git-ignored weights cache.
+    The original Depth Anything V2 metric (ViT-B Hypersim) remains the fallback.
+    Licences: MoGe code MIT, **MoGe-2 weights CC BY-NC-SA 4.0 (non-commercial)** — acceptable for
+    this fellowship project, must be revisited for commercial use; DAP weights Apache-2.0, its
+    DINOv3 backbone code under Meta's DINOv3 licence. Depth Anything 3 was not benchmarked
+    (time); the brief's "verify yourself" check found MoGe-2's original HF repo emptied and moved.
+14. **DAP output** is treated as radial range: depth = prediction × 100 m (the repo's own
+    visualisation maps 1.0 to 100 m). Partial panoramas are placed at their latitudes on a black
+    sphere and cropped back.
+15. **Per-view correction is a 3×3 bilinear grid of (a, b)** (the brief's fallback), because one
+    affine pair left low-frequency error (median 3.9 %, p95 15 % on church_meeting_room).
+16. **Data term of the gradient-domain merge** is the confidence-weighted blend of the aligned
+    views (detail) with the global prior only filling gaps; the brief's μ(q − q_g) would pull fine
+    detail towards the 1024-px global map.
