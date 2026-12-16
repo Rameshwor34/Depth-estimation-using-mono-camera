@@ -1,0 +1,157 @@
+{
+  "front": {
+    "before": {
+      "size": 512,
+      "detections": 1,
+      "labels": [
+        "potted plant"
+      ],
+      "depth_range_m": [
+        3.672565221786499,
+        16.357351303100586
+      ],
+      "depth_edge_sharpness": 0.052221331745386124
+    },
+    "after": {
+      "size": 652,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        0.9975863695144653,
+        4.821696758270264
+      ],
+      "depth_edge_sharpness": 0.03843095153570175
+    }
+  },
+  "right": {
+    "before": {
+      "size": 512,
+      "detections": 3,
+      "labels": [
+        "potted plant",
+        "potted plant",
+        "vase"
+      ],
+      "depth_range_m": [
+        3.5811500549316406,
+        8.178561210632324
+      ],
+      "depth_edge_sharpness": 0.028727883473038673
+    },
+    "after": {
+      "size": 652,
+      "detections": 4,
+      "labels": [
+        "potted plant",
+        "potted plant",
+        "potted plant",
+        "potted plant"
+      ],
+      "depth_range_m": [
+        0.837399959564209,
+        2.2299928665161133
+      ],
+      "depth_edge_sharpness": 0.025064079090952873
+    }
+  },
+  "back": {
+    "before": {
+      "size": 512,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        3.9682605266571045,
+        9.55069351196289
+      ],
+      "depth_edge_sharpness": 0.01904917322099209
+    },
+    "after": {
+      "size": 652,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        0.8949830532073975,
+        3.079793930053711
+      ],
+      "depth_edge_sharpness": 0.031106291338801384
+    }
+  },
+  "left": {
+    "before": {
+      "size": 512,
+      "detections": 1,
+      "labels": [
+        "potted plant"
+      ],
+      "depth_range_m": [
+        5.2980055809021,
+        11.158549308776855
+      ],
+      "depth_edge_sharpness": 0.05049288272857666
+    },
+    "after": {
+      "size": 652,
+      "detections": 3,
+      "labels": [
+        "potted plant",
+        "potted plant",
+        "truck"
+      ],
+      "depth_range_m": [
+        1.0607410669326782,
+        3.0965099334716797
+      ],
+      "depth_edge_sharpness": 0.03272509202361107
+    }
+  },
+  "up": {
+    "before": {
+      "size": 512,
+      "detections": 1,
+      "labels": [
+        "clock"
+      ],
+      "depth_range_m": [
+        4.852299213409424,
+        6.9849982261657715
+      ],
+      "depth_edge_sharpness": 0.002826024778187275
+    },
+    "after": {
+      "size": 652,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        0.8706974387168884,
+        1.1057690382003784
+      ],
+      "depth_edge_sharpness": 0.014883408322930336
+    }
+  },
+  "down": {
+    "before": {
+      "size": 512,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        0.5993936657905579,
+        4.0668745040893555
+      ],
+      "depth_edge_sharpness": 0.025987904518842697
+    },
+    "after": {
+      "size": 652,
+      "detections": 3,
+      "labels": [
+        "book",
+        "book",
+        "person"
+      ],
+      "depth_range_m": [
+        0.7998831868171692,
+        1.9841543436050415
+      ],
+      "depth_edge_sharpness": 0.06472280621528625
+    }
+  }
+}

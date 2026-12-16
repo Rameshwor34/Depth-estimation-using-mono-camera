@@ -1,0 +1,159 @@
+{
+  "front": {
+    "before": {
+      "size": 512,
+      "detections": 1,
+      "labels": [
+        "cup"
+      ],
+      "depth_range_m": [
+        3.0874266624450684,
+        19.66365623474121
+      ],
+      "depth_edge_sharpness": 0.08904578536748886
+    },
+    "after": {
+      "size": 2048,
+      "detections": 1,
+      "labels": [
+        "boat"
+      ],
+      "depth_range_m": [
+        1.040071964263916,
+        5.847405910491943
+      ],
+      "depth_edge_sharpness": 0.04781288281083107
+    }
+  },
+  "right": {
+    "before": {
+      "size": 512,
+      "detections": 3,
+      "labels": [
+        "chair",
+        "dining table",
+        "dining table"
+      ],
+      "depth_range_m": [
+        3.141631603240967,
+        19.89246368408203
+      ],
+      "depth_edge_sharpness": 0.09970135986804962
+    },
+    "after": {
+      "size": 2048,
+      "detections": 1,
+      "labels": [
+        "chair"
+      ],
+      "depth_range_m": [
+        0.996451735496521,
+        7.276264190673828
+      ],
+      "depth_edge_sharpness": 0.051750339567661285
+    }
+  },
+  "back": {
+    "before": {
+      "size": 512,
+      "detections": 4,
+      "labels": [
+        "bench",
+        "dining table",
+        "dining table",
+        "refrigerator"
+      ],
+      "depth_range_m": [
+        2.768850326538086,
+        19.384370803833008
+      ],
+      "depth_edge_sharpness": 0.15683571994304657
+    },
+    "after": {
+      "size": 2048,
+      "detections": 2,
+      "labels": [
+        "bench",
+        "bench"
+      ],
+      "depth_range_m": [
+        0.9961611032485962,
+        5.016969203948975
+      ],
+      "depth_edge_sharpness": 0.0700979232788086
+    }
+  },
+  "left": {
+    "before": {
+      "size": 512,
+      "detections": 1,
+      "labels": [
+        "train"
+      ],
+      "depth_range_m": [
+        2.7721099853515625,
+        19.830108642578125
+      ],
+      "depth_edge_sharpness": 0.1314099282026291
+    },
+    "after": {
+      "size": 2048,
+      "detections": 2,
+      "labels": [
+        "airplane",
+        "bench"
+      ],
+      "depth_range_m": [
+        1.0327646732330322,
+        9.449773788452148
+      ],
+      "depth_edge_sharpness": 0.05554348602890968
+    }
+  },
+  "up": {
+    "before": {
+      "size": 512,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        2.4473040103912354,
+        3.3041138648986816
+      ],
+      "depth_edge_sharpness": 0.02404758334159851
+    },
+    "after": {
+      "size": 2048,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        1.3369314670562744,
+        1.5865442752838135
+      ],
+      "depth_edge_sharpness": 0.017527570948004723
+    }
+  },
+  "down": {
+    "before": {
+      "size": 512,
+      "detections": 0,
+      "labels": [],
+      "depth_range_m": [
+        1.6789286136627197,
+        2.421992301940918
+      ],
+      "depth_edge_sharpness": 0.0019167599966749549
+    },
+    "after": {
+      "size": 2048,
+      "detections": 1,
+      "labels": [
+        "kite"
+      ],
+      "depth_range_m": [
+        1.0073968172073364,
+        1.0633223056793213
+      ],
+      "depth_edge_sharpness": 0.00040175390313379467
+    }
+  }
+}

@@ -1,0 +1,525 @@
+{
+  "church_meeting_room": {
+    "front": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "bench"
+        ],
+        "depth_range_m": [
+          1.1487077474594116,
+          7.408324718475342
+        ],
+        "depth_edge_sharpness": 0.10101770609617233
+      },
+      "after": {
+        "size": 2048,
+        "detections": 4,
+        "labels": [
+          "bench",
+          "bench",
+          "bench",
+          "clock"
+        ],
+        "depth_range_m": [
+          0.4498303532600403,
+          2.6289560794830322
+        ],
+        "depth_edge_sharpness": 0.03634554147720337
+      }
+    },
+    "right": {
+      "before": {
+        "size": 512,
+        "detections": 10,
+        "labels": [
+          "bed",
+          "bench",
+          "book",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "couch",
+          "dining table"
+        ],
+        "depth_range_m": [
+          0.6979719400405884,
+          8.327597618103027
+        ],
+        "depth_edge_sharpness": 0.15121449530124664
+      },
+      "after": {
+        "size": 2048,
+        "detections": 12,
+        "labels": [
+          "bench",
+          "bench",
+          "bench",
+          "bench",
+          "bench",
+          "bench",
+          "bench",
+          "chair",
+          "person",
+          "person",
+          "person",
+          "person"
+        ],
+        "depth_range_m": [
+          0.26978397369384766,
+          2.89719820022583
+        ],
+        "depth_edge_sharpness": 0.05699141323566437
+      }
+    },
+    "back": {
+      "before": {
+        "size": 512,
+        "detections": 4,
+        "labels": [
+          "bench",
+          "chair",
+          "dining table",
+          "keyboard"
+        ],
+        "depth_range_m": [
+          0.957003653049469,
+          8.399450302124023
+        ],
+        "depth_edge_sharpness": 0.11574161052703857
+      },
+      "after": {
+        "size": 2048,
+        "detections": 4,
+        "labels": [
+          "airplane",
+          "bench",
+          "boat",
+          "person"
+        ],
+        "depth_range_m": [
+          0.28395453095436096,
+          2.908090353012085
+        ],
+        "depth_edge_sharpness": 0.05458596348762512
+      }
+    },
+    "left": {
+      "before": {
+        "size": 512,
+        "detections": 7,
+        "labels": [
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "dining table"
+        ],
+        "depth_range_m": [
+          2.8612403869628906,
+          12.567238807678223
+        ],
+        "depth_edge_sharpness": 0.056162260472774506
+      },
+      "after": {
+        "size": 2048,
+        "detections": 8,
+        "labels": [
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "chair",
+          "dining table"
+        ],
+        "depth_range_m": [
+          0.960134744644165,
+          3.3202667236328125
+        ],
+        "depth_edge_sharpness": 0.025493387132883072
+      }
+    },
+    "up": {
+      "before": {
+        "size": 512,
+        "detections": 3,
+        "labels": [
+          "apple",
+          "apple",
+          "scissors"
+        ],
+        "depth_range_m": [
+          1.474521517753601,
+          3.5582497119903564
+        ],
+        "depth_edge_sharpness": 0.14196830987930298
+      },
+      "after": {
+        "size": 2048,
+        "detections": 5,
+        "labels": [
+          "scissors",
+          "scissors",
+          "sports ball",
+          "sports ball",
+          "sports ball"
+        ],
+        "depth_range_m": [
+          0.9890636205673218,
+          1.798661708831787
+        ],
+        "depth_edge_sharpness": 0.04698629304766655
+      }
+    },
+    "down": {
+      "before": {
+        "size": 512,
+        "detections": 2,
+        "labels": [
+          "chair",
+          "scissors"
+        ],
+        "depth_range_m": [
+          0.6058551669120789,
+          2.361384153366089
+        ],
+        "depth_edge_sharpness": 0.0814211443066597
+      },
+      "after": {
+        "size": 2048,
+        "detections": 1,
+        "labels": [
+          "tie"
+        ],
+        "depth_range_m": [
+          0.2676813006401062,
+          0.9678224325180054
+        ],
+        "depth_edge_sharpness": 0.062024835497140884
+      }
+    }
+  },
+  "carpentry_shop_01": {
+    "front": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "cup"
+        ],
+        "depth_range_m": [
+          3.0874266624450684,
+          19.66365623474121
+        ],
+        "depth_edge_sharpness": 0.08904578536748886
+      },
+      "after": {
+        "size": 2048,
+        "detections": 1,
+        "labels": [
+          "boat"
+        ],
+        "depth_range_m": [
+          1.040071964263916,
+          5.847405910491943
+        ],
+        "depth_edge_sharpness": 0.04781288281083107
+      }
+    },
+    "right": {
+      "before": {
+        "size": 512,
+        "detections": 3,
+        "labels": [
+          "chair",
+          "dining table",
+          "dining table"
+        ],
+        "depth_range_m": [
+          3.141631603240967,
+          19.89246368408203
+        ],
+        "depth_edge_sharpness": 0.09970135986804962
+      },
+      "after": {
+        "size": 2048,
+        "detections": 1,
+        "labels": [
+          "chair"
+        ],
+        "depth_range_m": [
+          0.996451735496521,
+          7.276264190673828
+        ],
+        "depth_edge_sharpness": 0.051750339567661285
+      }
+    },
+    "back": {
+      "before": {
+        "size": 512,
+        "detections": 4,
+        "labels": [
+          "bench",
+          "dining table",
+          "dining table",
+          "refrigerator"
+        ],
+        "depth_range_m": [
+          2.768850326538086,
+          19.384370803833008
+        ],
+        "depth_edge_sharpness": 0.15683571994304657
+      },
+      "after": {
+        "size": 2048,
+        "detections": 2,
+        "labels": [
+          "bench",
+          "bench"
+        ],
+        "depth_range_m": [
+          0.9961611032485962,
+          5.016969203948975
+        ],
+        "depth_edge_sharpness": 0.0700979232788086
+      }
+    },
+    "left": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "train"
+        ],
+        "depth_range_m": [
+          2.7721099853515625,
+          19.830108642578125
+        ],
+        "depth_edge_sharpness": 0.1314099282026291
+      },
+      "after": {
+        "size": 2048,
+        "detections": 2,
+        "labels": [
+          "airplane",
+          "bench"
+        ],
+        "depth_range_m": [
+          1.0327646732330322,
+          9.449773788452148
+        ],
+        "depth_edge_sharpness": 0.05554348602890968
+      }
+    },
+    "up": {
+      "before": {
+        "size": 512,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          2.4473040103912354,
+          3.3041138648986816
+        ],
+        "depth_edge_sharpness": 0.02404758334159851
+      },
+      "after": {
+        "size": 2048,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          1.3369314670562744,
+          1.5865442752838135
+        ],
+        "depth_edge_sharpness": 0.017527570948004723
+      }
+    },
+    "down": {
+      "before": {
+        "size": 512,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          1.6789286136627197,
+          2.421992301940918
+        ],
+        "depth_edge_sharpness": 0.0019167599966749549
+      },
+      "after": {
+        "size": 2048,
+        "detections": 1,
+        "labels": [
+          "kite"
+        ],
+        "depth_range_m": [
+          1.0073968172073364,
+          1.0633223056793213
+        ],
+        "depth_edge_sharpness": 0.00040175390313379467
+      }
+    }
+  },
+  "jado": {
+    "front": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "potted plant"
+        ],
+        "depth_range_m": [
+          3.672565221786499,
+          16.357351303100586
+        ],
+        "depth_edge_sharpness": 0.052221331745386124
+      },
+      "after": {
+        "size": 652,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          0.9975863695144653,
+          4.821696758270264
+        ],
+        "depth_edge_sharpness": 0.03843095153570175
+      }
+    },
+    "right": {
+      "before": {
+        "size": 512,
+        "detections": 3,
+        "labels": [
+          "potted plant",
+          "potted plant",
+          "vase"
+        ],
+        "depth_range_m": [
+          3.5811500549316406,
+          8.178561210632324
+        ],
+        "depth_edge_sharpness": 0.028727883473038673
+      },
+      "after": {
+        "size": 652,
+        "detections": 4,
+        "labels": [
+          "potted plant",
+          "potted plant",
+          "potted plant",
+          "potted plant"
+        ],
+        "depth_range_m": [
+          0.837399959564209,
+          2.2299928665161133
+        ],
+        "depth_edge_sharpness": 0.025064079090952873
+      }
+    },
+    "back": {
+      "before": {
+        "size": 512,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          3.9682605266571045,
+          9.55069351196289
+        ],
+        "depth_edge_sharpness": 0.01904917322099209
+      },
+      "after": {
+        "size": 652,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          0.8949830532073975,
+          3.079793930053711
+        ],
+        "depth_edge_sharpness": 0.031106291338801384
+      }
+    },
+    "left": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "potted plant"
+        ],
+        "depth_range_m": [
+          5.2980055809021,
+          11.158549308776855
+        ],
+        "depth_edge_sharpness": 0.05049288272857666
+      },
+      "after": {
+        "size": 652,
+        "detections": 3,
+        "labels": [
+          "potted plant",
+          "potted plant",
+          "truck"
+        ],
+        "depth_range_m": [
+          1.0607410669326782,
+          3.0965099334716797
+        ],
+        "depth_edge_sharpness": 0.03272509202361107
+      }
+    },
+    "up": {
+      "before": {
+        "size": 512,
+        "detections": 1,
+        "labels": [
+          "clock"
+        ],
+        "depth_range_m": [
+          4.852299213409424,
+          6.9849982261657715
+        ],
+        "depth_edge_sharpness": 0.002826024778187275
+      },
+      "after": {
+        "size": 652,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          0.8706974387168884,
+          1.1057690382003784
+        ],
+        "depth_edge_sharpness": 0.014883408322930336
+      }
+    },
+    "down": {
+      "before": {
+        "size": 512,
+        "detections": 0,
+        "labels": [],
+        "depth_range_m": [
+          0.5993936657905579,
+          4.0668745040893555
+        ],
+        "depth_edge_sharpness": 0.025987904518842697
+      },
+      "after": {
+        "size": 652,
+        "detections": 3,
+        "labels": [
+          "book",
+          "book",
+          "person"
+        ],
+        "depth_range_m": [
+          0.7998831868171692,
+          1.9841543436050415
+        ],
+        "depth_edge_sharpness": 0.06472280621528625
+      }
+    }
+  }
+}
