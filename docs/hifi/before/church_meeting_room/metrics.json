@@ -1,0 +1,116 @@
+{
+  "file": "panoramas_8k\\church_meeting_room.jpg",
+  "input": {
+    "width": 8192,
+    "height": 4096,
+    "h_over_w": 0.5,
+    "pixels_per_degree": 22.755555555555556,
+    "implied_vfov_deg_if_full_wrap": 180.0
+  },
+  "faces": {
+    "face_size_px": 512,
+    "face_px_per_degree": 5.688888888888889,
+    "source_px_per_degree": 22.755555555555556,
+    "recommended_face_size_ceil_W_over_pi": 2608,
+    "angular_detail_kept_fraction": 0.19631901840490798
+  },
+  "per_face": {
+    "front": {
+      "detections": 1,
+      "min_depth_m": 1.150698184967041,
+      "max_depth_m": 7.40903902053833
+    },
+    "right": {
+      "detections": 10,
+      "min_depth_m": 0.6977826356887817,
+      "max_depth_m": 8.328076362609863
+    },
+    "back": {
+      "detections": 3,
+      "min_depth_m": 0.9580367207527161,
+      "max_depth_m": 8.384988784790039
+    },
+    "left": {
+      "detections": 7,
+      "min_depth_m": 2.8609845638275146,
+      "max_depth_m": 12.578021049499512
+    },
+    "up": {
+      "detections": 3,
+      "min_depth_m": 1.475183129310608,
+      "max_depth_m": 3.5520176887512207
+    },
+    "down": {
+      "detections": 2,
+      "min_depth_m": 0.6070735454559326,
+      "max_depth_m": 2.3616387844085693
+    }
+  },
+  "H4_seam_disagreement_raw_planar": {
+    "median": 0.343312078836608,
+    "p95": 0.8551716414288271
+  },
+  "H4_seam_disagreement_raw_radial": {
+    "median": 0.34331207883660775,
+    "p95": 0.8551716414288271
+  },
+  "H4_seam_disagreement_after_alignment_radial": {
+    "median": 0.0732268935427717,
+    "p95": 0.18248530720215173
+  },
+  "face_scale_factors": {
+    "front": 0.3855,
+    "right": 0.4152,
+    "back": 0.3449,
+    "left": 0.3111,
+    "up": 0.5604,
+    "down": 0.4978
+  },
+  "H5_snap": {
+    "snapped_fraction_by_face": {
+      "front": 0.3737,
+      "right": 0.6128,
+      "back": 0.5128,
+      "left": 0.684,
+      "up": 0.8359,
+      "down": 0.6678
+    },
+    "planes": 8,
+    "moved_gt_1pct_fraction": 0.4179878234863281,
+    "moved_p99_rel": 0.06096191712929544
+  },
+  "mesh_standard": {
+    "triangles": 3296764,
+    "vertices": 1681809,
+    "non_finite_vertices": 0,
+    "sliver_fraction_min_angle_lt5": 0.0033548048935258938,
+    "curtain_fraction_edge_gt_5pct_range": 0.000748612882208129,
+    "zero_area_fraction": 0.0
+  },
+  "mesh_standard_snap_off": {
+    "triangles": 3328106,
+    "vertices": 1692407,
+    "non_finite_vertices": 0,
+    "sliver_fraction_min_angle_lt5": 0.003882388361428392,
+    "curtain_fraction_edge_gt_5pct_range": 0.0009317611878948567,
+    "zero_area_fraction": 0.0
+  },
+  "H1_display": {
+    "renderer": "Plotly Mesh3d with per-vertex colour (frontend/app.py)",
+    "preview_vertices": 46586,
+    "preview_triangles": 86972,
+    "preview_stride_px": 6,
+    "colour_samples_per_degree_preview": 0.9481481481481482,
+    "colour_samples_per_degree_full_mesh": 5.688888888888889,
+    "source_px_per_degree": 22.755555555555556,
+    "payload_mb_estimate": 5.44152
+  },
+  "point_cloud_points": 1690032,
+  "timings_s": {
+    "decode_s": 2.165792799999963,
+    "project_s": 1.156064900000274,
+    "detect_and_depth_s": 1.3655631999999969,
+    "align_s": 0.3793565999999373,
+    "reconstruct_s": 4.293519800000013
+  }
+}

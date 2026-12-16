@@ -1,0 +1,72 @@
+=== Wed 12/16/2026 11:20:39.67 
+Wed Dec 16 11:20:39 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 610.74                 KMD Version: 610.74        CUDA UMD Version: 13.3     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                  Driver-Model | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA GeForce RTX 5060 ...  WDDM  |   00000000:01:00.0  On |                  N/A |
+| N/A   42C    P0             10W /  100W |    1490MiB /   8151MiB |      2%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|    0   N/A  N/A            2200    C+G   ...cord\app-1.0.9273\Discord.exe      N/A      |
+|    0   N/A  N/A            8376    C+G   ...ntrolPanel\SystemSettings.exe      N/A      |
+|    0   N/A  N/A            8992    C+G   ...cw5n1h2txyewy\WidgetBoard.exe      N/A      |
+|    0   N/A  N/A            9416    C+G   ...t\Edge\Application\msedge.exe      N/A      |
+|    0   N/A  N/A           10212    C+G   ...ows\System32\NahimicSvc64.exe      N/A      |
+|    0   N/A  N/A           10704    C+G   ...4__w2gh52qy24etm\Nahimic3.exe      N/A      |
+|    0   N/A  N/A           10748    C+G   C:\Windows\explorer.exe               N/A      |
+|    0   N/A  N/A           10840    C+G   ...indows\System32\ShellHost.exe      N/A      |
+|    0   N/A  N/A           11096    C+G   ...2txyewy\CrossDeviceResume.exe      N/A      |
+|    0   N/A  N/A           11812    C+G   ...Chrome\Application\chrome.exe      N/A      |
+|    0   N/A  N/A           12188    C+G   ..._cw5n1h2txyewy\SearchHost.exe      N/A      |
+|    0   N/A  N/A           12212    C+G   ...y\StartMenuExperienceHost.exe      N/A      |
+|    0   N/A  N/A           12856    C+G   ...ed_copilot\copilotapphost.exe      N/A      |
+|    0   N/A  N/A           12972    C+G   ...2p2nqsd0c76g0\app\ChatGPT.exe      N/A      |
+|    0   N/A  N/A           13428    C+G   ....0.4370.61\msedgewebview2.exe      N/A      |
+|    0   N/A  N/A           15648    C+G   ...ot\Application\copilotapp.exe      N/A      |
+|    0   N/A  N/A           17752    C+G   ...5n1h2txyewy\TextInputHost.exe      N/A      |
+|    0   N/A  N/A           19436    C+G   ...Chrome\Application\chrome.exe      N/A      |
+|    0   N/A  N/A           19552    C+G   ..._pzs8sxrjxfjjc\app\claude.exe      N/A      |
+|    0   N/A  N/A           21144    C+G   ...\codex-computer-use-swift.exe      N/A      |
+|    0   N/A  N/A           21592    C+G   ...aries\Win64\EpicWebHelper.exe      N/A      |
+|    0   N/A  N/A           21656    C+G   ...xyewy\ShellExperienceHost.exe      N/A      |
+|    0   N/A  N/A           22040    C+G   ...em32\ApplicationFrameHost.exe      N/A      |
+|    0   N/A  N/A           23472    C+G   ...cwf2zmmt10c\PSExpressCore.exe      N/A      |
+|    0   N/A  N/A           24744    C+G   ...\cef.win64\steamwebhelper.exe      N/A      |
+|    0   N/A  N/A           25056    C+G   ...m Files (x86)\Steam\steam.exe      N/A      |
+|    0   N/A  N/A           26888    C+G   ....0.4370.61\msedgewebview2.exe      N/A      |
+|    0   N/A  N/A           27856    C+G   ...s\Win64\EpicGamesLauncher.exe      N/A      |
+|    0   N/A  N/A           28996    C+G   ...ayRenderer-Win64-Shipping.exe      N/A      |
+|    0   N/A  N/A           29464    C+G   ..._pzs8sxrjxfjjc\app\claude.exe      N/A      |
+|    0   N/A  N/A           29872    C+G   ...yb3d8bbwe\WindowsTerminal.exe      N/A      |
++-----------------------------------------------------------------------------------------+
+C:\Users\LENOVO\AppData\Local\Programs\Python\Python312\python.exe
+C:\Users\LENOVO\AppData\Local\Microsoft\WindowsApps\python.exe
+C:\Users\LENOVO\AppData\Local\Python\bin\python.exe
+C:\Program Files\Docker\Docker\resources\bin\docker
+C:\Program Files\Docker\Docker\resources\bin\docker.exe
+C:\Program Files\GitHub CLI\gh.exe
+C:\Program Files\Git\cmd\git.exe
+3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]
+2.14.1+cu132 True NVIDIA GeForce RTX 5060 Laptop GPU
+Client:
+ Version:           29.5.3
+ API version:       1.54
+ Go version:        go1.26.4
+ Git commit:        d1c06ef
+ Built:             Wed Jun  3 18:03:06 2026
+ OS/Arch:           windows/amd64
+ Context:           desktop-linux
+failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct and if the daemon is running: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.
+Rameshwor Poudel
+p.rameshwarpoudel20342074@gmail.com
+DONE 
