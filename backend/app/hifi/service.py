@@ -97,4 +97,6 @@ def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float,
         "quality": quality,
         "textured_mesh_url": f"/api/mesh/{res.glb_path.name}",
         "hifi_stats": {**res.stats, "timings_s": res.timings, "y_range_m": [float(ys.min()), float(ys.max())]},
+        # not part of the response model (ignored there); used by evaluation scripts
+        "_face_depths": {f.direction: f.depth_planar for f in faces},
     }

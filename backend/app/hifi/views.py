@@ -174,7 +174,7 @@ def analyse_faces(rgb: np.ndarray, coverage: ErpCoverage, range_erp: np.ndarray,
     return results
 
 
-def edge_sharpness(depth: np.ndarray, image: np.ndarray) -> float:
+def edge_sharpness(depth: np.ndarray, image: np.ndarray | None = None) -> float:
     """Depth-edge sharpness: mean |∇ log z| on the strongest 3 % of depth edges, per pixel of face size."""
     lz = np.log(np.nan_to_num(depth, nan=np.nanmedian(depth)).clip(1e-3)).astype(np.float32)
     g = np.hypot(cv2.Sobel(lz, cv2.CV_32F, 1, 0, ksize=3), cv2.Sobel(lz, cv2.CV_32F, 0, 1, ksize=3)) / 8

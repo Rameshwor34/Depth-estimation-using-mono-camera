@@ -357,6 +357,7 @@ def _analyze_panorama(
             fields = hifi_service.analyse(
                 np.asarray(image), filename, OUTPUTS_3D_DIR, room_height_m, scene_mode.value, quality, created_artifacts
             )
+            fields.pop("_face_depths", None)
             result = PanoramaAnalysisResult(filename=filename, **fields)
             completed = True
             return result
