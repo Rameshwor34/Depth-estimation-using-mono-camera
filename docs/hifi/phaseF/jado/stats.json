@@ -1,0 +1,298 @@
+{
+  "quality": "high",
+  "input": {
+    "width": 2047,
+    "height": 708,
+    "pixels_per_degree": 5.686111111111111,
+    "v_fov_deg": 124.51392281387396,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 277,
+      "tilt_deg": 0.3648027344801274,
+      "vertical": [
+        -0.001963722871313708,
+        0.9999797306677097,
+        0.00605657049984587
+      ],
+      "applied": true
+    }
+  },
+  "warnings": [
+    "Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved",
+    "Source resolution limits close-zoom clarity (5.7 px/deg)"
+  ],
+  "depth": {
+    "mode": "fused",
+    "global_prior": {
+      "model": "dap"
+    },
+    "views": 20,
+    "fov_deg": 105.0,
+    "view_size": 518,
+    "erp": [
+      1536,
+      531
+    ],
+    "affine": {
+      "pairs": 300000,
+      "grid": 3,
+      "rejected_views": 0,
+      "relative_pair_residual_by_iter": [
+        0.1669235640853328,
+        0.02859293136199592,
+        0.02840070052184749,
+        0.028486877163363764,
+        0.028568172385828473,
+        0.028622396997278726,
+        0.028656143165381977,
+        0.02867663971331352
+      ]
+    },
+    "merge": {
+      "cg_iterations": 314,
+      "relative_residual": 9.902299287803922e-07
+    },
+    "consistency": {
+      "median": 0.01589871531603726,
+      "p95": 0.06886855424525878,
+      "samples": 1051654
+    }
+  },
+  "room": {
+    "room_height_prior_m": null
+  },
+  "mesh": {
+    "rings": 706,
+    "equator_segments": 2042,
+    "vertices": 1174954,
+    "triangles": 2346590,
+    "kept_triangles": 1499999,
+    "cut": {
+      "tau": 0.06,
+      "grazing_deg": 78.0,
+      "cut_triangles": 13477,
+      "jump_only": 0,
+      "grazing_only": 109456
+    }
+  },
+  "cleanup": {
+    "spikes": {
+      "spike_k_mad": 6.0,
+      "spikes_replaced": 582,
+      "mad_log": 1e-06
+    },
+    "denoise": {
+      "bnf_iterations": 2,
+      "sigma_n": 0.15,
+      "sigma_r": 0.03
+    },
+    "planes": {
+      "planes": [
+        {
+          "plane": "floor",
+          "normal": [
+            0.0587,
+            0.9983,
+            -0.0039
+          ],
+          "offset_m": -2.2638,
+          "support_px": 22150,
+          "rms_m_before": 0.01539865897939036,
+          "applied": false
+        },
+        {
+          "plane": "ceiling",
+          "normal": [
+            -0.0173,
+            -0.9998,
+            -0.0016
+          ],
+          "offset_m": -1.3213,
+          "support_px": 100206,
+          "rms_m_before": 0.016515809904917907,
+          "applied": false
+        },
+        {
+          "plane": "wall_19",
+          "normal": [
+            0.9924,
+            -0.0176,
+            -0.1221
+          ],
+          "offset_m": 1.7542,
+          "support_px": 23416,
+          "rms_m_before": 0.013627068815764707,
+          "applied": false
+        },
+        {
+          "plane": "wall_16",
+          "normal": [
+            -0.9865,
+            0.0458,
+            -0.1575
+          ],
+          "offset_m": -1.6839,
+          "support_px": 23878,
+          "rms_m_before": 0.014923981255637193,
+          "applied": false
+        },
+        {
+          "plane": "wall_18",
+          "normal": [
+            0.9929,
+            -0.0154,
+            -0.1179
+          ],
+          "offset_m": 1.7516,
+          "support_px": 23657,
+          "rms_m_before": 0.013750666073513673,
+          "applied": false
+        },
+        {
+          "plane": "wall_15",
+          "normal": [
+            -0.9864,
+            0.046,
+            -0.1581
+          ],
+          "offset_m": -1.6844,
+          "support_px": 23924,
+          "rms_m_before": 0.014747506093968415,
+          "applied": false
+        }
+      ],
+      "rms_gate_m": 0.012,
+      "band_rel": 0.015
+    },
+    "components": {
+      "components": 1,
+      "min_component_triangles": 1166,
+      "components_dropped": 0,
+      "triangles_dropped": 0
+    },
+    "silhouettes": {
+      "boundary_vertices": 13936,
+      "smoothing_iterations": 2
+    },
+    "decimation": {
+      "decimation": "pyfqmr",
+      "triangles_after": 1499999
+    }
+  },
+  "texture": {
+    "tiles": 2,
+    "tile_px": 2048,
+    "gutter_px": 8,
+    "cap_deg": 35.0,
+    "cap_top": {
+      "triangles": 34471,
+      "texture_px": 492,
+      "fov_deg": 74.0
+    },
+    "cap_bottom": {
+      "triangles": 60133,
+      "texture_px": 492,
+      "fov_deg": 74.0
+    },
+    "fallback_triangles": 0,
+    "fallback_fraction": 0.0
+  },
+  "background": {
+    "enabled": true,
+    "edge_tau": 0.08,
+    "reach_px": 12,
+    "layer_pixels": 167945,
+    "layer_fraction": 0.20591185067482737,
+    "texture_px": [
+      2047,
+      708
+    ],
+    "rim_px": 4,
+    "inpainted_fraction": 0.19491111423910973,
+    "hole_pixels": 6021,
+    "triangles": 241186,
+    "tiles": 2
+  },
+  "objects": {
+    "objects_refined": 11,
+    "objects": [
+      {
+        "label": "statue",
+        "fov_deg": 27.2,
+        "ring_residual": 0.008593291039662509
+      },
+      {
+        "label": "potted plant",
+        "fov_deg": 17.3,
+        "ring_residual": 0.018155890487137193
+      },
+      {
+        "label": "picture frame",
+        "fov_deg": 27.0,
+        "ring_residual": 0.033868414301939966
+      },
+      {
+        "label": "potted plant",
+        "fov_deg": 15.7,
+        "ring_residual": 0.015976361328940144
+      },
+      {
+        "label": "potted plant",
+        "fov_deg": 16.0,
+        "ring_residual": 0.015971507672527308
+      },
+      {
+        "label": "picture frame",
+        "fov_deg": 23.3,
+        "ring_residual": 0.021233180897914452
+      },
+      {
+        "label": "picture frame",
+        "fov_deg": 14.4,
+        "ring_residual": 0.030796601666952927
+      },
+      {
+        "label": "window",
+        "fov_deg": 33.9,
+        "ring_residual": 0.04002995874981366
+      },
+      {
+        "label": "potted plant",
+        "fov_deg": 12.0,
+        "ring_residual": 0.006665965929649533
+      },
+      {
+        "label": "altar",
+        "fov_deg": 37.7,
+        "ring_residual": 0.03601959045236802
+      },
+      {
+        "label": "picture frame",
+        "fov_deg": 15.4,
+        "ring_residual": 0.01752708378830197
+      }
+    ],
+    "objects_given": 21
+  },
+  "nadir": {
+    "nadir": "not captured"
+  },
+  "glb": "jado_phaseF_high.glb",
+  "glb_mb": 39.88,
+  "ceiling_y_m": 1.3629343509674072,
+  "floor_y_m": -2.435025453567505,
+  "timings_s": {
+    "input": 0.484,
+    "depth": 40.057,
+    "objects": 11.181,
+    "cleanup": 2.686,
+    "mesh": 17.56,
+    "background": 5.502,
+    "texture": 0.695,
+    "export": 0.427,
+    "detect": 1.56
+  },
+  "total_s": 80.19,
+  "peak_vram_gb": 3.26,
+  "peak_ram_gb": 5.17
+}

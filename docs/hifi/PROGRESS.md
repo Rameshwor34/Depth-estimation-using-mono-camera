@@ -48,3 +48,9 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | jado D | 39.15 | 0.983 | 3.40 | 143.9 | 29.6 | 2.35% / 106% |
 | jado E | 39.06 | 0.983 | 3.95 | 71.9 | 33.6 | 1.59% / 6.9% |
 Status: church reprojection (23.7 dB / 0.76) is still BELOW the 32 dB / 0.95 thresholds (not weakened); jado passes reprojection but fails seam and p95 consistency (partial coverage). E improves jado consistency (p95 106% -> 6.9%). Next: investigate church PSNR (unobserved down view, lighting/colour path), seam at lon +-180.
+
+## Phase F (2026-12-16)
+- Background layer (visibility-driven, `inpainted` node), nadir inpaint, object refinement + YOLO-World, gnomonic polar caps, viewer LOD bias −0.75, linear-light reference.
+- church_meeting_room: 32.21 dB / 0.9496 mean (horizontal views 32.4–35.5 dB, ≥ 0.964; up 29.8/0.914, down 27.6/0.898 below threshold); jado 38.29 / 0.980.
+- Full test suite on the laptop: 853 passed (before the cap/visibility commits; re-run in perf-eval).
+- Blocked/logged: none. Disk on C: was at 4.6 GB free; regenerable caches (pip, npm, NuGet, shader caches) were cleared at the user's request.

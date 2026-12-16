@@ -1,0 +1,103 @@
+{
+  "mesh": "church_meeting_room_phaseF_high.glb",
+  "panorama": "panoramas_8k\\church_meeting_room.jpg",
+  "seam_lon180_ratio": 1.0746763599260252,
+  "reprojection": {
+    "front": {
+      "psnr_db": 32.44560225913293,
+      "ssim": 0.9716766699851899,
+      "coverage": 0.9999513626098633
+    },
+    "right": {
+      "psnr_db": 33.40200050049583,
+      "ssim": 0.9748779741314052,
+      "coverage": 0.9999904632568359
+    },
+    "back": {
+      "psnr_db": 32.01728773521565,
+      "ssim": 0.9633122554257051,
+      "coverage": 0.9999637603759766
+    },
+    "left": {
+      "psnr_db": 30.0817912617254,
+      "ssim": 0.9551594032999978,
+      "coverage": 0.99981689453125
+    },
+    "up": {
+      "psnr_db": 28.30559796741657,
+      "ssim": 0.877834368694057,
+      "coverage": 0.999873161315918
+    },
+    "down": {
+      "psnr_db": 25.140510477952507,
+      "ssim": 0.8487809259981641,
+      "coverage": 0.999751091003418
+    }
+  },
+  "reprojection_mean": {
+    "psnr_db": 30.23213170032315,
+    "ssim": 0.9319402662557531
+  },
+  "zoom_details": {
+    "detail_a": {
+      "psnr_db": 32.190902368152514,
+      "ssim": 0.9338619814618656,
+      "sharpness_ratio_vs_source": 0.5733847461089353
+    },
+    "detail_b": {
+      "psnr_db": 31.45041393375507,
+      "ssim": 0.9239020560312495,
+      "sharpness_ratio_vs_source": 0.6802054355774477
+    },
+    "detail_c": {
+      "psnr_db": 31.30471084361097,
+      "ssim": 0.9566689890833715,
+      "sharpness_ratio_vs_source": 0.8080054705630564
+    }
+  },
+  "fps_1080p": 143.92839864537976,
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "payload_mb": 74.18,
+  "mesh_health": {
+    "triangles": 1499999,
+    "vertices": 760406,
+    "connected_components": 4,
+    "components_over_1000_vertices": 3,
+    "boundary_edge_length_m": 1007.5765878068555,
+    "sliver_fraction_min_angle_lt5": 0.019093346062230707,
+    "non_finite_vertices": 0
+  },
+  "planarity": {
+    "floor": {
+      "rms_m": 0.02882821610674231,
+      "points": 53764
+    },
+    "wall_0": {
+      "rms_m": 0.04345584391282887,
+      "points": 8861
+    },
+    "wall_1": {
+      "rms_m": 0.04120218713918589,
+      "points": 9444
+    }
+  },
+  "consistency": {
+    "median": 0.0071061376337312465,
+    "p95": 0.04039241044985369,
+    "samples": 1153945
+  },
+  "timings_s": {
+    "input": 0.568,
+    "depth": 68.528,
+    "objects": 15.944,
+    "cleanup": 4.204,
+    "mesh": 38.307,
+    "background": 14.713,
+    "texture": 4.574,
+    "export": 0.888,
+    "detect": 20.84
+  },
+  "total_s": 168.71,
+  "peak_vram_gb": 3.26,
+  "peak_ram_gb": 5.17
+}

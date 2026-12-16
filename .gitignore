@@ -52,3 +52,6 @@ docs/hifi/logs/gh_*.txt
 docs/hifi/**/backend.log
 docs/hifi/**/eval_backend.log
 backend/weights/dap/
+scripts/win/1_run.bat
+docs/hifi/phaseF/**/*.png
+docs/hifi/phaseF/**/*.log

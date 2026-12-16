@@ -181,9 +181,10 @@ function fitBounds() {
 }
 
 // Trilinear mip selection errs towards blur (a 2x-minified 8K texture rendered ~0.5 px softer
-// than an area-filtered reference). A -0.5 LOD bias restores that detail; 16x anisotropic
-// filtering keeps it from aliasing. Override with #lodbias=<value> in the viewer URL.
-const LOD_BIAS = (() => { const v = parseFloat(new URLSearchParams(location.hash.slice(1)).get('lodbias')); return Number.isFinite(v) ? v : -0.5; })();
+// than an area-filtered reference). A -0.75 LOD bias restores that detail; 16x anisotropic
+// filtering keeps it from aliasing (sweep: 0 / -0.25 / -0.5 / -0.75 / -1.0 -> 29.8 / - / 31.8 / 32.2 / 31.7 dB
+// on church_meeting_room; -1.0 starts to alias). Override with #lodbias=<value> in the viewer URL.
+const LOD_BIAS = (() => { const v = parseFloat(new URLSearchParams(location.hash.slice(1)).get('lodbias')); return Number.isFinite(v) ? v : -0.75; })();
 function sharpenMip(material) {
   if (!LOD_BIAS) return;
   material.onBeforeCompile = (shader) => {

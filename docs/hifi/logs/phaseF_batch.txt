@@ -1,0 +1,100 @@
+START Wed 12/16/2026 16:24:57.50 
+Traceback (most recent call last):
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\hifi\hifi_run.py", line 80, in <module>
+    main()
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\hifi\hifi_run.py", line 64, in main
+    objects, det_s = detect_objects(rgb)     # same detection path as the app (COCO + YOLO-World)
+                     ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\hifi\hifi_run.py", line 51, in detect_objects
+    faces = detect_faces(rgb, prepare(rgb, level=False).coverage, model, open_vocab=open_vocab_detect())
+                                                                                    ^^^^^^^^^^^^^^^^^^^
+TypeError: open_vocab_detect() missing 1 required positional argument: 'img'
+BUILT Wed 12/16/2026 16:25:06.06 
+== eval phaseE (anti-aliased reference) 
+{"reprojection_mean": {"psnr_db": 28.694473337394033, "ssim": 0.8941862191589589}, "seam_lon180_ratio": 1.2421843114847768, "fps_1080p": 68.51286775289309, "payload_mb": 56.38, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+{"reprojection_mean": {"psnr_db": 39.062552194029266, "ssim": 0.9828711848267407}, "seam_lon180_ratio": 3.950745301360985, "fps_1080p": 53.69066955423209, "payload_mb": 33.62, "consistency": {"median": 0.01589871531603726, "p95": 0.06886855424525878, "samples": 1051654}}
+== eval phaseF 
+VIEWER DID NOT LOAD; console:
+info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384
+error: Failed to load resource: the server responded with a status of 404 (Not Found)
+error: [DepthRoom] nc: fetch for "http://127.0.0.1:8899/api/mesh/church_meeting_room_phaseF_high.glb" responded with 404: Not Found
+    at http://127.0.0.1:8899/viewer/vendor/three.core.min.js:6:255489
+error: Failed to load resource: the server responded with a status of 404 (Not Found)
+Traceback (most recent call last):
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 259, in <module>
+    main()
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 211, in main
+    img, mask = shot(f"cube_{face}")
+                ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 203, in shot
+    wait_loaded(page, logs)
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 144, in wait_loaded
+    page.wait_for_function("window.__depthroom && window.__depthroom.loaded", timeout=150_000)
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\sync_api\_generated.py", line 21268, in wait_for_function
+    self._sync(
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\page.py", line 1609, in wait_for_function
+    return await self._main_frame.wait_for_function(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\frame.py", line 1209, in wait_for_function
+    result = await self._channel.waitForFunction(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 398, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 387, in finish
+    raise e from None
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 352, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 150000ms exceeded.
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+VIEWER DID NOT LOAD; console:
+info: [DepthRoom] WebGL renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11); max anisotropy 16; max texture 16384
+error: Failed to load resource: the server responded with a status of 404 (Not Found)
+error: [DepthRoom] nc: fetch for "http://127.0.0.1:8899/api/mesh/jado_phaseF_high.glb" responded with 404: Not Found
+    at http://127.0.0.1:8899/viewer/vendor/three.core.min.js:6:255489
+error: Failed to load resource: the server responded with a status of 404 (Not Found)
+Traceback (most recent call last):
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 259, in <module>
+    main()
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 211, in main
+    img, mask = shot(f"cube_{face}")
+                ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 203, in shot
+    wait_loaded(page, logs)
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\scripts\eval_hifi.py", line 144, in wait_loaded
+    page.wait_for_function("window.__depthroom && window.__depthroom.loaded", timeout=150_000)
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\sync_api\_generated.py", line 21268, in wait_for_function
+    self._sync(
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 124, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\page.py", line 1609, in wait_for_function
+    return await self._main_frame.wait_for_function(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\frame.py", line 1209, in wait_for_function
+    result = await self._channel.waitForFunction(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 398, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 387, in finish
+    raise e from None
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\channel_owner.py", line 352, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Lib\site-packages\playwright\_impl\utils\zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 150000ms exceeded.
+EVALS_DONE Wed 12/16/2026 16:34:02.54 
+TESTS_EXIT 0 Wed 12/16/2026 16:54:16.30 

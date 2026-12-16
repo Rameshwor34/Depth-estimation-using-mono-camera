@@ -71,10 +71,10 @@ Each entry: decision, why, and what would change it.
     anisotropy limit and the GPU blurs. Triangles beyond |lat| > 55° are textured from a straight-down /
     straight-up gnomonic view sampled at ≥ the source's angular resolution (1965 px for 8K); the
     downscaled whole-panorama fallback is no longer needed for full panoramas.
-20. **Viewer mip LOD bias −0.5.** Against the area-filtered reference the viewer was ~0.5 px soft
-    (blurring the reference by σ = 0.5 px raised front-view PSNR 30.2 → 32.2 dB): trilinear mip selection
-    errs towards blur. A −0.5 bias (fragment-shader `texture(map, uv, bias)`) with 16× anisotropy keeps
-    detail without visible aliasing; `#lodbias=` overrides it.
+20. **Viewer mip LOD bias −0.75.** Trilinear mip selection errs towards blur. Swept on church_meeting_room
+    (Phase F mesh, linear-light reference, mean of six 90° views): bias 0 → 29.8 dB, −0.5 → 31.8 dB,
+    −0.75 → 32.2 dB / 0.950, −1.0 → 31.7 dB (aliasing begins). −0.75 is the fidelity optimum; 16×
+    anisotropic filtering stays on. `#lodbias=` overrides it in the viewer URL.
 21. **Object refinement** crops (≤ 24, by confidence, 4°–80° objects) come from the same COCO + YOLO-World
     detections the six-view panel shows; a crop is accepted only if its scale vs the fused solution is
     within 0.33–3 and its ring residual ≤ 5 %. YOLO-World needs `clip` (ultralytics fork) — in requirements.
