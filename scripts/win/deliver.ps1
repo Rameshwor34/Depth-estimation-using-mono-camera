@@ -12,7 +12,6 @@ $prUrl = gh pr create -R $Repo --base main --head $Branch --title $Title --body-
 $prNum = ($prUrl -split "/")[-1]
 gh pr merge $prNum -R $Repo --merge --subject "Merge pull request #$prNum from $Branch"
 git fetch mine
-git checkout main
-git merge --ff-only mine/main
-$hash = git rev-parse --short HEAD
+git merge-base --is-ancestor main mine/main; if ($LASTEXITCODE -eq 0) { git branch -f main mine/main }
+$hash = git rev-parse --short mine/main
 "$Branch issue=#$issueNum pr=#$prNum main=$hash" | Tee-Object -Append docs\hifi\logs\gh_delivery.txt
