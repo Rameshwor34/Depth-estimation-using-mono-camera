@@ -17,7 +17,8 @@ import numpy as np
 
 from app.hifi.mesh import build_sphere_mesh
 from app.hifi.pipeline import run_hifi, vertex_colors
-from app.hifi.views import analyse_faces
+from app.hifi.inputs import prepare
+from app.hifi.views import add_depth, detect_faces
 
 
 def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float, scene_mode: str,
@@ -25,11 +26,7 @@ def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float,
     from app.vision.pointcloud import preview_point_cloud, preview_surface_mesh, save_ply
 
     stem = f"{Path(filename).stem}_{uuid4().hex[:8]}"
-    res = run_hifi(rgb, out_dir, stem, depth_fn, quality=quality, write_ply=True,
-                   room_height_m=room_height_m if scene_mode == "room" else None)
-    created += [p for p in (res.glb_path, res.ply_path) if p]
-    pano = res.pano
-    model = None
+    model, world = None, None
     if detector == "auto":
         try:
             from app.vision.yolo import get_model
@@ -38,7 +35,13 @@ def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float,
             model = None
     elif detector is not None:
         model = detector
-    faces = analyse_faces(pano.rgb, pano.coverage, res.range_erp, model)
+    coverage = prepare(rgb, level=False).coverage
+    detected = detect_faces(rgb, coverage, model, open_vocab=world)
+    res = run_hifi(rgb, out_dir, stem, depth_fn, quality=quality, write_ply=True,
+                   room_height_m=room_height_m if scene_mode == "room" else None)
+    created += [p for p in (res.glb_path, res.ply_path) if p]
+    pano = res.pano
+    faces = add_depth(detected, res.range_erp, pano.coverage)
     face_payload = [{
         "direction": f.direction, "width": int(f.image.shape[1]), "height": int(f.image.shape[0]),
         "annotated_image_base64": f.annotated_b64, "depth_image_base64": f.depth_b64,

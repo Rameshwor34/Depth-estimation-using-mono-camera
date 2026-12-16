@@ -52,25 +52,41 @@ def _nms(boxes: np.ndarray, scores: np.ndarray, classes: np.ndarray, iou: float 
     return np.array(sorted(keep), dtype=np.int64)
 
 
+SLICE_CONF = 0.45   # slice-only detections must be confident: small crops invite false positives
+
+
 def sliced_detect(model, img: np.ndarray, conf: float = 0.25) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict]:
-    """Full image at imgsz 1280 plus overlapping 640-px slices; merged with class-aware NMS."""
+    """Full image at imgsz 1280 plus overlapping 640-px slices; merged with class-aware NMS.
+
+    Slice detections need SLICE_CONF and are dropped when an internal slice edge cuts
+    them (the neighbouring slice or the full pass sees that object whole).
+    """
     h, w = img.shape[:2]
     boxes, scores, classes = [], [], []
 
-    def run(crop, x0, y0, imgsz):
-        res = model(crop, imgsz=imgsz, conf=conf, verbose=False)[0]
+    def run(crop, x0, y0, imgsz, min_conf):
+        res = model(crop, imgsz=imgsz, conf=min_conf, verbose=False)[0]
         if len(res.boxes):
-            b = res.boxes.xyxy.cpu().numpy() + np.array([x0, y0, x0, y0])
-            boxes.append(b); scores.append(res.boxes.conf.cpu().numpy()); classes.append(res.boxes.cls.cpu().numpy())
+            b = res.boxes.xyxy.cpu().numpy()
+            ch, cw = crop.shape[:2]
+            if (ch, cw) != (h, w):
+                m = 2.0
+                cut = ((b[:, 0] < m) & (x0 > 0)) | ((b[:, 1] < m) & (y0 > 0)) | \
+                      ((b[:, 2] > cw - m) & (x0 + cw < w)) | ((b[:, 3] > ch - m) & (y0 + ch < h))
+                keep = ~cut
+            else:
+                keep = np.ones(len(b), bool)
+            b = b[keep] + np.array([x0, y0, x0, y0])
+            boxes.append(b); scores.append(res.boxes.conf.cpu().numpy()[keep]); classes.append(res.boxes.cls.cpu().numpy()[keep])
         return res.names
 
-    names = run(img, 0, 0, 1280)
+    names = run(img, 0, 0, 1280, conf)
     step = int(SLICE * (1 - SLICE_OVERLAP))
     n_slices = 0
     if max(h, w) > SLICE * 1.25:
         for y0 in range(0, max(1, h - SLICE) + 1, step):
             for x0 in range(0, max(1, w - SLICE) + 1, step):
-                run(img[y0:y0 + SLICE, x0:x0 + SLICE], x0, y0, SLICE); n_slices += 1
+                run(img[y0:y0 + SLICE, x0:x0 + SLICE], x0, y0, SLICE, max(conf, SLICE_CONF)); n_slices += 1
     if not boxes:
         return np.zeros((0, 4)), np.zeros(0), np.zeros(0), {"names": names, "slices": n_slices}
     B = np.concatenate(boxes); S = np.concatenate(scores); C = np.concatenate(classes)
@@ -96,7 +112,7 @@ def _to_face(boxes: np.ndarray, det_view: View, face_view: View) -> tuple[np.nda
         frac.append(float(inside.mean()))
         out.append([np.clip(px.min(), 0, face_view.size), np.clip(py.min(), 0, face_view.size),
                     np.clip(px.max(), 0, face_view.size), np.clip(py.max(), 0, face_view.size)])
-    return np.asarray(out, float), np.asarray(frac)
+    return np.asarray(out, float).reshape(-1, 4), np.asarray(frac, float)
 
 
 def _annotate(img: np.ndarray, boxes, scores, classes, names) -> np.ndarray:
@@ -146,32 +162,57 @@ def face_depth_from_fused(range_erp: np.ndarray, coverage: ErpCoverage, view: Vi
     return (r * (rays @ np.asarray(view.forward, float))).astype(np.float32)
 
 
-def analyse_faces(rgb: np.ndarray, coverage: ErpCoverage, range_erp: np.ndarray, model=None,
-                  face_size: int | None = None) -> list[FaceResult]:
+def detect_faces(rgb: np.ndarray, coverage: ErpCoverage, model=None, face_size: int | None = None,
+                 open_vocab=None) -> list[dict]:
+    """Render the six faces and run sliced detection (COCO model + optional open-vocabulary model)."""
     size = face_size or analysis_face_size(coverage.width)
     det_size = int(round(size * math.tan(math.radians(DET_FOV / 2)) / math.tan(math.radians(45))))
-    results = []
+    out = []
     for name, (f, r, u) in CUBE_BASES.items():
         face_v = cube_view(name, size)
         img, observed = render_view(rgb, coverage, face_v)
         img = img.copy(); img[~observed] = 0
-        dets = []
-        boxes = np.zeros((0, 4)); scores = np.zeros(0); classes = np.zeros(0); names = {}
-        if model is not None:
+        boxes = np.zeros((0, 4)); scores = np.zeros(0); classes = np.zeros(0); names: dict = {}
+        if model is not None or open_vocab is not None:
             det_v = View(f, r, u, DET_FOV, det_size)
             det_img, _ = render_view(rgb, coverage, det_v)
-            b, scores, classes, info = sliced_detect(model, det_img)
-            names = info["names"]
-            boxes, frac = _to_face(b, det_v, face_v)
-            keep = (frac >= 0.4) & ((boxes[:, 2] - boxes[:, 0]) > 2) & ((boxes[:, 3] - boxes[:, 1]) > 2)
-            boxes, scores, classes = boxes[keep], scores[keep], classes[keep]
-            dets = [{"label": names[int(c)], "confidence": round(float(s), 4),
-                     "box": [round(float(v) / size, 6) for v in bx]} for bx, s, c in zip(boxes, scores, classes)]
+            Bs, Ss, Cs = [], [], []
+            if model is not None:
+                b, sc, cl, info = sliced_detect(model, det_img)
+                names.update(info["names"]); Bs.append(b); Ss.append(sc); Cs.append(cl)
+            if open_vocab is not None:
+                b, sc, cl, info = sliced_detect(open_vocab, det_img, conf=0.2)
+                names.update({1000 + k: v for k, v in info["names"].items()})
+                Bs.append(b); Ss.append(sc); Cs.append(cl + 1000)
+            B = np.concatenate(Bs) if Bs else np.zeros((0, 4)); S = np.concatenate(Ss) if Ss else np.zeros(0)
+            C = np.concatenate(Cs) if Cs else np.zeros(0)
+            if len(B):
+                k = _nms(B, S, np.zeros_like(C), iou=0.6)   # class-agnostic across the two models
+                B, S, C = B[k], S[k], C[k]
+            boxes, frac = _to_face(B, det_v, face_v)
+            keep = (frac >= 0.4) & ((boxes[:, 2] - boxes[:, 0]) > 2) & ((boxes[:, 3] - boxes[:, 1]) > 2) if len(B) else np.zeros(0, bool)
+            boxes, scores, classes = boxes[keep], S[keep], C[keep]
+        dets = [{"label": names[int(c)], "confidence": round(float(s), 4),
+                 "box": [round(float(v) / size, 6) for v in bx]} for bx, s, c in zip(boxes, scores, classes)]
         annotated = _annotate(img, boxes, scores, classes, names) if len(boxes) else img
-        depth = face_depth_from_fused(range_erp, coverage, face_v)
+        out.append({"direction": name, "image": img, "detections": dets, "annotated_b64": _b64_jpeg(annotated),
+                    "view": face_v})
+    return out
+
+
+def add_depth(faces: list[dict], range_erp: np.ndarray, coverage: ErpCoverage) -> list[FaceResult]:
+    results = []
+    for f in faces:
+        depth = face_depth_from_fused(range_erp, coverage, f["view"])
         prev, lo, hi = depth_preview(depth)
-        results.append(FaceResult(name, img, dets, depth, _b64_jpeg(annotated), _b64_jpeg(prev), lo, hi))
+        results.append(FaceResult(f["direction"], f["image"], f["detections"], depth, f["annotated_b64"],
+                                  _b64_jpeg(prev), lo, hi))
     return results
+
+
+def analyse_faces(rgb: np.ndarray, coverage: ErpCoverage, range_erp: np.ndarray, model=None,
+                  face_size: int | None = None) -> list[FaceResult]:
+    return add_depth(detect_faces(rgb, coverage, model, face_size), range_erp, coverage)
 
 
 def edge_sharpness(depth: np.ndarray, image: np.ndarray | None = None) -> float:

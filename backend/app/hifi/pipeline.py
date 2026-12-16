@@ -170,16 +170,19 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     room = {"room_height_prior_m": room_height_m}
     if room_height_m:
         range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
+    clean_info: dict = {}
     with timer("mesh"):
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=range_erp.shape[0], ring_width=erp_w)
-        keep, cut_info = cut_discontinuities(mesh)
+        keep, cut_info = cut_discontinuities(mesh, tau=float(os.getenv("DEPTHROOM_CUT_TAU", "0.06")))
         mesh.positions = (mesh.positions.astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
+    tex_rgb = pano.rgb
+    nodes_extra: list = []
     with timer("texture"):
-        prims, tex_info = textured_primitives(mesh, keep, pano.rgb, cfg.texture_tile_px)
+        prims, tex_info = textured_primitives(mesh, keep, tex_rgb, cfg.texture_tile_px)
     out_dir.mkdir(parents=True, exist_ok=True)
     glb_path = out_dir / f"{name}_{cfg.name}.glb"
     with timer("export"):
-        glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True})],
+        glb_info = write_glb(glb_path, [GlbNode("observed", prims, {"layer": "observed", "measured": True})] + nodes_extra,
                              extras={"quality": cfg.name, "coverage_v_fov_deg": pano.coverage.v_fov_deg})
         ply_path = None
         tris = mesh.triangles[keep].astype(np.int64)
@@ -191,12 +194,22 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             save_mesh_ply(points, colors, compact, ply_path)
     ys = mesh.positions[np.isfinite(mesh.positions).all(1), 1]
     stats = {"quality": cfg.name, "input": pano.info, "warnings": pano.warnings, "depth": depth_diag, "room": room,
-             "mesh": {**mesh.stats, "kept_triangles": int(keep.sum()), "cut": cut_info},
+             "mesh": {**mesh.stats, "kept_triangles": int(keep.sum()), "cut": cut_info}, "cleanup": clean_info,
              "texture": tex_info, "glb": glb_info, "glb_mb": round(glb_info["bytes"] / 1e6, 2),
              "ceiling_y_m": float(np.percentile(ys, 99)) if ys.size else None,
              "floor_y_m": float(np.percentile(ys, 1)) if ys.size else None}
     log.info("hifi done %s", json.dumps({"timings": timer.t, "triangles": int(keep.sum())}))
     return HifiResult(glb_path, ply_path, range_erp, pano, stats, timer.t, points, colors, compact)
+
+
+def _has_pyfqmr() -> bool:
+    if os.getenv("DEPTHROOM_HIFI_DECIMATE", "1") == "0":
+        return False
+    try:
+        import pyfqmr  # noqa: F401
+        return True
+    except ImportError:
+        return False
 
 
 def cache_key(data: bytes, quality: str) -> str:

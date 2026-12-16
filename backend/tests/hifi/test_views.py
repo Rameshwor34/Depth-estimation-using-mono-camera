@@ -41,3 +41,37 @@ def test_analyse_faces_without_detector_returns_six_faces():
     faces = analyse_faces(rgb, cov, np.full((256, 512), 3.0), model=None, face_size=64)
     assert [f.direction for f in faces] == ["front", "right", "back", "left", "up", "down"]
     assert all(f.image.shape == (64, 64, 3) and f.min_depth_m > 0 for f in faces)
+
+
+def test_to_face_with_no_boxes_keeps_shape():
+    face = cube_view("front", 64)
+    det = View(face.forward, face.right, face.up, DET_FOV, 76)
+    b, frac = _to_face(np.zeros((0, 4)), det, face)
+    assert b.shape == (0, 4) and frac.shape == (0,)
+
+
+def test_detect_faces_with_fake_detector_merges_and_maps_boxes():
+    from app.hifi.views import detect_faces
+
+    class Boxes:
+        def __init__(self, xyxy, conf, cls):
+            import types
+            self.xyxy = types.SimpleNamespace(cpu=lambda: types.SimpleNamespace(numpy=lambda: xyxy))
+            self.conf = types.SimpleNamespace(cpu=lambda: types.SimpleNamespace(numpy=lambda: conf))
+            self.cls = types.SimpleNamespace(cpu=lambda: types.SimpleNamespace(numpy=lambda: cls))
+            self._n = len(xyxy)
+
+        def __len__(self):
+            return self._n
+
+    class Result:
+        names = {0: "chair"}
+
+        def __init__(self, shape):
+            h, w = shape[:2]
+            self.boxes = Boxes(np.array([[w * 0.4, h * 0.4, w * 0.6, h * 0.6]]), np.array([0.9]), np.array([0.0]))
+
+    fake = lambda img, **kw: [Result(img.shape)]  # noqa: E731
+    cov = detect_coverage(512, 256)
+    faces = detect_faces(np.full((256, 512, 3), 128, np.uint8), cov, fake, face_size=64)
+    assert all(len(f["detections"]) == 1 and f["detections"][0]["label"] == "chair" for f in faces)
