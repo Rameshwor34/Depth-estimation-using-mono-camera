@@ -1,0 +1,17 @@
+START Wed 12/16/2026 13:19:10.81 
+
+[notice] A new release of pip is available: 26.3 -> 26.3.1
+[notice] To update, run: C:\Users\LENOVO\Desktop\Depth-estimation-using-mono-camera\.venv\Scripts\python.exe -m pip install --upgrade pip
+Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved
+Source resolution limits close-zoom clarity (5.7 px/deg)
+xFormers not available
+xFormers not available
+jado high fused 73.1s 1500000 tris 33.62 MB
+church_meeting_room high fused 93.0s 1499999 tris 56.38 MB
+jado_phaseE_high {'fps': 143.94580863674855, 'render_info': {'frame': 826, 'calls': 2, 'triangles': 1500000, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 33619060}
+church_meeting_room_phaseE_high {'fps': 143.91099286491706, 'render_info': {'frame': 848, 'calls': 16, 'triangles': 1499999, 'points': 0, 'lines': 0}, 'gpu': 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Laptop GPU (0x00002D59) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'bytes': 56382680}
+{"reprojection_mean": {"psnr_db": 15.574878292576933, "ssim": 0.5601896615210181}, "seam_lon180_ratio": 3.4035192365046227, "fps_1080p": 143.89359129383305, "payload_mb": 29.57, "consistency": {"median": 0.023478822547149614, "p95": 1.0661605851200195, "samples": 588763}}
+{"reprojection_mean": {"psnr_db": 15.567327961220556, "ssim": 0.5575757071409132}, "seam_lon180_ratio": 3.950745301360985, "fps_1080p": 143.91099286491706, "payload_mb": 33.62, "consistency": {"median": 0.01589871531603726, "p95": 0.06886855424525878, "samples": 1051654}}
+{"reprojection_mean": {"psnr_db": 11.892745957810249, "ssim": 0.24087086808577585}, "seam_lon180_ratio": 1.171885521885522, "fps_1080p": 143.92839864537976, "payload_mb": 56.08, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+{"reprojection_mean": {"psnr_db": 11.880875509987852, "ssim": 0.23840210245910443}, "seam_lon180_ratio": 1.2396842190933508, "fps_1080p": 143.87619393060083, "payload_mb": 56.38, "consistency": {"median": 0.0071061376337312465, "p95": 0.04039241044985369, "samples": 1153945}}
+EXIT 0 Wed 12/16/2026 13:25:24.42 

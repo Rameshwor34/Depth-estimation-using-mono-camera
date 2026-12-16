@@ -25,7 +25,8 @@ COPY .streamlit ./.streamlit
 
 RUN mkdir -p backend/data/uploads backend/data/outputs_2d \
     backend/data/outputs_3d backend/data/temp \
-    && chown -R app:app /app
+    && mkdir -p /home/app/.cache \
+    && chown -R app:app /app /home/app
 
 USER app
 

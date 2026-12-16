@@ -39,3 +39,12 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | hifi/perf-eval (9, 10) | todo | | |
 | docs/demo-video-readme (12) | todo | | |
 | Team repo delivery | deferred by owner (personal repo only for now) | | |
+
+## Phase E eval (gravity-aligned references, 2026-12-16)
+| mesh | PSNR dB | SSIM | seam lon180 | FPS | MB | consistency median / p95 |
+|---|---|---|---|---|---|---|
+| church_meeting_room D | 23.69 | 0.763 | 1.17 | 71.9 | 56.1 | 0.71% / 4.04% |
+| church_meeting_room E | 23.66 | 0.764 | 1.24 | 143.9 | 56.4 | 0.71% / 4.04% |
+| jado D | 39.15 | 0.983 | 3.40 | 143.9 | 29.6 | 2.35% / 106% |
+| jado E | 39.06 | 0.983 | 3.95 | 71.9 | 33.6 | 1.59% / 6.9% |
+Status: church reprojection (23.7 dB / 0.76) is still BELOW the 32 dB / 0.95 thresholds (not weakened); jado passes reprojection but fails seam and p95 consistency (partial coverage). E improves jado consistency (p95 106% -> 6.9%). Next: investigate church PSNR (unobserved down view, lighting/colour path), seam at lon +-180.

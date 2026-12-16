@@ -31,6 +31,7 @@ if (/intel/i.test(gpu) && !/nvidia|geforce|rtx/i.test(gpu)) {
   console.warn('[DepthRoom] Chrome is rendering on the Intel iGPU. Set Windows Graphics settings > Chrome > High performance (NVIDIA) for full speed.');
 }
 
+const D = (p) => [-p[0], p[1], p[2]];   // data coordinates -> three.js coordinates
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e9);  // keeps y < constant
 const ramp = [new THREE.Color('#263e8a'), new THREE.Color('#22a6a1'), new THREE.Color('#f4d35e')];
 let root = null, bounds = null, state = {}, loadedSrc = null, pointsGroup = null;
@@ -99,6 +100,7 @@ function applyAppearance() {
 function setPreset(name) {
   const c = bounds.center, R = bounds.radius;
   const at = (eye, target, up = [0, 1, 0], fov = 50) => {
+    eye = D(eye); target = D(target); up = D(up);
     camera.position.set(...eye); camera.up.set(...up); camera.fov = fov; controls.target.set(...target); camera.lookAt(...target);
   };
   const inside = (dir) => at([0, 0, 0], dir, [0, 1, 0], 75);
@@ -124,9 +126,10 @@ function setPreset(name) {
 // fixed evaluation cameras (identical for before/after renders)
 const raycaster = new THREE.Raycaster();
 function surfaceAlong(dir) {
-  raycaster.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(...dir).normalize());
+  raycaster.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(...D(dir)).normalize());
   const hits = raycaster.intersectObjects(sources.map(s => s.mesh), false);
-  return hits.length ? hits[0].point : new THREE.Vector3(...dir).normalize().multiplyScalar(bounds.radius * 0.5);
+  const p = hits.length ? hits[0].point.clone() : new THREE.Vector3(...D(dir)).normalize().multiplyScalar(bounds.radius * 0.5);
+  p.x = -p.x; return p;
 }
 function lonlatDir(lonDeg, latDeg) {
   const lo = lonDeg * Math.PI / 180, la = latDeg * Math.PI / 180;
@@ -135,6 +138,7 @@ function lonlatDir(lonDeg, latDeg) {
 function setShot(id) {
   const c = bounds.center, R = bounds.radius;
   const at = (eye, target, up = [0, 1, 0], fov = 60) => {
+    eye = D(eye); target = D(target); up = D(up);
     camera.position.set(...eye); camera.up.set(...up); camera.fov = fov;
     const dir = new THREE.Vector3(...target).sub(new THREE.Vector3(...eye));
     const d = dir.length();
@@ -171,12 +175,15 @@ function fitBounds() {
   root.traverse(o => { if (o.isMesh) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 97) { const r = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)); rMin = Math.min(rMin, r); rMax = Math.max(rMax, r); ys.push(p.getY(i)); } } });
   ys.sort((a, b) => a - b);
   const y99 = ys.length ? ys[Math.floor(0.99 * (ys.length - 1))] : box.max.y;
-  bounds = { min: box.min, max: box.max, center: sphere.center, radius: sphere.radius, rMin, rMax, ceiling: y99 - 0.25 };
+  const centre = sphere.center.clone(); centre.x = -centre.x;   // data coordinates
+  bounds = { min: box.min, max: box.max, center: centre, radius: sphere.radius, rMin, rMax, ceiling: y99 - 0.25 };
   controls.maxDistance = bounds.radius * 8;
 }
 
 function adopt(object) {
-  root = object; scene.add(root);
+  // DepthRoom's world is left-handed (+X right, +Y up, +Z forward); three.js is right-handed.
+  // Mirror X once here so the scene is not shown mirrored; cameras take data coordinates (see D()).
+  root = object; root.scale.x = -1; scene.add(root);
   root.traverse(o => {
     if (!o.isMesh) return;
     const map = o.material.map || null;

@@ -27,7 +27,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
-from app.hifi.projection import cube_view, look_view, render_view  # noqa: E402
+from app.hifi.inputs import prepare  # noqa: E402
+from app.hifi.projection import View, cube_view, look_view, render_view  # noqa: E402
 from app.hifi.sphere import detect_coverage  # noqa: E402
 
 Image.MAX_IMAGE_PIXELS = None
@@ -154,6 +155,13 @@ def main() -> None:
     out = ROOT / args.out; out.mkdir(parents=True, exist_ok=True)
     pano = np.asarray(Image.open(ROOT / args.panorama).convert("RGB"))
     cov = detect_coverage(pano.shape[1], pano.shape[0])
+    # The mesh lives in the gravity-levelled world frame (world = R @ camera). Render the
+    # reference views along the same world rays: camera-frame axes are R^T @ world axes.
+    R = np.eye(3) if args.mesh.endswith(".ply") and "standard" in args.mesh else prepare(pano).gravity_rotation
+
+    def levelled(view: View) -> View:
+        return View(tuple(R.T @ np.asarray(view.forward)), tuple(R.T @ np.asarray(view.right)),
+                    tuple(R.T @ np.asarray(view.up)), view.fov_deg, view.size)
     fmt = "ply" if args.mesh.endswith(".ply") else "glb"
     route = "pointcloud" if fmt == "ply" else "mesh"
     proc = None
@@ -186,7 +194,7 @@ def main() -> None:
             per = {}
             for face in CUBES:
                 img, mask = shot(f"cube_{face}")
-                src, obs = render_view(pano, cov, cube_view(face, args.size))
+                src, obs = render_view(pano, cov, levelled(cube_view(face, args.size)))
                 m = mask & obs
                 per[face] = {"psnr_db": psnr(img, src, m), "ssim": ssim(img, src, m), "coverage": float(m.mean() / max(obs.mean(), 1e-9))}
                 if face == "back":   # longitude ±180° runs down the centre column
@@ -200,7 +208,7 @@ def main() -> None:
             det = {}
             for name, (lon, lat) in DETAILS.items():
                 img, mask = shot(name)
-                src, obs = render_view(pano, cov, look_view(lon, lat, 20, args.size))
+                src, obs = render_view(pano, cov, levelled(look_view(lon, lat, 20, args.size)))
                 m = mask & obs
                 det[name] = {"psnr_db": psnr(img, src, m), "ssim": ssim(img, src, m),
                              "sharpness_ratio_vs_source": sharpness(img, m) / max(sharpness(src, m), 1e-9)}
