@@ -1,0 +1,98 @@
+{
+  "jado": {
+    "width": 2047,
+    "height": 708,
+    "pixels_per_degree": 5.686111111111111,
+    "v_fov_deg": 124.51392281387396,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 277,
+      "tilt_deg": 0.3648027344811265,
+      "vertical": [
+        -0.0019637228713136933,
+        0.9999797306677096,
+        0.006056570499845981
+      ],
+      "applied": true
+    },
+    "warnings": [
+      "Input 2047x708 is not 2:1: mapped to 124.5 deg vertical coverage (pitch +0.0); latitudes outside are unobserved",
+      "Source resolution limits close-zoom clarity (5.7 px/deg)"
+    ]
+  },
+  "room": {
+    "width": 1774,
+    "height": 887,
+    "pixels_per_degree": 4.927777777777778,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 132,
+      "tilt_deg": 0.28292880323676367,
+      "vertical": [
+        -0.0048404165304271034,
+        0.999987807909376,
+        -0.0009769341905825346
+      ],
+      "applied": true
+    },
+    "warnings": [
+      "Source resolution limits close-zoom clarity (4.9 px/deg)"
+    ]
+  },
+  "church_meeting_room": {
+    "width": 8192,
+    "height": 4096,
+    "pixels_per_degree": 22.755555555555556,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 321,
+      "tilt_deg": 0.25362728086528197,
+      "vertical": [
+        0.002633210551562121,
+        0.9999902024844447,
+        0.0035582491917407477
+      ],
+      "applied": true
+    },
+    "warnings": []
+  },
+  "chapel_day": {
+    "width": 8192,
+    "height": 4096,
+    "pixels_per_degree": 22.755555555555556,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 278,
+      "tilt_deg": 0.19750951447952023,
+      "vertical": [
+        -0.0031683948504999393,
+        0.9999940584418451,
+        0.0013580703512525716
+      ],
+      "applied": false,
+      "reason": "tilt below threshold"
+    },
+    "warnings": []
+  },
+  "carpentry_shop_01": {
+    "width": 8192,
+    "height": 4096,
+    "pixels_per_degree": 22.755555555555556,
+    "v_fov_deg": 180.0,
+    "pitch_deg": 0.0,
+    "gravity": {
+      "segments": 263,
+      "tilt_deg": 0.809101664684197,
+      "vertical": [
+        0.012421225341880239,
+        0.9999002934448231,
+        0.006716869059511854
+      ],
+      "applied": true
+    },
+    "warnings": []
+  }
+}
