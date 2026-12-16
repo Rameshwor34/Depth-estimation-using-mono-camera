@@ -24,3 +24,15 @@ Each entry: decision, why, and what would change it.
    (per-vertex colour) and the new GLB, so cameras are identical by construction.
 8. **Playwright uses the installed Google Chrome** (`channel="chrome"`); Playwright's own
    browser download was missing.
+9. **Texture = original ERP pixels in tiles** (2048 px tiles for high, 4096 for ultra) instead
+   of resampled cube faces: UVs are the vertex's own ERP coordinate, so no resampling at all
+   except the narrow polar rings (fallback primitive). Brief allows "faces or tiles".
+10. **Viewer inside an iframe served by the backend** (`/viewer`, three.js r171 vendored), driven
+    by the existing widgets through the URL hash so widget changes never reload the GLB. The
+    browser needs the published backend address: `BACKEND_PUBLIC_URL` (defaults to
+    `http://localhost:8000` when `BACKEND_URL` points at the Docker service name).
+11. **Evaluation servers bind 127.0.0.1:8899**: on the laptop other processes (Docker Desktop
+    relays, PIDs 6072/984) listen on `[::]:8000`/`[::1]:8000`, and Chrome resolved `localhost`
+    to them (404s). Recorded in `logs/phaseC_run.txt`.
+12. **Tests default to `DEPTHROOM_QUALITY=standard`** (root conftest) so existing API tests keep
+    exercising the unchanged pipeline; HiFi tests call the HiFi code directly.
