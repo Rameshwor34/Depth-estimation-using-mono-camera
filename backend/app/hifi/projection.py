@@ -128,10 +128,11 @@ def view_to_erp(values: np.ndarray, view: View, erp_w: int, erp_h: int,
     lon, lat = erp_grid(erp_w, erp_h, coverage)
     dirs = lonlat_to_dirs(lon, lat)
     px, py, front = view.project(dirs)
-    inside = front & (px >= -0.5) & (px <= view.size - 0.5) & (py >= -0.5) & (py <= view.size - 0.5)
-    px = np.where(inside, px, -10).astype(np.float32)
-    py = np.where(inside, py, -10).astype(np.float32)
+    # half a pixel of tolerance so rays exactly on a shared view edge are seen by both views
+    inside = front & (px >= -1.0) & (px <= view.size) & (py >= -1.0) & (py <= view.size)
+    px = np.where(inside, np.clip(px, 0, view.size - 1), -10).astype(np.float32)
+    py = np.where(inside, np.clip(py, 0, view.size - 1), -10).astype(np.float32)
     src = np.asarray(values, dtype=np.float32)
-    out = cv2.remap(src, px, py, interpolation, borderMode=cv2.BORDER_CONSTANT, borderValue=np.nan)
+    out = cv2.remap(src, px, py, interpolation, borderMode=cv2.BORDER_REPLICATE)
     out[~inside] = np.nan
     return out, inside
