@@ -171,9 +171,31 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     if room_height_m:
         range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     clean_info: dict = {}
+    if os.getenv("DEPTHROOM_HIFI_CLEANUP", "1") != "0":
+        with timer("cleanup"):
+            from app.hifi.cleanup import bilateral_normal_filter, regularise_planes, remove_spikes
+            range_erp, clean_info["spikes"] = remove_spikes(range_erp)
+            range_erp, clean_info["denoise"] = bilateral_normal_filter(range_erp, pano.coverage)
+            range_erp, clean_info["planes"] = regularise_planes(range_erp, pano.coverage)
     with timer("mesh"):
-        mesh = build_sphere_mesh(range_erp, pano.coverage, rows=range_erp.shape[0], ring_width=erp_w)
+        oversample = float(os.getenv("DEPTHROOM_MESH_OVERSAMPLE", "1.33")) if _has_pyfqmr() else 1.0
+        mesh = build_sphere_mesh(range_erp, pano.coverage, rows=int(range_erp.shape[0] * oversample),
+                                 ring_width=int(erp_w * oversample))
         keep, cut_info = cut_discontinuities(mesh, tau=float(os.getenv("DEPTHROOM_CUT_TAU", "0.06")))
+        if os.getenv("DEPTHROOM_HIFI_CLEANUP", "1") != "0":
+            from app.hifi.cleanup import drop_small_mesh_components, smooth_silhouettes
+            keep, clean_info["components"] = drop_small_mesh_components(len(mesh.positions), mesh.triangles, keep)
+            mesh.positions, mesh.uv, clean_info["silhouettes"] = smooth_silhouettes(
+                mesh.positions, mesh.uv, mesh.triangles, keep, pano.coverage)
+        if _has_pyfqmr() and keep.sum() > cfg.target_triangles:
+            from app.hifi.cleanup import decimate
+            from app.hifi.mesh import SphereMesh
+            t = mesh.triangles[keep].astype(np.int64)
+            used, inv = np.unique(t.reshape(-1), return_inverse=True)
+            v, uv, f, clean_info["decimation"] = decimate(mesh.positions[used], mesh.uv[used], inv.reshape(-1, 3),
+                                                          cfg.target_triangles, pano.coverage)
+            mesh = SphereMesh(v, uv, f.astype(np.uint32), np.zeros(len(v), np.int32), mesh.stats)
+            keep = np.ones(len(f), bool)
         mesh.positions = (mesh.positions.astype(np.float64) @ pano.gravity_rotation.T).astype(np.float32)
     tex_rgb = pano.rgb
     nodes_extra: list = []
