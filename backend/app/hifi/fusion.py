@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 from app.hifi.projection import View, look_view, render_view, view_to_erp
-from app.hifi.sphere import ErpCoverage, erp_grid, planar_to_radial
+from app.hifi.sphere import ErpCoverage, erp_grid, lonlat_to_dirs, planar_to_radial
 
 DepthFn = Callable[[np.ndarray], np.ndarray]   # RGB uint8 HxWx3 -> planar z (HxW, metres)
 
@@ -44,6 +44,7 @@ class ViewPrediction:
     q_erp: np.ndarray          # disparity resampled to the ERP grid (NaN outside)
     w_erp: np.ndarray          # confidence weights on the ERP grid
     observed: np.ndarray       # view pixels that see the panorama
+    uv_erp: np.ndarray | None = None   # (2, H, W) normalised view-plane coords in [0, 1]
 
 
 @dataclass
@@ -90,7 +91,10 @@ def predict_views(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, cen
         q_erp, seen = view_to_erp(q, view, erp_w, erp_h, coverage)
         w_erp, _ = view_to_erp(w, view, erp_w, erp_h, coverage)
         w_erp = np.where(seen & np.isfinite(q_erp), np.nan_to_num(w_erp), 0).astype(np.float32)
-        preds.append(ViewPrediction(view, q_erp, w_erp, observed))
+        lon_g, lat_g = erp_grid(erp_w, erp_h, coverage)
+        px, py, _ = view.project(lonlat_to_dirs(lon_g, lat_g))
+        uv = np.stack(((px + 0.5) / size, (py + 0.5) / size)).astype(np.float32)
+        preds.append(ViewPrediction(view, q_erp, w_erp, observed, np.clip(uv, 0, 1)))
         if progress:
             progress(f"depth view {k + 1}/{len(centres)}")
     return preds
@@ -101,75 +105,160 @@ def _huber_w(res: np.ndarray, delta: float) -> np.ndarray:
     return np.where(a <= delta, 1.0, delta / np.maximum(a, 1e-12))
 
 
+def _node_weights(uv: np.ndarray, grid: int) -> tuple[np.ndarray, np.ndarray]:
+    """Bilinear weights of (u, v) in [0,1]² over a grid×grid lattice: (M,4) node ids and weights."""
+    if grid == 1:
+        return np.zeros((uv.shape[1], 1), np.int64), np.ones((uv.shape[1], 1))
+    x = uv[0] * (grid - 1); y = uv[1] * (grid - 1)
+    x0 = np.clip(np.floor(x), 0, grid - 2).astype(np.int64); y0 = np.clip(np.floor(y), 0, grid - 2).astype(np.int64)
+    fx = x - x0; fy = y - y0
+    ids = np.stack((y0 * grid + x0, y0 * grid + x0 + 1, (y0 + 1) * grid + x0, (y0 + 1) * grid + x0 + 1), 1)
+    w = np.stack(((1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy), 1)
+    return ids, w
+
+
+class _Normal:
+    """Accumulates weighted least-squares normal equations with bincount (fast, dense N)."""
+
+    def __init__(self, n: int):
+        self.n = n
+        self.A = np.zeros(n * n)
+        self.b = np.zeros(n)
+
+    def add(self, terms: list[tuple[np.ndarray, np.ndarray]], weight: np.ndarray, target) -> None:
+        n = self.n
+        for ia, ca in terms:
+            wa = weight * ca
+            self.b += np.bincount(ia, weights=wa * target, minlength=n)
+            for ib, cb in terms:
+                self.A += np.bincount(ia * n + ib, weights=wa * cb, minlength=n * n)
+
+    def matrix(self) -> np.ndarray:
+        return self.A.reshape(self.n, self.n)
+
+
 def solve_affine(preds: list[ViewPrediction], q_global: np.ndarray | None, alpha: float = 0.3,
-                 lam: float = 1e-6, iters: int = 8, stride: int = 2, max_pairs: int = 400_000,
-                 seed: int = 0) -> tuple[list[tuple[float, float]], dict]:
-    """Joint IRLS for per-view disparity affine maps a_i q_i + b_i."""
+                 lam: float = 1e-6, iters: int = 8, stride: int = 2, max_pairs: int = 300_000,
+                 grid: int = 1, smooth: float = 0.05, seed: int = 0) -> tuple[list, dict]:
+    """Joint IRLS for per-view disparity corrections a_i(u,v)·q_i + b_i(u,v).
+
+    ``grid=1`` is one affine pair per view; ``grid=g`` uses a g×g bilinear lattice of
+    (a, b) per view with a smoothness penalty between neighbouring nodes, which absorbs
+    low-frequency (non-affine) errors of the perspective model. Returns per-view
+    corrections as (a_nodes, b_nodes) arrays of shape (g, g).
+    """
     n = len(preds)
+    G = grid * grid
+    N = 2 * n * G                                   # unknowns: a nodes then b nodes per view
+    ia_ = lambda v, k: v * G + k                    # noqa: E731
+    ib_ = lambda v, k: n * G + v * G + k            # noqa: E731
     Q = np.stack([p.q_erp[::stride, ::stride] for p in preds]).reshape(n, -1)
     Wt = np.stack([p.w_erp[::stride, ::stride] for p in preds]).reshape(n, -1)
+    UV = [p.uv_erp[:, ::stride, ::stride].reshape(2, -1) if p.uv_erp is not None else np.full((2, Q.shape[1]), 0.5)
+          for p in preds]
     valid = np.isfinite(Q) & (Wt > 1e-3)
     Q = np.nan_to_num(Q)
-    lat_w = None
-    rows_i, rows_j, pix = [], [], []
+    rng = np.random.default_rng(seed)
+    I_l, J_l, P_l = [], [], []
     for i in range(n):
         for j in range(i + 1, n):
             both = np.flatnonzero(valid[i] & valid[j])
-            if len(both) < 50:
-                continue
-            rows_i.append(np.full(len(both), i)); rows_j.append(np.full(len(both), j)); pix.append(both)
-    if not pix:
-        return [(1.0, 0.0)] * n, {"pairs": 0}
-    I = np.concatenate(rows_i); J = np.concatenate(rows_j); P = np.concatenate(pix)
+            if len(both) >= 50:
+                I_l.append(np.full(len(both), i)); J_l.append(np.full(len(both), j)); P_l.append(both)
+    if not P_l:
+        return [(np.ones((grid, grid)), np.zeros((grid, grid)))] * n, {"pairs": 0}
+    I = np.concatenate(I_l); J = np.concatenate(J_l); P = np.concatenate(P_l)
     if len(P) > max_pairs:
-        keep = np.random.default_rng(seed).choice(len(P), max_pairs, replace=False)
+        keep = rng.choice(len(P), max_pairs, replace=False)
         I, J, P = I[keep], J[keep], P[keep]
+
+    def nodes(view_idx: np.ndarray, pix: np.ndarray):
+        ids = np.zeros((len(pix), 1 if grid == 1 else 4), np.int64); w = np.zeros_like(ids, dtype=np.float64)
+        for v in np.unique(view_idx):
+            sel = view_idx == v
+            k, wk = _node_weights(UV[v][:, pix[sel]], grid)
+            ids[sel] = k; w[sel] = wk
+        return ids, w
+
+    ki, wi = nodes(I, P); kj, wj = nodes(J, P)
     qi, qj = Q[I, P], Q[J, P]
     wpair = np.sqrt(Wt[I, P] * Wt[J, P])
     has_g = q_global is not None
     if has_g:
-        G = q_global[::stride, ::stride].reshape(-1)
-        gi, gp = np.nonzero(valid & np.isfinite(G)[None, :])
+        Gm = q_global[::stride, ::stride].reshape(-1)
+        gi, gp = np.nonzero(valid & np.isfinite(Gm)[None, :])
         if len(gp) > max_pairs:
-            keep = np.random.default_rng(seed + 1).choice(len(gp), max_pairs, replace=False)
+            keep = rng.choice(len(gp), max_pairs, replace=False)
             gi, gp = gi[keep], gp[keep]
-        qg_v, qg_t, wg = Q[gi, gp], G[gp], Wt[gi, gp]
+        kg, wg_n = nodes(gi, gp)
+        qg_v, qg_t, wg = Q[gi, gp], Gm[gp], Wt[gi, gp]
     scale = float(np.median(Q[valid]))
-    a = np.ones(n); b = np.zeros(n)
+    x = np.concatenate((np.ones(n * G), np.zeros(n * G)))
+
+    def evaluate(view_idx, k, w, q):
+        a = (x[ia_(view_idx[:, None], k)] * w).sum(1)
+        b = (x[ib_(view_idx[:, None], k)] * w).sum(1)
+        return a * q + b
+
     hist = []
-    for it in range(iters):
-        r_pair = (a[I] * qi + b[I]) - (a[J] * qj + b[J])
+    for _ in range(iters):
+        r_pair = evaluate(I, ki, wi, qi) - evaluate(J, kj, wj, qj)
         delta = 1.345 * 1.4826 * max(np.median(np.abs(r_pair)), 1e-4 * scale)
         w1 = wpair * _huber_w(r_pair, delta)
-        # normal equations, unknown vector x = [a_0..a_n-1, b_0..b_n-1]
-        A = np.zeros((2 * n, 2 * n)); rhs = np.zeros(2 * n)
-
-        def add_rows(idx_list, coef_list, weight, target):
-            # rows: sum_k coef_k * x[idx_k] = target, weighted
-            for (ia, ca) in zip(idx_list, coef_list):
-                for (ib, cb) in zip(idx_list, coef_list):
-                    np.add.at(A, (ia, ib), weight * ca * cb)
-                np.add.at(rhs, ia, weight * ca * target)
-
-        add_rows([I, J, n + I, n + J], [qi, -qj, np.ones_like(qi), -np.ones_like(qi)], w1, 0.0)
+        ne = _Normal(N)
+        terms = []
+        for c in range(ki.shape[1]):
+            terms += [(ia_(I, ki[:, c]), wi[:, c] * qi), (ib_(I, ki[:, c]), wi[:, c])]
+        for c in range(kj.shape[1]):
+            terms += [(ia_(J, kj[:, c]), -wj[:, c] * qj), (ib_(J, kj[:, c]), -wj[:, c])]
+        ne.add(terms, w1, 0.0)
+        total_w = float(w1.sum())
         if has_g:
-            r_g = a[gi] * qg_v + b[gi] - qg_t
+            r_g = evaluate(gi, kg, wg_n, qg_v) - qg_t
             w2 = alpha * wg * _huber_w(r_g, delta)
-            add_rows([gi, n + gi], [qg_v, np.ones_like(qg_v)], w2, qg_t)
-        total_w = float(w1.sum() + (w2.sum() if has_g else 0))
-        reg = lam * total_w / n
-        for k in range(n):
-            A[k, k] += reg; rhs[k] += reg * 1.0
-            A[n + k, n + k] += reg / max(scale, 1e-6) ** 2
-        if not has_g:   # fix the gauge: mean scale 1, mean shift 0
-            A[:n, :n] += total_w / n ** 2; rhs[:n] += total_w / n
+            gterms = []
+            for c in range(kg.shape[1]):
+                gterms += [(ia_(gi, kg[:, c]), wg_n[:, c] * qg_v), (ib_(gi, kg[:, c]), wg_n[:, c])]
+            ne.add(gterms, w2, qg_t)
+            total_w += float(w2.sum())
+        A = ne.matrix(); rhs = ne.b
+        reg = lam * total_w / (n * G)
+        idx_a = np.arange(n * G); idx_b = n * G + idx_a
+        A[idx_a, idx_a] += reg; rhs[idx_a] += reg
+        A[idx_b, idx_b] += reg / max(scale, 1e-6) ** 2
+        if grid > 1:   # smoothness between lattice neighbours of the same view
+            s_w = smooth * total_w / (n * G)
+            for v in range(n):
+                for r in range(grid):
+                    for c in range(grid):
+                        k = r * grid + c
+                        for k2 in ([k + 1] if c + 1 < grid else []) + ([k + grid] if r + 1 < grid else []):
+                            for base, sw in ((0, s_w * scale ** 2), (n * G, s_w)):
+                                p1, p2 = base + v * G + k, base + v * G + k2
+                                A[p1, p1] += sw; A[p2, p2] += sw; A[p1, p2] -= sw; A[p2, p1] -= sw
+        if not has_g:   # gauge: mean scale 1
+            A[np.ix_(idx_a, idx_a)] += total_w / (n * G) ** 2; rhs[idx_a] += total_w / (n * G)
         x = np.linalg.solve(A, rhs)
-        a, b = x[:n], x[n:]
         hist.append(float(np.average(np.abs(r_pair), weights=wpair) / scale))
-    bad = a <= 0
-    a[bad], b[bad] = 1.0, 0.0
-    return list(zip(a.tolist(), b.tolist())), {"pairs": int(len(P)), "rejected_views": int(bad.sum()),
-                                               "relative_pair_residual_by_iter": hist}
+    a_nodes = x[:n * G].reshape(n, grid, grid); b_nodes = x[n * G:].reshape(n, grid, grid)
+    bad = (a_nodes <= 0).any(axis=(1, 2))
+    a_nodes[bad], b_nodes[bad] = 1.0, 0.0
+    return list(zip(a_nodes, b_nodes)), {"pairs": int(len(P)), "grid": grid, "rejected_views": int(bad.sum()),
+                                         "relative_pair_residual_by_iter": hist}
+
+
+def apply_correction(p: ViewPrediction, corr) -> np.ndarray:
+    """Corrected disparity of one view on the ERP grid."""
+    a_n, b_n = (np.asarray(c, dtype=np.float64) for c in corr)
+    a_n = np.atleast_2d(a_n); b_n = np.atleast_2d(b_n)
+    g = a_n.shape[0]
+    if g == 1:
+        return float(a_n[0, 0]) * p.q_erp.astype(np.float64) + float(b_n[0, 0])
+    uv = p.uv_erp.reshape(2, -1)
+    k, w = _node_weights(uv, g)
+    a = (a_n.reshape(-1)[k] * w).sum(1).reshape(p.q_erp.shape)
+    b = (b_n.reshape(-1)[k] * w).sum(1).reshape(p.q_erp.shape)
+    return a * p.q_erp.astype(np.float64) + b
 
 
 def poisson_merge(gx: np.ndarray, gy: np.ndarray, data: np.ndarray, data_w: np.ndarray,
@@ -220,8 +309,8 @@ def merge_views(preds: list[ViewPrediction], affine, coverage: ErpCoverage, q_gl
     num_q = np.zeros((H, W)); den = np.zeros((H, W))
     num_gx = np.zeros((H, W)); den_gx = np.zeros((H, W))
     num_gy = np.zeros((H, W)); den_gy = np.zeros((H, W))
-    for p, (a, b) in zip(preds, affine):
-        q = a * p.q_erp.astype(np.float64) + b
+    for p, corr in zip(preds, affine):
+        q = apply_correction(p, corr)
         w = p.w_erp.astype(np.float64)
         ok = np.isfinite(q) & (w > 0)
         num_q[ok] += w[ok] * q[ok]; den[ok] += w[ok]
@@ -267,7 +356,7 @@ def guided_refine(q: np.ndarray, guide_rgb: np.ndarray, radius: int = 4, eps: fl
 
 def fuse(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, erp_w: int, *, views: int = 18,
          fov_deg: float = 105.0, view_size: int = 518, rotation: np.ndarray | None = None,
-         global_fn: Callable[[], np.ndarray] | None = None, refine: bool = True,
+         global_fn: Callable[[], np.ndarray] | None = None, refine: bool = True, grid: int = 3,
          progress: Callable[[str], None] | None = None) -> FusionResult:
     erp_h = max(2, int(round(erp_w * (coverage.lat_top - coverage.lat_bottom) / (2 * math.pi))))
     preds = predict_views(rgb, coverage, depth_fn, tangent_layout(views, fov_deg), fov_deg, view_size,
@@ -275,7 +364,7 @@ def fuse(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, erp_w: int, 
     q_global = global_fn() if global_fn else None
     if q_global is not None and q_global.shape != (erp_h, erp_w):
         q_global = cv2.resize(q_global.astype(np.float32), (erp_w, erp_h), interpolation=cv2.INTER_LINEAR)
-    affine, ainfo = solve_affine(preds, q_global)
+    affine, ainfo = solve_affine(preds, q_global, grid=grid)
     q, conf, minfo = merge_views(preds, affine, coverage, q_global)
     if refine:
         guide = cv2.resize(rgb, (erp_w, erp_h), interpolation=cv2.INTER_AREA)
@@ -290,7 +379,7 @@ def view_consistency(preds: list[ViewPrediction], affine, stride: int = 2) -> di
     """Relative range disagreement between overlapping aligned views (acceptance #3)."""
     rel = []
     n = len(preds)
-    Q = [a * p.q_erp[::stride, ::stride] + b for p, (a, b) in zip(preds, affine)]
+    Q = [apply_correction(p, c)[::stride, ::stride] for p, c in zip(preds, affine)]
     Wt = [p.w_erp[::stride, ::stride] for p in preds]
     for i in range(n):
         for j in range(i + 1, n):

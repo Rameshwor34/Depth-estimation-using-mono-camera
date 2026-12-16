@@ -17,7 +17,7 @@ def box_room_range(dirs, half=(3.0, 1.5, 4.0), centre=(0.3, -0.1, 0.2)):
     return t.min(-1)
 
 
-def make_depth_fn(corrupt=None):
+def make_depth_fn(corrupt=None, field=None):
     """Perspective 'model': exact planar depth of the box room, optionally with a
     per-call disparity affine error (simulating per-view scale/shift ambiguity)."""
     calls = {"n": 0}
@@ -33,22 +33,26 @@ def make_depth_fn(corrupt=None):
             a, b = corrupt[k]
             q = 1 / (r)
             q2 = a * q + b
+            if field is not None:          # smooth, non-affine scale error across the view
+                yy, xx = np.mgrid[0:size, 0:size] / size
+                q2 = q2 * (1 + field[k] * (xx - 0.5) * (yy - 0.3))
             z = z * (q / q2)
         return z
     return fn
 
 
-def run_fusion(corrupt):
+def run_fusion(corrupt, grid=1, field=None):
     from app.hifi import fusion as F
     from app.hifi.projection import look_view
     cov = detect_coverage(512, 256)
     centres = tangent_layout(18, 105.0)
     views = [look_view(lon, lat, 105.0, 64) for lon, lat in centres]
-    fn = make_depth_fn(corrupt)
+    fn = make_depth_fn(corrupt, field)
     fn.views = views
     rgb = np.full((256, 512, 3), 128, np.uint8)
     global_fn = lambda: 1 / box_room_range(lonlat_to_dirs(*erp_grid(128, 64)))
-    return cov, fuse(rgb, cov, fn, 256, views=18, fov_deg=105.0, view_size=64, global_fn=global_fn, refine=False)
+    return cov, fuse(rgb, cov, fn, 256, views=18, fov_deg=105.0, view_size=64, global_fn=global_fn, refine=False,
+                     grid=grid)
 
 
 def truth(cov, w, h):
@@ -77,6 +81,7 @@ def test_affine_alignment_recovers_synthetic_scale_shift():
     from app.hifi.projection import look_view
     for (lon, lat), (a_c, b_c), (a_i, b_i) in zip(tangent_layout(18, 105.0), corrupt, res.affine):
         q = 1 / box_room_range(look_view(lon, lat, 105.0, 32).rays())
+        a_i, b_i = float(np.ravel(a_i)[0]), float(np.ravel(b_i)[0])
         assert np.max(np.abs(a_i * (a_c * q + b_c) + b_i - q) / q) < 0.01
     t = truth(cov, *res.range_erp.shape[::-1])
     rel = np.abs(res.range_erp / t - 1)
@@ -116,3 +121,13 @@ def test_guided_refine_snaps_depth_edge_to_image_edge():
     out = guided_refine(q, rgb, radius=3, eps=1e-4)
     assert abs(out[32, 59] - 0.25) < abs(q[32, 59] - 0.25)   # dark side pulled to the near value
     assert abs(out[32, 60] - 0.5) < abs(q[32, 60] - 0.5)     # bright side pulled to the far value
+
+
+def test_grid_correction_absorbs_low_frequency_error():
+    rng = np.random.default_rng(7)
+    corrupt = [(rng.uniform(0.8, 1.25), rng.uniform(-0.02, 0.02)) for _ in range(18)]
+    field = rng.uniform(-0.6, 0.6, 18)
+    _, single = run_fusion(corrupt, grid=1, field=field)
+    _, gridded = run_fusion(corrupt, grid=3, field=field)
+    c1 = single.diagnostics["consistency"]; c3 = gridded.diagnostics["consistency"]
+    assert c3["median"] < c1["median"] and c3["p95"] < c1["p95"]
