@@ -71,6 +71,18 @@ def _view_weights(size: int, fov_deg: float, depth: np.ndarray) -> np.ndarray:
     return (border * edge).astype(np.float32)
 
 
+def coverage_layout(coverage: ErpCoverage, count: int, fov_deg: float) -> list[tuple[float, float]]:
+    """Tangent-view centres that stay inside the captured latitudes of a partial panorama."""
+    if coverage.is_full:
+        return tangent_layout(count, fov_deg)
+    top = math.degrees(coverage.lat_top); bot = math.degrees(coverage.lat_bottom)
+    centres = [(lon, (top + bot) / 2) for lon in range(0, 360, 45)]
+    for lat in (top - fov_deg / 2 + 12, bot + fov_deg / 2 - 12):
+        if abs(lat - (top + bot) / 2) > 8:
+            centres += [(lon, lat) for lon in range(22, 360, 60)]
+    return [((lon + 180) % 360 - 180, float(np.clip(lat, -89, 89))) for lon, lat in centres]
+
+
 def predict_views(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, centres, fov_deg: float,
                   size: int, erp_w: int, erp_h: int, rotation: np.ndarray | None = None,
                   progress: Callable[[str], None] | None = None) -> list[ViewPrediction]:
@@ -82,8 +94,10 @@ def predict_views(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, cen
             view = View(tuple(Rt @ np.array(view.forward)), tuple(Rt @ np.array(view.right)),
                         tuple(Rt @ np.array(view.up)), view.fov_deg, view.size)
         img, observed = render_view(rgb, coverage, view, cv2.INTER_AREA if size < rgb.shape[1] / 4 else cv2.INTER_LINEAR)
-        if observed.mean() < 0.05:
+        if observed.mean() < 0.6:     # mostly outside the captured latitudes: the model would hallucinate
             continue
+        if not observed.all():        # fill the small unobserved band so the model sees no hard black edge
+            img = cv2.inpaint(img, (~observed).astype(np.uint8), 7, cv2.INPAINT_TELEA)
         z = np.asarray(depth_fn(img), np.float64)
         r = planar_to_radial(z, fov_deg)
         q = (1.0 / np.maximum(r, 1e-3)).astype(np.float32)
@@ -359,7 +373,7 @@ def fuse(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, erp_w: int, 
          global_fn: Callable[[], np.ndarray] | None = None, refine: bool = True, grid: int = 3,
          progress: Callable[[str], None] | None = None) -> FusionResult:
     erp_h = max(2, int(round(erp_w * (coverage.lat_top - coverage.lat_bottom) / (2 * math.pi))))
-    preds = predict_views(rgb, coverage, depth_fn, tangent_layout(views, fov_deg), fov_deg, view_size,
+    preds = predict_views(rgb, coverage, depth_fn, coverage_layout(coverage, views, fov_deg), fov_deg, view_size,
                           erp_w, erp_h, rotation, progress)
     q_global = global_fn() if global_fn else None
     if q_global is not None and q_global.shape != (erp_h, erp_w):

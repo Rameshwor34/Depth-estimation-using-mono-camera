@@ -1,7 +1,8 @@
 """Perspective depth models for the tangent views, loaded one at a time.
 
 Every adapter maps an RGB uint8 view (square, known FOV) to PLANAR z-depth in
-metres. Selection: DEPTHROOM_DEPTH_MODEL = dav2 (default, current model) | moge2.
+metres. Selection: DEPTHROOM_DEPTH_MODEL = moge2 (default; best in the Phase D
+benchmark) | dav2 (the original model). MoGe-2 falls back to dav2 if it cannot load.
 """
 from __future__ import annotations
 
@@ -78,12 +79,15 @@ def moge2_fn(fov_deg: float, name: str | None = None) -> Callable[[np.ndarray], 
 
 
 def get_depth_fn(fov_deg: float, name: str | None = None) -> Callable[[np.ndarray], np.ndarray]:
-    name = (name or os.getenv("DEPTHROOM_DEPTH_MODEL", "dav2")).lower()
+    name = (name or os.getenv("DEPTHROOM_DEPTH_MODEL", "moge2")).lower()
     if name == "moge2":
         try:
-            return moge2_fn(fov_deg)
-        except ImportError as exc:
-            log.warning("MoGe-2 unavailable (%s); falling back to Depth Anything V2", exc)
+            import moge  # noqa: F401
+            fn = moge2_fn(fov_deg)
+            _moge2(os.getenv("DEPTHROOM_MOGE_MODEL", "microsoft/moge-2-vitl-normal"))  # load now: fail early
+            return fn
+        except Exception as exc:  # noqa: BLE001 - missing package, weights or GPU memory
+            log.warning("MoGe-2 unavailable (%s: %s); falling back to Depth Anything V2", type(exc).__name__, exc)
     return dav2_fn()
 
 
@@ -111,9 +115,9 @@ def _dap_model():
     from huggingface_hub import snapshot_download
 
     root = _dap_dir()
-    if not (root / "model.pth").exists():
+    if not (root / "model.pth").exists() or not (root / "depth_anything_utils.py").exists():
         snapshot_download(DAP_REPO, local_dir=str(root), allow_patterns=[
-            "model.pth", "config/*", "networks/*.py", "depth_anything_v2_metric/**/*.py",
+            "model.pth", "*.py", "config/*", "networks/*.py", "depth_anything_v2_metric/**/*.py",
             "depth_anything_v2_metric/**/*.yaml", "*.txt", "LICENSE"])
     sys.path.insert(0, str(root))
     cwd = os.getcwd()

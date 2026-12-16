@@ -131,3 +131,12 @@ def test_grid_correction_absorbs_low_frequency_error():
     _, gridded = run_fusion(corrupt, grid=3, field=field)
     c1 = single.diagnostics["consistency"]; c3 = gridded.diagnostics["consistency"]
     assert c3["median"] < c1["median"] and c3["p95"] < c1["p95"]
+
+
+def test_partial_coverage_layout_stays_inside_captured_band():
+    from app.hifi.fusion import coverage_layout
+    cov = detect_coverage(2047, 708)
+    centres = coverage_layout(cov, 18, 105.0)
+    top = np.degrees(cov.lat_top)
+    assert len(centres) >= 14
+    assert all(abs(lat) + 105 / 2 - 12 <= top + 1e-6 for _, lat in centres)
