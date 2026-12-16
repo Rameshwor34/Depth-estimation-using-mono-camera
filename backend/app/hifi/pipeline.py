@@ -114,14 +114,26 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
         else:
             from app.hifi.fusion import fuse
 
+            global_kind = os.getenv("DEPTHROOM_GLOBAL_MODEL", "dap" if depth_fn is None else "cube")
+            global_used = {"model": global_kind}
+
             def global_prior() -> np.ndarray:
+                if global_kind == "dap":
+                    try:
+                        from app.hifi.depth_models import dap_range_erp, release
+                        r = dap_range_erp(pano.rgb, pano.coverage)
+                        release()
+                        return 1.0 / r
+                    except Exception as exc:  # noqa: BLE001 - fall back, but say so in the logs and stats
+                        log.warning("DAP global prior unavailable (%s: %s); using the cube prior", type(exc).__name__, exc)
+                        global_used.update(model="cube", dap_error=f"{type(exc).__name__}: {exc}"[:300])
                 return 1.0 / cube_range_erp(pano, model_for(90.0), max(256, erp_w // 4))
 
             res = fuse(pano.rgb, pano.coverage, model_for(cfg.tangent_fov_deg), erp_w, views=cfg.tangent_views,
                        fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
                        rotation=pano.gravity_rotation, global_fn=global_prior, progress=progress)
             range_erp = res.range_erp
-            depth_diag = {"mode": "fused", **res.diagnostics}
+            depth_diag = {"mode": "fused", "global_prior": global_used, **res.diagnostics}
         from app.hifi.depth_models import release
         release()
     with timer("mesh"):

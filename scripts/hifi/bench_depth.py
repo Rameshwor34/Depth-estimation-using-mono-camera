@@ -48,24 +48,34 @@ def main() -> None:
         path = ROOT / img_path
         rgb = np.asarray(Image.open(path).convert("RGB"))
         pano = prepare(rgb)
-        for model in models:
-            key = f"{path.stem}:{model}"
+        for spec in models:
+            model, prior, grid = (spec.split("+") + ["none", "1"])[:3]
+            grid = int(grid)
+            key = f"{path.stem}:{spec}"
             try:
                 torch.cuda.reset_peak_memory_stats()
                 fn = get_depth_fn(105.0, model)
                 t0 = time.perf_counter()
+                gfn = None
+                if prior == "dap":
+                    from app.hifi.depth_models import dap_range_erp
+                    gfn = lambda: 1.0 / dap_range_erp(pano.rgb, pano.coverage)  # noqa: E731
+                elif prior == "cube":
+                    from app.hifi.pipeline import cube_range_erp
+                    gfn = lambda: 1.0 / cube_range_erp(pano, get_depth_fn(90.0, model), 384)  # noqa: E731
                 res = fuse(pano.rgb, pano.coverage, fn, 1536, views=18, fov_deg=105.0, view_size=518,
-                           rotation=pano.gravity_rotation)
+                           rotation=pano.gravity_rotation, global_fn=gfn, grid=grid)
                 dt = time.perf_counter() - t0
                 report[key] = {"seconds": round(dt, 1), "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
                                "consistency": res.diagnostics["consistency"],
                                "edge_agreement": edge_agreement(res.range_erp, pano.rgb),
                                "affine_iters": res.diagnostics["affine"]["relative_pair_residual_by_iter"][-1],
                                "range_m_p5_p95": [float(np.nanpercentile(res.range_erp, 5)), float(np.nanpercentile(res.range_erp, 95))]}
-                np.save(ROOT / "backend" / "data" / "outputs_3d" / f"{path.stem}_{model}_fused_range.npy", res.range_erp.astype(np.float32))
+                tag = spec.replace("+", "_")
+                np.save(ROOT / "backend" / "data" / "outputs_3d" / f"{path.stem}_{tag}_fused_range.npy", res.range_erp.astype(np.float32))
                 lr = np.log(res.range_erp); v = (lr - np.nanpercentile(lr, 2)) / (np.nanpercentile(lr, 98) - np.nanpercentile(lr, 2))
                 vis = cv2.applyColorMap((np.clip(np.nan_to_num(v), 0, 1) * 255).astype(np.uint8), cv2.COLORMAP_TURBO)
-                cv2.imwrite(str(out / f"{path.stem}_{model}_range.jpg"), vis)
+                cv2.imwrite(str(out / f"{path.stem}_{tag}_range.jpg"), vis)
             except Exception as exc:  # noqa: BLE001 - record and continue with the next model
                 report[key] = {"error": f"{type(exc).__name__}: {exc}", "trace": traceback.format_exc()[-1500:]}
             release()

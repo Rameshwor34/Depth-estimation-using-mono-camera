@@ -51,3 +51,4 @@ scripts/gh_texts/
 docs/hifi/logs/gh_*.txt
 docs/hifi/**/backend.log
 docs/hifi/**/eval_backend.log
+backend/weights/dap/
