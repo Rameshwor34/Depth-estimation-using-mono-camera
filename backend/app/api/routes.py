@@ -54,6 +54,8 @@ from app.vision.room_layout import (
 )
 from app.vision.scene_mode import SceneMode, normalize_scene_mode
 from app.vision.yolo import detect_image
+from app.hifi import config as hifi_config
+from app.hifi.pipeline import run_hifi
 
 # Phase B: accept panoramas up to 16384x8192 (134 Mpx). Pillow's default bomb
 # limit (~89.5 Mpx) rejected them; larger images are still refused.
@@ -432,6 +434,21 @@ def _analyze_panorama(
             depth_scale_factors,
             room_layout_diagnostics,
         )
+        quality = hifi_config.quality_name()
+        textured_mesh_url = None
+        hifi_stats = None
+        if quality != "standard":
+            hifi = run_hifi(
+                np.asarray(image),
+                OUTPUTS_3D_DIR,
+                f"{Path(filename).stem}_{uuid4().hex[:8]}",
+                depth_fn=lambda rgb: estimate_depth(Image.fromarray(rgb)),
+                quality=quality,
+                write_ply=False,
+            )
+            created_artifacts.append(hifi.glb_path)
+            textured_mesh_url = f"/api/mesh/{hifi.glb_path.name}"
+            hifi_stats = {**hifi.stats, "timings_s": hifi.timings}
         # Subsampling triangles leaves a hatched pattern of holes; a coarser
         # complete grid fits the web preview budget instead.
         preview_points, preview_colors, preview_triangles, _ = reconstruction["preview_mesh"]
@@ -455,6 +472,9 @@ def _analyze_panorama(
             depth_scale_factors=depth_scale_factors,
             seam_vertices_welded=welded_count,
             room_layout_diagnostics=room_layout_diagnostics,
+            quality=quality,
+            textured_mesh_url=textured_mesh_url,
+            hifi_stats=hifi_stats,
         )
         completed = True
         return result
@@ -475,6 +495,22 @@ def _analyze_panorama(
                 except OSError:
                     # Keep it if another request has populated or is using it.
                     pass
+
+
+@router.get("/mesh/{filename}", tags=["reconstruction"])
+def download_textured_mesh(filename: str) -> FileResponse:
+    """Serve a generated textured GLB (HiFi path) to the 3D viewer."""
+    if Path(filename).name != filename or not filename.lower().endswith(".glb"):
+        raise HTTPException(status_code=400, detail="Invalid mesh filename.")
+    mesh_path = OUTPUTS_3D_DIR / filename
+    if not mesh_path.is_file():
+        raise HTTPException(status_code=404, detail="Mesh file was not found.")
+    return FileResponse(
+        mesh_path,
+        media_type="model/gltf-binary",
+        filename=filename,
+        headers={"Cache-Control": "public, max-age=86400, immutable"},
+    )
 
 
 @router.get("/pointcloud/{filename}", tags=["reconstruction"])
