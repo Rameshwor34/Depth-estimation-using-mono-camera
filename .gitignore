@@ -43,3 +43,7 @@ data/panoramas_8k/
 replay_baseline*.pkl
 *.glb
 scripts/win/*.log
+
+# capture logs
+docs/hifi/**/backend.log
+docs/hifi/**/frontend.log

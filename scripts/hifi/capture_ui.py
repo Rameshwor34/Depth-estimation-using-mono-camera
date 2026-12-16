@@ -52,6 +52,14 @@ def inventory(page) -> list[dict]:
         text:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,160), x:Math.round(r.x), y:Math.round(r.y+scrollY), w:Math.round(r.width), h:Math.round(r.height)}})""")
 
 
+def panel_shot(page, path: Path) -> None:
+    panel = page.locator('[data-testid="stPlotlyChart"], iframe').first
+    if panel.count():
+        panel.scroll_into_view_if_needed()
+        page.wait_for_timeout(1500)
+        panel.screenshot(path=str(path))
+
+
 def main() -> int:
     out = ROOT / sys.argv[1]
     images = [ROOT / p if not Path(p).is_absolute() else Path(p) for p in sys.argv[2:]]
@@ -72,15 +80,24 @@ def main() -> int:
             report["states"].append({"state": "empty", "widgets": inventory(page)})
             for idx, img in enumerate(images, 1):
                 t0 = time.time()
+                page.set_viewport_size({"width": 1920, "height": 1080})
                 page.locator('input[type="file"]').set_input_files(str(img))
-                page.get_by_text("Backend panorama analysis completed.").wait_for(timeout=900_000)
+                spinner = page.get_by_text("Waiting for the backend to analyze the panorama")
+                try:
+                    spinner.wait_for(timeout=60_000)
+                except Exception:  # noqa: BLE001 - very fast runs may skip the spinner
+                    pass
+                spinner.wait_for(state="detached", timeout=900_000)
+                page.get_by_text("Backend panorama analysis completed.").wait_for(timeout=60_000)
                 page.wait_for_timeout(8000)
                 elapsed = time.time() - t0
                 tag = f"{idx:02d}_{img.stem}"
+                panel_shot(page, out / f"{tag}_3d_panel_top.png")
+                full_height = page.evaluate("""() => { const m = document.querySelector('[data-testid="stMain"]') || document.querySelector('section.main');
+                    return Math.max(document.body.scrollHeight, m ? m.scrollHeight : 0); }""")
+                page.set_viewport_size({"width": 1920, "height": int(min(max(full_height, 1080), 9000))})
+                page.wait_for_timeout(5000)
                 page.screenshot(path=str(out / f"{tag}_result.png"), full_page=True)
-                panel = page.locator('[data-testid="stPlotlyChart"], iframe[title*="viewer"], iframe').first
-                if panel.count():
-                    panel.screenshot(path=str(out / f"{tag}_3d_panel.png"))
                 errors = page.locator('[data-testid="stException"], [data-testid="stAlert"] >> text=failed').count()
                 report["states"].append({"state": f"result:{img.name}", "seconds": round(elapsed, 1),
                                          "error_elements": errors, "widgets": inventory(page)})
