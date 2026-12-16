@@ -55,7 +55,7 @@ from app.vision.room_layout import (
 from app.vision.scene_mode import SceneMode, normalize_scene_mode
 from app.vision.yolo import detect_image
 from app.hifi import config as hifi_config
-from app.hifi.pipeline import run_hifi
+from app.hifi import service as hifi_service
 
 # Phase B: accept panoramas up to 16384x8192 (134 Mpx). Pillow's default bomb
 # limit (~89.5 Mpx) rejected them; larger images are still refused.
@@ -350,6 +350,17 @@ def _analyze_panorama(
     completed = False
     try:
         image = _decode_uploaded_image(data, content_type)
+        quality = hifi_config.quality_name()
+        if quality != "standard":
+            # HiFi path (0B, Phases B-F): every response field comes from the fused
+            # spherical reconstruction; the standard pipeline below is not run.
+            fields = hifi_service.analyse(
+                np.asarray(image), filename, OUTPUTS_3D_DIR, room_height_m, scene_mode.value, quality, created_artifacts
+            )
+            fields.pop("_face_depths", None)
+            result = PanoramaAnalysisResult(filename=filename, **fields)
+            completed = True
+            return result
         panorama_width = image.width
         views = project_equirectangular(image)
         faces, depth_maps = _analyze_views(views)
@@ -434,21 +445,6 @@ def _analyze_panorama(
             depth_scale_factors,
             room_layout_diagnostics,
         )
-        quality = hifi_config.quality_name()
-        textured_mesh_url = None
-        hifi_stats = None
-        if quality != "standard":
-            hifi = run_hifi(
-                np.asarray(image),
-                OUTPUTS_3D_DIR,
-                f"{Path(filename).stem}_{uuid4().hex[:8]}",
-                depth_fn=None,  # DEPTHROOM_DEPTH_MODEL picks the model; each view passes its FOV
-                quality=quality,
-                write_ply=False,
-            )
-            created_artifacts.append(hifi.glb_path)
-            textured_mesh_url = f"/api/mesh/{hifi.glb_path.name}"
-            hifi_stats = {**hifi.stats, "timings_s": hifi.timings}
         # Subsampling triangles leaves a hatched pattern of holes; a coarser
         # complete grid fits the web preview budget instead.
         preview_points, preview_colors, preview_triangles, _ = reconstruction["preview_mesh"]
@@ -472,9 +468,6 @@ def _analyze_panorama(
             depth_scale_factors=depth_scale_factors,
             seam_vertices_welded=welded_count,
             room_layout_diagnostics=room_layout_diagnostics,
-            quality=quality,
-            textured_mesh_url=textured_mesh_url,
-            hifi_stats=hifi_stats,
         )
         completed = True
         return result
