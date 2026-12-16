@@ -55,6 +55,10 @@ from app.vision.room_layout import (
 from app.vision.scene_mode import SceneMode, normalize_scene_mode
 from app.vision.yolo import detect_image
 
+# Phase B: accept panoramas up to 16384x8192 (134 Mpx). Pillow's default bomb
+# limit (~89.5 Mpx) rejected them; larger images are still refused.
+Image.MAX_IMAGE_PIXELS = max(Image.MAX_IMAGE_PIXELS or 0, 16384 * 8192)
+
 router = APIRouter(prefix="/api", tags=["analysis"])
 logger = logging.getLogger(__name__)
 _DIAGNOSTICS_ID = re.compile(r"^[0-9a-f]{32}$")

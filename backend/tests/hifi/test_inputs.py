@@ -55,3 +55,10 @@ def test_decode_keeps_original_pixels_and_accepts_large_jpeg():
     buf = io.BytesIO()
     Image.fromarray(arr).save(buf, format="PNG")
     np.testing.assert_array_equal(decode(buf.getvalue()), arr)
+
+
+def test_api_accepts_16k_panorama_pixel_budget():
+    pytest.importorskip("fastapi")
+    import app.api.routes  # noqa: F401  (sets the limit at import)
+
+    assert Image.MAX_IMAGE_PIXELS >= 16384 * 8192
