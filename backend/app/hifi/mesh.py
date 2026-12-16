@@ -69,9 +69,7 @@ def build_sphere_mesh(range_map: np.ndarray, coverage: ErpCoverage, rows: int | 
     log_r = np.log(np.where(valid_map, np.maximum(range_map, 1e-3), 1.0)).astype(np.float32)
     if not valid_map.all() and valid_map.any():
         # extend valid values into holes so interpolation at hole borders never mixes in a fake value
-        from scipy.ndimage import distance_transform_edt
-        _, (iy, ix) = distance_transform_edt(~valid_map, return_indices=True)
-        log_r = log_r[iy, ix]
+        log_r = cv2.inpaint(log_r, (~valid_map).astype(np.uint8), 3, cv2.INPAINT_NS)
     pos_l, uv_l, ring_l, tris = [], [], [], []
     offset = 0
     ring_starts, ring_us = [], []
