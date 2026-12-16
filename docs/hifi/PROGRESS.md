@@ -27,9 +27,10 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | 0R resume | done | this file, logs/ | — |
 | Upload fix | done (code); Docker repro pending engine | Dockerfile, compose | bf846ad |
 | 0C panoramas | done: 50/50 valid 8192×4096 | panoramas_manifest.csv, previews/ | 33f439b |
-| 0A UI-before screenshots | in progress | ui_before/ | |
-| Phase A audit | done | AUDIT.md, before/*/metrics.json | |
-| hifi/input-projection (B) | in progress | | |
+| 0A UI-before screenshots | done | ui_before/ (jado, church_meeting_room) | 21f766d |
+| Phase A audit | done | AUDIT.md, before/*/metrics.json | 81a7cf2 |
+| hifi/audit-baseline delivery | done | personal issue #3, PR #4 | main 2246af7 |
+| hifi/input-projection (B) | done (delivery pending) | phaseB/ before/after faces, inputs_report.json | a63dae6..ccdf7f3 |
 | hifi/textured-viewer (C) | todo | | |
 | hifi/depth-fusion (D) | todo | | |
 | hifi/six-views (0B) | todo | | |
