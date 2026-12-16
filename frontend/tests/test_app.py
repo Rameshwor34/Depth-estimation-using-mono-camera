@@ -147,7 +147,7 @@ def test_upload_cache_invalidation_and_reset():
 
         first_args, first_kwargs = post_calls[0]
         assert first_args[0].endswith("/api/panorama/analyze")
-        assert first_kwargs["data"] == {"room_height_m": 2.6}
+        assert first_kwargs["data"] == {"room_height_m": 2.6, "scene_mode": "room"}
         assert first_kwargs["timeout"] == 900
 
         uploaded_file = first_kwargs["files"]["file"]
@@ -163,7 +163,7 @@ def test_upload_cache_invalidation_and_reset():
 
         _assert_no_app_exceptions(app)
         assert len(post_calls) == 2
-        assert post_calls[1][1]["data"] == {"room_height_m": 3.1}
+        assert post_calls[1][1]["data"] == {"room_height_m": 3.1, "scene_mode": "room"}
         assert app.session_state["uploaded_room_height_m"] == 3.1
 
         # Replacing the uploaded panorama must trigger another analysis.
@@ -179,7 +179,7 @@ def test_upload_cache_invalidation_and_reset():
         second_upload = post_calls[2][1]["files"]["file"]
         assert second_upload[0] == "second.png"
         assert second_upload[1] == second_image
-        assert post_calls[2][1]["data"] == {"room_height_m": 3.1}
+        assert post_calls[2][1]["data"] == {"room_height_m": 3.1, "scene_mode": "room"}
 
         # Reset clears cached analysis and changes the uploader widget key.
         app.button[0].click().run()
