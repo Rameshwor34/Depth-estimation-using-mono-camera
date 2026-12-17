@@ -25,7 +25,7 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 <div align="center">
 
 <a href="https://drive.google.com/file/d/1dX5zREi3bQyo-2YLfP_z45OxTsEW6p1F/view" title="Play DepthRoom_Demo.mp4 (3:00)">
-  <img src="docs/assets/readme/demo_thumbnail.jpg" alt="Play DepthRoom_Demo.mp4 (3:00)" width="85%">
+  <img src="docs/assets/readme/demo_title_screen.jpg" alt="Play DepthRoom_Demo.mp4 (3:00)" width="85%">
 </a>
 
 <sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to watch the 3-minute demo in Google Drive's video player</sub>
@@ -275,10 +275,10 @@ docs/
 | HiFi reconstruction, backend and this repository | [Rameshwor Poudel](https://github.com/Rameshwor34) |
 | Team member | Abishek Bhandari |
 | Team member | Aarogya Parajuli |
-| Team member | [Prayush](https://github.com/Pr4yush) |
-| Supervisor | Rakshya Lama Moktan |
+| Team member | [Prayush Bikram Khadka](https://github.com/Pr4yush) |
+| Project supervisor (teaching assistant) | Rakshya Lama Moktan |
 
 <br>
-Built by <a href="https://github.com/Rameshwor34">Rameshwor Poudel</a>, Abishek Bhandari, Aarogya Parajuli and <a href="https://github.com/Pr4yush">Prayush</a>,<br>
-under the supervision of <b>Rakshya Lama Moktan</b>, as part of the <b>Fusemachines AI Fellowship '26</b>.
+Built by <a href="https://github.com/Rameshwor34">Rameshwor Poudel</a>, Abishek Bhandari, Aarogya Parajuli and <a href="https://github.com/Pr4yush">Prayush Bikram Khadka</a> as part of the <b>Fusemachines AI Fellowship '26</b>.<br>
+Supervised by <b>Rakshya Lama Moktan</b> (project supervisor and teaching assistant), with special thanks for always encouraging us.
 </div>
