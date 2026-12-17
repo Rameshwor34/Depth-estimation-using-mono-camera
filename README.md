@@ -24,16 +24,13 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 <div align="center">
 
-<a href="https://cdn.jsdelivr.net/gh/Rameshwor34/depth-estimation-using-mono-camera@main/docs/DepthRoom_Demo.mp4" title="Play the DepthRoom demo">
-  <img src="docs/assets/readme/demo_thumbnail.jpg" alt="Play the DepthRoom demo video (2:00)" width="85%">
+<a href="https://drive.google.com/file/d/1dX5zREi3bQyo-2YLfP_z45OxTsEW6p1F/view" title="Play the DepthRoom demo">
+  <img src="docs/assets/readme/demo_thumbnail.jpg" alt="Play the DepthRoom demo video" width="85%">
 </a>
 
-<sub>Click the thumbnail to play the 2-minute demo in your browser · <a href="https://github.com/Rameshwor34/depth-estimation-using-mono-camera/raw/main/docs/DepthRoom_Demo.mp4">Download the MP4</a></sub>
+<sub>Click the thumbnail to play the full demo (opens in Google Drive's video player) · <a href="https://github.com/Rameshwor34/depth-estimation-using-mono-camera/raw/main/docs/DepthRoom_Demo.mp4">Download the 2-minute MP4 stored in the repo</a></sub>
 
 </div>
-
-> [!NOTE]
-> This demo was recorded on 12 Dec 2026 and shows the standard pipeline. The HiFi results below came after it; a longer demo of the HiFi viewer is planned.
 
 ---
 
@@ -228,7 +225,6 @@ Tests default to `DEPTHROOM_QUALITY=standard` so the API tests keep covering the
 | F | Background layer, YOLO-World, polar caps, viewer tuning | ✅ |
 | — | Up/down views to the 32 dB target | 🔄 |
 | — | Performance evaluation on the GPU | ⏳ |
-| — | New demo video of the HiFi viewer | ⏳ |
 
 Progress notes and evidence for every phase are in [`docs/hifi/PROGRESS.md`](docs/hifi/PROGRESS.md).
 
