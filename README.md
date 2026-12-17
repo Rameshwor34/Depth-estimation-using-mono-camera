@@ -24,11 +24,11 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 <div align="center">
 
-<a href="https://drive.google.com/file/d/1dX5zREi3bQyo-2YLfP_z45OxTsEW6p1F/view" title="Play DepthRoom_Demo.mp4 (3:00)">
+<a href="docs/DepthRoom_Demo.mp4" title="Play DepthRoom_Demo.mp4 (3:00)">
   <img src="docs/assets/readme/demo_title_screen.jpg" alt="Play DepthRoom_Demo.mp4 (3:00)" width="85%">
 </a>
 
-<sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to watch the 3-minute demo in Google Drive's video player</sub>
+<sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to play the 3-minute demo in GitHub's video player (9 MB MP4)</sub>
 
 </div>
 
