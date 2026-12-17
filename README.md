@@ -24,11 +24,11 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 <div align="center">
 
-<a href="docs/DepthRoom_Demo.mp4" title="Play DepthRoom_Demo.mp4 (3:00)">
+<a href="https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@472eea0/docs/DepthRoom_Demo.mp4" title="Play DepthRoom_Demo.mp4 (3:00)">
   <img src="docs/assets/readme/demo_title_screen.jpg" alt="Play DepthRoom_Demo.mp4 (3:00)" width="85%">
 </a>
 
-<sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to play the 3-minute demo in GitHub's video player (9 MB MP4)</sub>
+<sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to play the 3-minute demo in your browser · <a href="docs/DepthRoom_Demo.mp4">MP4 in this repo</a> (9 MB)</sub>
 
 </div>
 
