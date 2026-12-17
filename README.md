@@ -264,7 +264,21 @@ docs/
 
 [MoGe-2](https://github.com/microsoft/MoGe) · [Depth Any Panoramas](https://huggingface.co/Insta360-Research/DAP-weights) · [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) · [Ultralytics YOLO and YOLO-World](https://github.com/ultralytics/ultralytics) · [three.js](https://threejs.org/) · [FastAPI](https://fastapi.tiangolo.com/) · [Streamlit](https://streamlit.io/)
 
+---
+
+## 👥 Team
+
 <div align="center">
+
+| Role | Name |
+|:--|:--|
+| HiFi reconstruction, backend and this repository | [Rameshwor Poudel](https://github.com/Rameshwor34) |
+| Team member | Abishek Bhandari |
+| Team member | Aarogya Parajuli |
+| Team member | [Prayush](https://github.com/Pr4yush) |
+| Supervisor | Rakshya Lama Moktan |
+
 <br>
-Built by <a href="https://github.com/Rameshwor34">Rameshwor Poudel</a> as part of the <b>Fusemachines AI Fellowship '26</b>.
+Built by <a href="https://github.com/Rameshwor34">Rameshwor Poudel</a>, Abishek Bhandari, Aarogya Parajuli and <a href="https://github.com/Pr4yush">Prayush</a>,<br>
+under the supervision of <b>Rakshya Lama Moktan</b>, as part of the <b>Fusemachines AI Fellowship '26</b>.
 </div>
