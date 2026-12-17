@@ -40,7 +40,7 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | hifi/mesh-quality (E) | done (merged PR #14) | phaseE/ | main 2982fbe |
 | hifi/objects-occlusion (F) | done (merged PR #16) | phaseF/ | main 1c79cd9 |
 | hifi/perf-eval (9, 10) | todo | | |
-| docs/demo-video-readme (12) | todo | | |
+| docs/demo-video-readme (12) | README done (17 Dec, branch docs/readme-hifi); new HiFi demo video todo | README.md, docs/assets/readme/ | |
 | Team repo delivery | deferred by owner (personal repo only for now) | | |
 
 ## Phase E eval (gravity-aligned references, 2026-12-16)
