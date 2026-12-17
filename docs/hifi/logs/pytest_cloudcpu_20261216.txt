@@ -1,0 +1,745 @@
+............................................x........................F.F [  8%]
+.....FFFF..........FF................................................... [ 16%]
+........................................................................ [ 25%]
+........................................................................ [ 33%]
+........................................................................ [ 42%]
+........................................................................ [ 50%]
+........................................................................ [ 58%]
+........................................................................ [ 67%]
+........................................................................ [ 75%]
+........................................................................ [ 84%]
+........................................................................ [ 92%]
+................................F...............................         [100%]
+=================================== FAILURES ===================================
+_______________________ test_rejects_invalid_image_bytes _______________________
+
+    def test_rejects_invalid_image_bytes() -> None:
+        response = client.post(
+            "/api/analyze",
+            files={"file": ("invalid.png", b"not a real image", "image/png")},
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:377: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:549 YOLO processing failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8fd8e00>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 543, in analyze_image
+    return await _run_image_pipeline(_analyze_image, file, "image.jpg")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 562, in _analyze_image
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+__________________________ test_rejects_truncated_png __________________________
+
+    def test_rejects_truncated_png() -> None:
+        data = _image_bytes().getvalue()
+        truncated = data[: len(data) // 2]
+    
+        response = client.post(
+            "/api/analyze",
+            files={"file": ("truncated.png", truncated, "image/png")},
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:397: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:549 YOLO processing failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8de4400>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 543, in analyze_image
+    return await _run_image_pipeline(_analyze_image, file, "image.jpg")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 562, in _analyze_image
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+_____ test_all_upload_endpoints_reject_malformed_images[/api/analyze-None] _____
+
+endpoint = '/api/analyze', form_data = None
+
+    @pytest.mark.parametrize(
+        ("endpoint", "form_data"),
+        [
+            ("/api/analyze", None),
+            ("/api/panorama/project", None),
+            ("/api/panorama/analyze", {"room_height_m": "2.6"}),
+        ],
+    )
+    def test_all_upload_endpoints_reject_malformed_images(
+        endpoint: str, form_data: dict | None
+    ) -> None:
+        response = client.post(
+            endpoint,
+            files={"file": ("invalid.png", b"not an image", "image/png")},
+            data=form_data,
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:467: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:549 YOLO processing failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8de6250>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 543, in analyze_image
+    return await _run_image_pipeline(_analyze_image, file, "image.jpg")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 562, in _analyze_image
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+_ test_all_upload_endpoints_reject_malformed_images[/api/panorama/project-None] _
+
+endpoint = '/api/panorama/project', form_data = None
+
+    @pytest.mark.parametrize(
+        ("endpoint", "form_data"),
+        [
+            ("/api/analyze", None),
+            ("/api/panorama/project", None),
+            ("/api/panorama/analyze", {"room_height_m": "2.6"}),
+        ],
+    )
+    def test_all_upload_endpoints_reject_malformed_images(
+        endpoint: str, form_data: dict | None
+    ) -> None:
+        response = client.post(
+            endpoint,
+            files={"file": ("invalid.png", b"not an image", "image/png")},
+            data=form_data,
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:467: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:283 Panorama projection failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8de71f0>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 269, in project_panorama
+    return await _run_image_pipeline(_project_panorama, file, "panorama.jpg")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 293, in _project_panorama
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+_ test_all_upload_endpoints_reject_malformed_images[/api/panorama/analyze-form_data2] _
+
+endpoint = '/api/panorama/analyze', form_data = {'room_height_m': '2.6'}
+
+    @pytest.mark.parametrize(
+        ("endpoint", "form_data"),
+        [
+            ("/api/analyze", None),
+            ("/api/panorama/project", None),
+            ("/api/panorama/analyze", {"room_height_m": "2.6"}),
+        ],
+    )
+    def test_all_upload_endpoints_reject_malformed_images(
+        endpoint: str, form_data: dict | None
+    ) -> None:
+        response = client.post(
+            endpoint,
+            files={"file": ("invalid.png", b"not an image", "image/png")},
+            data=form_data,
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:467: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:333 Panorama analysis failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8de5120>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 325, in analyze_panorama
+    return await _run_image_pipeline(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+        _analyze_panorama, file, "panorama.jpg", room_height_m, mode
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 352, in _analyze_panorama
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+_____________________ test_invalid_image_is_not_persisted ______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11a8d64cb0>
+tmp_path = PosixPath('/tmp/pt_full/test_invalid_image_is_not_pers0')
+
+    def test_invalid_image_is_not_persisted(monkeypatch, tmp_path) -> None:
+        monkeypatch.setattr(routes, "UPLOADS_DIR", tmp_path)
+        response = client.post(
+            "/api/analyze",
+            files={"file": ("invalid.png", b"not an image", "image/png")},
+        )
+>       assert response.status_code == 400
+E       assert 500 == 400
+E        +  where 500 = <Response [500 Internal Server Error]>.status_code
+
+backend/tests/test_api.py:476: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+ERROR    app.api.routes:routes.py:549 YOLO processing failed
+Traceback (most recent call last):
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 98, in image_open
+    return _image_open(filename, *args, **kwargs)
+  File "/home/user/venv/lib/python3.13/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+PIL.UnidentifiedImageError: cannot identify image file <_io.BytesIO object at 0x7f11a8de6930>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 543, in analyze_image
+    return await _run_image_pipeline(_analyze_image, file, "image.jpg")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 93, in _run_image_pipeline
+    return await run_in_threadpool(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+        process, data, filename, file.content_type, *args, **kwargs
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/starlette/concurrency.py", line 34, in run_in_threadpool
+    return await anyio.to_thread.run_sync(func)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/to_thread.py", line 65, in run_sync
+    return await get_async_backend().run_sync_in_worker_thread(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        func, args, abandon_on_cancel=abandon_on_cancel, limiter=limiter
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 2779, in run_sync_in_worker_thread
+    return await future
+           ^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/anyio/_backends/_asyncio.py", line 1124, in run
+    result = context.run(func, *args)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 562, in _analyze_image
+    image = _decode_uploaded_image(data, content_type)
+  File "/mnt/attach/project-files/depthroom/backend/app/api/routes.py", line 241, in _decode_uploaded_image
+    with Image.open(io.BytesIO(data)) as image:
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py", line 103, in image_open
+    from pi_heif import register_heif_opener
+ModuleNotFoundError: No module named 'pi_heif'
+____ test_pointcloud_download_rejects_invalid_filenames[..\\\\outside.ply] _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11a9010e50>
+tmp_path = PosixPath('/tmp/pt_full/test_pointcloud_download_rejec0')
+filename = '..\\\\outside.ply'
+
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "..\\\\outside.ply",
+            "nested\\\\outside.ply",
+            "invalid.txt",
+            "cloud.ply.exe",
+        ],
+    )
+    def test_pointcloud_download_rejects_invalid_filenames(
+        monkeypatch, tmp_path, filename
+    ) -> None:
+        monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    
+        response = client.get(f"/api/pointcloud/{filename}")
+    
+>       assert response.status_code == 400
+E       assert 404 == 400
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+backend/tests/test_api.py:971: AssertionError
+__ test_pointcloud_download_rejects_invalid_filenames[nested\\\\outside.ply] ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f11a8dc7850>
+tmp_path = PosixPath('/tmp/pt_full/test_pointcloud_download_rejec1')
+filename = 'nested\\\\outside.ply'
+
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "..\\\\outside.ply",
+            "nested\\\\outside.ply",
+            "invalid.txt",
+            "cloud.ply.exe",
+        ],
+    )
+    def test_pointcloud_download_rejects_invalid_filenames(
+        monkeypatch, tmp_path, filename
+    ) -> None:
+        monkeypatch.setattr(routes, "OUTPUTS_3D_DIR", tmp_path)
+    
+        response = client.get(f"/api/pointcloud/{filename}")
+    
+>       assert response.status_code == 400
+E       assert 404 == 400
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+backend/tests/test_api.py:971: AssertionError
+___________________ test_corrupted_image_raises_clear_error ____________________
+
+filename = PosixPath('/tmp/pt_full/test_corrupted_image_raises_cl0/corrupted.jpg')
+args = (), kwargs = {}
+
+    def image_open(filename, *args, **kwargs):
+        """Open an image with PIL, lazily registering the HEIF plugin the first time Pillow cannot identify a file.
+    
+        This monkey-patches PIL.Image.open to add HEIC/HEIF support via pi-heif (lightweight, decode-only), avoiding the
+        ~800ms startup cost of importing the package unless actually needed. Only `PIL.UnidentifiedImageError` triggers the
+        plugin install and retry; other errors, such as a missing or unreadable file, are raised unchanged. AVIF is decoded
+        natively by Pillow 11.3+ wheels and does not require a plugin.
+    
+        Args:
+            filename (str | Path | IO[bytes]): Path to the image file or a binary file object.
+            *args (Any): Additional positional arguments passed to PIL.Image.open.
+            **kwargs (Any): Additional keyword arguments passed to PIL.Image.open.
+    
+        Returns:
+            (PIL.Image.Image): The opened PIL image.
+        """
+        global _pil_plugins_registered
+        if _pil_plugins_registered:
+            return _image_open(filename, *args, **kwargs)
+        try:
+>           return _image_open(filename, *args, **kwargs)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py:98: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fp = <_io.BufferedReader name='/tmp/pt_full/test_corrupted_image_raises_cl0/corrupted.jpg'>
+mode = 'r', formats = ['BMP', 'DIB', 'GIF', 'JPEG', 'PPM', 'PNG', ...]
+
+    def open(
+        fp: StrOrBytesPath | IO[bytes],
+        mode: Literal["r"] = "r",
+        formats: list[str] | tuple[str, ...] | None = None,
+    ) -> ImageFile.ImageFile:
+        """
+        Opens and identifies the given image file.
+    
+        This is a lazy operation; this function identifies the file, but
+        the file remains open and the actual image data is not read from
+        the file until you try to process the data (or call the
+        :py:meth:`~PIL.Image.Image.load` method).  See
+        :py:func:`~PIL.Image.new`. See :ref:`file-handling`.
+    
+        :param fp: A filename (string), os.PathLike object or a file object.
+           The file object must implement ``file.read``,
+           ``file.seek``, and ``file.tell`` methods,
+           and be opened in binary mode. The file object will also seek to zero
+           before reading.
+        :param mode: The mode.  If given, this argument must be "r".
+        :param formats: A list or tuple of formats to attempt to load the file in.
+           This can be used to restrict the set of formats checked.
+           Pass ``None`` to try all supported formats. You can print the set of
+           available formats by running ``python3 -m PIL`` or using
+           the :py:func:`PIL.features.pilinfo` function.
+        :returns: An :py:class:`~PIL.Image.Image` object.
+        :exception FileNotFoundError: If the file cannot be found.
+        :exception PIL.UnidentifiedImageError: If the image cannot be opened and
+           identified.
+        :exception ValueError: If the ``mode`` is not "r", or if a ``StringIO``
+           instance is used for ``fp``.
+        :exception TypeError: If ``formats`` is not ``None``, a list or a tuple.
+        """
+    
+        if mode != "r":
+            msg = f"bad mode {repr(mode)}"  # type: ignore[unreachable]
+            raise ValueError(msg)
+        elif isinstance(fp, io.StringIO):
+            msg = (  # type: ignore[unreachable]
+                "StringIO cannot be used to open an image. "
+                "Binary data must be used instead."
+            )
+            raise ValueError(msg)
+    
+        if formats is None:
+            formats = ID
+        elif not isinstance(formats, (list, tuple)):
+            msg = "formats must be a list or tuple"  # type: ignore[unreachable]
+            raise TypeError(msg)
+    
+        exclusive_fp = False
+        filename: str | bytes = ""
+        if is_path(fp):
+            filename = os.fspath(fp)
+            fp = builtins.open(filename, "rb")
+            exclusive_fp = True
+        else:
+            fp = cast("IO[bytes]", fp)
+    
+        try:
+            fp.seek(0)
+        except (AttributeError, io.UnsupportedOperation):
+            fp = io.BytesIO(fp.read())
+            exclusive_fp = True
+    
+        prefix = fp.read(16)
+    
+        # Try to import just the plugin needed for this file extension
+        # before falling back to preinit() which imports common plugins
+        ext = os.path.splitext(filename)[1] if filename else ""
+        if not _import_plugin_for_extension(ext):
+            preinit()
+    
+        warning_messages: list[str] = []
+    
+        def _open_core(
+            fp: IO[bytes],
+            filename: str | bytes,
+            prefix: bytes,
+            formats: list[str] | tuple[str, ...],
+        ) -> ImageFile.ImageFile | None:
+            for i in formats:
+                i = i.upper()
+                if i not in OPEN:
+                    init()
+                try:
+                    factory, accept = OPEN[i]
+                    result = not accept or accept(prefix)
+                    if isinstance(result, str):
+                        warning_messages.append(result)
+                    elif result:
+                        fp.seek(0)
+                        im = factory(fp, filename)
+                        _decompression_bomb_check(im.size)
+                        return im
+                except (SyntaxError, IndexError, TypeError, struct.error) as e:
+                    if WARN_POSSIBLE_FORMATS:
+                        warning_messages.append(i + " opening failed. " + str(e))
+                except BaseException:
+                    if exclusive_fp:
+                        fp.close()
+                    raise
+            return None
+    
+        im = _open_core(fp, filename, prefix, formats)
+    
+        if im is None and formats is ID:
+            # Try preinit (few common plugins) then init (all plugins)
+            for loader in (preinit, init):
+                checked_formats = ID.copy()
+                loader()
+                if formats != checked_formats:
+                    im = _open_core(
+                        fp,
+                        filename,
+                        prefix,
+                        tuple(f for f in formats if f not in checked_formats),
+                    )
+                    if im is not None:
+                        break
+    
+        if im:
+            im._exclusive_fp = exclusive_fp
+            return im
+    
+        if exclusive_fp:
+            fp.close()
+        for message in warning_messages:
+            warnings.warn(message)
+        msg = "cannot identify image file %r" % (filename if filename else fp)
+>       raise UnidentifiedImageError(msg)
+E       PIL.UnidentifiedImageError: cannot identify image file '/tmp/pt_full/test_corrupted_image_raises_cl0/corrupted.jpg'
+
+/home/user/venv/lib/python3.13/site-packages/PIL/Image.py:3730: UnidentifiedImageError
+
+During handling of the above exception, another exception occurred:
+
+tmp_path = PosixPath('/tmp/pt_full/test_corrupted_image_raises_cl0')
+
+    def test_corrupted_image_raises_clear_error(tmp_path: Path) -> None:
+        corrupted_path = tmp_path / "corrupted.jpg"
+        corrupted_path.write_bytes(b"this is not a valid image")
+    
+        with pytest.raises(ExifExtractionError, match="Unable to read"):
+>           extract_exif(corrupted_path)
+
+EXIF pipeline/tests/test_exif_extractor.py:104: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+EXIF pipeline/src/exif_extractor.py:288: in extract_exif
+    source = validate_and_inspect_image(image_path)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+EXIF pipeline/src/exif_extractor.py:262: in validate_and_inspect_image
+    with Image.open(image_path) as image:
+         ^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+filename = PosixPath('/tmp/pt_full/test_corrupted_image_raises_cl0/corrupted.jpg')
+args = (), kwargs = {}
+
+    def image_open(filename, *args, **kwargs):
+        """Open an image with PIL, lazily registering the HEIF plugin the first time Pillow cannot identify a file.
+    
+        This monkey-patches PIL.Image.open to add HEIC/HEIF support via pi-heif (lightweight, decode-only), avoiding the
+        ~800ms startup cost of importing the package unless actually needed. Only `PIL.UnidentifiedImageError` triggers the
+        plugin install and retry; other errors, such as a missing or unreadable file, are raised unchanged. AVIF is decoded
+        natively by Pillow 11.3+ wheels and does not require a plugin.
+    
+        Args:
+            filename (str | Path | IO[bytes]): Path to the image file or a binary file object.
+            *args (Any): Additional positional arguments passed to PIL.Image.open.
+            **kwargs (Any): Additional keyword arguments passed to PIL.Image.open.
+    
+        Returns:
+            (PIL.Image.Image): The opened PIL image.
+        """
+        global _pil_plugins_registered
+        if _pil_plugins_registered:
+            return _image_open(filename, *args, **kwargs)
+        try:
+            return _image_open(filename, *args, **kwargs)
+        except Image.UnidentifiedImageError:
+            from ultralytics.utils.checks import check_requirements
+    
+            check_requirements("pi-heif")
+>           from pi_heif import register_heif_opener
+E           ModuleNotFoundError: No module named 'pi_heif'
+
+/home/user/venv/lib/python3.13/site-packages/ultralytics/utils/patches.py:103: ModuleNotFoundError
+----------------------------- Captured stdout call -----------------------------
+[31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+------------------------------ Captured log call -------------------------------
+INFO     ultralytics:checks.py:659 [31m[1mrequirements:[0m Ultralytics requirement ['pi-heif'] not found, attempting AutoUpdate...
+WARNING  ultralytics:checks.py:674 WARNING ⚠️ [31m[1mrequirements:[0m ❌ AutoUpdate skipped (offline)
+============================= slowest 25 durations =============================
+31.80s call     backend/tests/hifi/test_service.py::test_service_fills_every_response_field
+31.17s call     backend/tests/hifi/test_service.py::test_api_uses_hifi_path_when_quality_high
+30.99s call     backend/tests/hifi/test_pipeline.py::test_run_hifi_fused_mode_reports_consistency
+4.97s call     backend/tests/hifi/test_pipeline.py::test_run_hifi_cube_mode_writes_textured_glb_and_ply
+3.42s call     backend/tests/hifi/test_pipeline.py::test_non_2_to_1_input_keeps_coverage
+2.06s call     backend/tests/test_api.py::test_panorama_analyze_builds_room_mesh_and_point_cloud
+1.53s call     backend/tests/hifi/test_fusion.py::test_grid_correction_absorbs_low_frequency_error
+1.24s call     backend/tests/test_api.py::test_mesh_write_failure_removes_all_panorama_artifacts
+1.18s call     backend/tests/test_api.py::test_diagnostics_archive_failure_removes_all_panorama_artifacts
+0.83s call     frontend/tests/test_app.py::test_initial_dashboard_shows_upload_guidance
+0.81s call     backend/tests/hifi/test_inputs.py::test_level_room_is_not_rotated
+0.54s call     backend/tests/hifi/test_inputs.py::test_tilted_room_is_levelled
+0.53s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[0-estimated+extra-kwargs1]
+0.52s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[1-estimated+extra-kwargs1]
+0.48s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[0-estimated+extra-kwargs0]
+0.48s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[1-estimated+extra-kwargs0]
+0.38s call     EXIF pipeline/tests/test_exif_extractor.py::test_cli_success_creates_default_json_output
+0.36s call     backend/tests/hifi/test_fusion.py::test_fusion_exact_inputs_reproduce_room
+0.35s call     frontend/tests/test_app.py::test_upload_cache_invalidation_and_reset
+0.32s call     backend/tests/hifi/test_fusion.py::test_affine_alignment_recovers_synthetic_scale_shift
+0.29s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[0-synthetic-kwargs0]
+0.27s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[0-estimated-kwargs0]
+0.27s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[1-synthetic-kwargs0]
+0.27s call     backend/tests/test_snap_equivalence.py::test_snap_matches_reference[1-synthetic-kwargs1]
+0.26s call     backend/tests/test_morphology.py::test_production_sized_disk_matches_opencv[inverse_depth]
+9 failed, 846 passed, 1 xfailed in 132.56s (0:02:12)
+rc=1

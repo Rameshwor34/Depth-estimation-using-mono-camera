@@ -1,5 +1,7 @@
 # HiFi progress
 
+MODEL_ATTESTATION 2026-12-16T09:26Z: Claude Duet thread session; session config names model `claude-opus-5-5` (Opus 5.5). The account's model selector, effort settings and billing UI are not visible from this session, so they were not inspected or changed; no separately billed operation was started.
+
 Resume point for any later session. Status: todo / in progress / done / blocked.
 
 ## 0R resume state (16 Dec 2026, 11:16 NPT)
@@ -32,10 +34,11 @@ Resume point for any later session. Status: todo / in progress / done / blocked.
 | hifi/audit-baseline delivery | done | personal issue #3, PR #4 | main 2246af7 |
 | hifi/input-projection (B) | done | phaseB/, personal issue #5, PR #6 | main 0f7878a |
 | hifi/textured-viewer (C) | done (delivery pending) | phaseC/*_before_after.jpg, phaseC/shots/render_report.json (144 FPS cap, RTX 5060 via D3D11) | 8271506..7e692a7 |
-| hifi/depth-fusion (D) | todo | | |
-| hifi/six-views (0B) | todo | | |
-| hifi/mesh-quality (E) | todo | | |
-| hifi/objects-occlusion (F) | todo | | |
+| hifi/depth-fusion (D) | done (merged PR #10) | phaseD/ | main 32a9232 |
+| hifi/six-views (0B) | done (merged PR #12) | six_views/ | main ef2e15b |
+| hifi/six-view-validation (5A, Duet) | done (pushed 17 Dec, rebased on main 1c79cd9) | six_views/validation_synthetic.json, tests/hifi/test_six_view_geometry.py, DECISIONS 24–26 | branch hifi/six-view-validation |
+| hifi/mesh-quality (E) | done (merged PR #14) | phaseE/ | main 2982fbe |
+| hifi/objects-occlusion (F) | done (merged PR #16) | phaseF/ | main 1c79cd9 |
 | hifi/perf-eval (9, 10) | todo | | |
 | docs/demo-video-readme (12) | todo | | |
 | Team repo delivery | deferred by owner (personal repo only for now) | | |
@@ -54,3 +57,17 @@ Status: church reprojection (23.7 dB / 0.76) is still BELOW the 32 dB / 0.95 thr
 - church_meeting_room: 32.21 dB / 0.9496 mean (horizontal views 32.4–35.5 dB, ≥ 0.964; up 29.8/0.914, down 27.6/0.898 below threshold); jado 38.29 / 0.980.
 - Full test suite on the laptop: 853 passed (before the cap/visibility commits; re-run in perf-eval).
 - Blocked/logged: none. Disk on C: was at 4.6 GB free; regenerable caches (pip, npm, NuGet, shader caches) were cleared at the user's request.
+
+## Duet session 16 Dec 2026 (cloud CPU, 09:19–10:05 UTC)
+- Clone of personal repo at `/mnt/project-files/depthroom` (remote renamed `mine`), HEAD ef2e15b.
+  Team repo unreachable from the cloud (no credentials); not attempted further.
+- Read-only audit: `docs/hifi/logs/repo_audit_*.json` (`scripts/hifi/repo_audit.py`, also runs on Windows).
+  Safety: refs list and verified `git bundle --all` under `/mnt/project-files/depthroom_backups/`.
+- 5A six-view validation: analytic box / sphere / cylinder rooms, all 12 shared edges.
+  Exact depths agree to 0.03 % median (0.9 % max at corners); ERP→cube→ERP round trip
+  0.007 px mean, 0.019 px p95 (cos-lat weighted). Finding: legacy edge aligner leaves 5.7 %
+  (DECISIONS 25).
+- Not done here (needs the laptop): GPU tests `-m gpu`, Docker repro of the upload fix,
+  Phase E GPU evaluation, Sections 9, 10, 12. Commands in CLAUDE_HANDOFF_2026-12-16.md.
+- Master spec `DepthRoom_HiFi_Master_Prompt_v2` is not in the repo; it was not found from the
+  cloud session, so remaining-section definitions of done were not extracted.
