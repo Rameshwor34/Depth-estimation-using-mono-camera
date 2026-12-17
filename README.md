@@ -260,6 +260,72 @@ docs/
 
 ---
 
+## 📚 References
+
+<div align="center">
+
+![papers](https://img.shields.io/badge/papers-25-2ea44f?style=flat-square) ![A*](https://img.shields.io/badge/CORE-A%2A-blue?style=flat-square) ![Q1](https://img.shields.io/badge/journals-Q1-8a2be2?style=flat-square) ![open access](https://img.shields.io/badge/PDF-open%20access-orange?style=flat-square)
+
+</div>
+
+The 25 peer-reviewed papers behind DepthRoom, all from A\* venues (CVPR, ICCV, ECCV, NeurIPS) or Q1 journals (IEEE TPAMI, ACM TOG). **Click any title to open the paper's PDF** from its official open-access source (CVF Open Access, NeurIPS Proceedings, ECVA or arXiv).
+
+### 🌐 360° panoramic depth estimation
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 1 | 📄 [**360MonoDepth: High-Resolution 360° Monocular Depth Estimation**](https://openaccess.thecvf.com/content/CVPR2022/papers/Rey-Area_360MonoDepth_High-Resolution_360deg_Monocular_Depth_Estimation_CVPR_2022_paper.pdf)<br><sub>M. Rey-Area, M. Yuan, C. Richardt</sub> | CVPR 2022 | A* |
+| 2 | 📄 [**Depth Anywhere: Enhancing 360 Monocular Depth Estimation via Perspective Distillation and Unlabeled Data Augmentation**](https://proceedings.neurips.cc/paper_files/paper/2024/file/e6c2e85db1f1039177c4495ccd399ac4-Paper-Conference.pdf)<br><sub>N.-H. Wang, Y.-L. Liu</sub> | NeurIPS 2024 | A* |
+| 3 | 📄 [**Depth Any Panoramas: A Foundation Model for Panoramic Depth Estimation**](https://openaccess.thecvf.com/content/CVPR2026/papers/Lin_Depth_Any_Panoramas_A_Foundation_Model_for_Panoramic_Depth_Estimation_CVPR_2026_paper.pdf)<br><sub>X. Lin, M. Song, D. Zhang, W. Lu, H. Li, B. Du, M.-H. Yang, T. Nguyen, L. Qi</sub> | CVPR 2026 | A* |
+| 4 | 📄 [**PanDA: Towards Panoramic Depth Anything with Unlabeled Panoramas and Möbius Spatial Augmentation**](https://openaccess.thecvf.com/content/CVPR2025/papers/Cao_PanDA_Towards_Panoramic_Depth_Anything_with_Unlabeled_Panoramas_and_Mobius_CVPR_2025_paper.pdf)<br><sub>Z. Cao et al.</sub> | CVPR 2025 | A* |
+| 5 | 📄 [**Elite360D: Towards Efficient 360 Depth Estimation via Semantic- and Distance-Aware Bi-Projection Fusion**](https://openaccess.thecvf.com/content/CVPR2024/papers/Ai_Elite360D_Towards_Efficient_360_Depth_Estimation_via_Semantic-_and_Distance-Aware_CVPR_2024_paper.pdf)<br><sub>H. Ai, L. Wang</sub> | CVPR 2024 | A* |
+| 6 | 📄 [**BiFuse++: Self-supervised and Efficient Bi-projection Fusion for 360° Depth Estimation**](https://arxiv.org/pdf/2209.02952)<br><sub>F.-E. Wang, Y.-H. Yeh, Y.-H. Tsai, W.-C. Chiu, M. Sun</sub> | IEEE TPAMI 2023 | Q1 |
+| 7 | 📄 [**OmniFusion: 360 Monocular Depth Estimation via Geometry-Aware Fusion**](https://openaccess.thecvf.com/content/CVPR2022/papers/Li_OmniFusion_360_Monocular_Depth_Estimation_via_Geometry-Aware_Fusion_CVPR_2022_paper.pdf)<br><sub>Y. Li, Y. Guo et al.</sub> | CVPR 2022 | A* |
+| 8 | 📄 [**PanoFormer: Panorama Transformer for Indoor 360° Depth Estimation**](https://www.ecva.net/papers/eccv_2022/papers_ECCV/papers/136610193.pdf)<br><sub>Z. Shen, C. Lin et al.</sub> | ECCV 2022 | A* |
+| 9 | 📄 [**EGformer: Equirectangular Geometry-biased Transformer for 360 Depth Estimation**](https://openaccess.thecvf.com/content/ICCV2023/papers/Yun_EGformer_Equirectangular_Geometry-biased_Transformer_for_360_Depth_Estimation_ICCV_2023_paper.pdf)<br><sub>I. Yun et al.</sub> | ICCV 2023 | A* |
+
+### 🧭 Monocular depth and geometry foundation models
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 10 | 📄 [**Depth Anything V2**](https://proceedings.neurips.cc/paper_files/paper/2024/file/26cfdcd8fe6fd75cc53e92963a656c58-Paper-Conference.pdf)<br><sub>L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng, H. Zhao</sub> | NeurIPS 2024 | A* |
+| 11 | 📄 [**MoGe: Unlocking Accurate Monocular Geometry Estimation for Open-Domain Images with Optimal Training Supervision**](https://openaccess.thecvf.com/content/CVPR2025/papers/Wang_MoGe_Unlocking_Accurate_Monocular_Geometry_Estimation_for_Open-Domain_Images_with_CVPR_2025_paper.pdf)<br><sub>R. Wang et al.</sub> | CVPR 2025 | A* |
+| 12 | 📄 [**MoGe-2: Accurate Monocular Geometry with Metric Scale and Sharp Details**](https://proceedings.neurips.cc/paper_files/paper/2025/file/336572db3e99930814d6b328d4220cb6-Paper-Conference.pdf)<br><sub>R. Wang et al.</sub> | NeurIPS 2025 | A* |
+
+### 🖼️ Single-image and panorama view synthesis
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 13 | 📄 [**3D Photography using Context-aware Layered Depth Inpainting**](https://openaccess.thecvf.com/content_CVPR_2020/papers/Shih_3D_Photography_Using_Context-Aware_Layered_Depth_Inpainting_CVPR_2020_paper.pdf)<br><sub>M.-L. Shih, S.-Y. Su, J. Kopf, J.-B. Huang</sub> | CVPR 2020 | A* |
+| 14 | 📄 [**SynSin: End-to-end View Synthesis from a Single Image**](https://openaccess.thecvf.com/content_CVPR_2020/papers/Wiles_SynSin_End-to-End_View_Synthesis_From_a_Single_Image_CVPR_2020_paper.pdf)<br><sub>O. Wiles, G. Gkioxari, R. Szeliski, J. Johnson</sub> | CVPR 2020 | A* |
+| 15 | 📄 [**Single-View View Synthesis with Multiplane Images**](https://openaccess.thecvf.com/content_CVPR_2020/papers/Tucker_Single-View_View_Synthesis_With_Multiplane_Images_CVPR_2020_paper.pdf)<br><sub>R. Tucker, N. Snavely</sub> | CVPR 2020 | A* |
+| 16 | 📄 [**Worldsheet: Wrapping the World in a 3D Sheet for View Synthesis from a Single Image**](https://openaccess.thecvf.com/content/ICCV2021/papers/Hu_Worldsheet_Wrapping_the_World_in_a_3D_Sheet_for_View_ICCV_2021_paper.pdf)<br><sub>R. Hu, N. Ravi, A. C. Berg, D. Pathak</sub> | ICCV 2021 | A* |
+| 17 | 📄 [**Layout-Guided Novel View Synthesis from a Single Indoor Panorama (PNVS)**](https://openaccess.thecvf.com/content/CVPR2021/papers/Xu_Layout-Guided_Novel_View_Synthesis_From_a_Single_Indoor_Panorama_CVPR_2021_paper.pdf)<br><sub>J. Xu, J. Zheng, Y. Xu, R. Tang, S. Gao</sub> | CVPR 2021 | A* |
+| 18 | 📄 [**PERF: Panoramic Neural Radiance Field from a Single Panorama**](https://arxiv.org/pdf/2310.16831)<br><sub>G. Wang, P. Wang, Z. Chen, W. Wang, C. C. Loy, Z. Liu</sub> | IEEE TPAMI 2024 | Q1 |
+
+### 🏗️ 3D scene generation and representation
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 19 | 📄 [**DreamScene360: Unconstrained Text-to-3D Scene Generation with Panoramic Gaussian Splatting**](https://arxiv.org/pdf/2404.06903)<br><sub>S. Zhou et al.</sub> | ECCV 2024 | A* |
+| 20 | 📄 [**Text2Room: Extracting Textured 3D Meshes from 2D Text-to-Image Models**](https://openaccess.thecvf.com/content/ICCV2023/papers/Hollein_Text2Room_Extracting_Textured_3D_Meshes_from_2D_Text-to-Image_Models_ICCV_2023_paper.pdf)<br><sub>L. Höllein, A. Cao, A. Owens, J. Johnson, M. Nießner</sub> | ICCV 2023 | A* |
+| 21 | 📄 [**3D Gaussian Splatting for Real-Time Radiance Field Rendering**](https://arxiv.org/pdf/2308.04079)<br><sub>B. Kerbl, G. Kopanas, T. Leimkühler, G. Drettakis</sub> | ACM TOG 2023 (SIGGRAPH) | Q1 |
+
+### 🗂️ Indoor 3D datasets
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 22 | 📄 [**Structured3D: A Large Photo-realistic Dataset for Structured 3D Modeling**](https://www.ecva.net/papers/eccv_2020/papers_ECCV/papers/123540494.pdf)<br><sub>J. Zheng et al.</sub> | ECCV 2020 | A* |
+| 23 | 📄 [**3D Semantic Parsing of Large-Scale Indoor Spaces (S3DIS)**](https://openaccess.thecvf.com/content_cvpr_2016/papers/Armeni_3D_Semantic_Parsing_CVPR_2016_paper.pdf)<br><sub>I. Armeni et al.</sub> | CVPR 2016 | A* |
+| 24 | 📄 [**ScanNet++: A High-Fidelity Dataset of 3D Indoor Scenes**](https://openaccess.thecvf.com/content/ICCV2023/papers/Yeshwanth_ScanNet_A_High-Fidelity_Dataset_of_3D_Indoor_Scenes_ICCV_2023_paper.pdf)<br><sub>C. Yeshwanth, Y.-C. Liu, M. Nießner, A. Dai</sub> | ICCV 2023 | A* |
+
+### 🔎 Open-vocabulary object detection
+
+| # | Paper | Venue | Rank |
+|:-:|:--|:-:|:-:|
+| 25 | 📄 [**YOLO-World: Real-Time Open-Vocabulary Object Detection**](https://openaccess.thecvf.com/content/CVPR2024/papers/Cheng_YOLO-World_Real-Time_Open-Vocabulary_Object_Detection_CVPR_2024_paper.pdf)<br><sub>T. Cheng, L. Song, Y. Ge, W. Liu, X. Wang, Y. Shan</sub> | CVPR 2024 | A* |
+
+---
 ## 🙏 Acknowledgements
 
 [MoGe-2](https://github.com/microsoft/MoGe) · [Depth Any Panoramas](https://huggingface.co/Insta360-Research/DAP-weights) · [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) · [Ultralytics YOLO and YOLO-World](https://github.com/ultralytics/ultralytics) · [three.js](https://threejs.org/) · [FastAPI](https://fastapi.tiangolo.com/) · [Streamlit](https://streamlit.io/)
