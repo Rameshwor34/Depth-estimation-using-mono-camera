@@ -24,13 +24,32 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 <div align="center">
 
-<a href="https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@472eea0/docs/DepthRoom_Demo.mp4" title="Play DepthRoom_Demo.mp4 (3:00)">
-  <img src="docs/assets/readme/demo_title_screen.jpg" alt="Play DepthRoom_Demo.mp4 (3:00)" width="85%">
-</a>
-
-<sub><b>DepthRoom_Demo.mp4</b> · 3:00 · click the thumbnail to play the 3-minute demo in your browser · <a href="docs/DepthRoom_Demo.mp4">MP4 in this repo</a> (9 MB)</sub>
+[![Play the 3:46 DepthRoom demo](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@ffba384/docs/DepthRoom_Demo.mp4)
 
 </div>
+
+[Play the narrated demo](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@ffba384/docs/DepthRoom_Demo.mp4) · [Download the MP4](docs/DepthRoom_Demo.mp4) · **3:46** · 10.56 MB · 720p
+
+The original walkthrough covers the upload, textured room, depth maps and limitations. At **3:02** the update compares two reconstruction paths. Red pixels mark directions without triangle coverage. The workshop shows the visible mesh alone. The meeting room shows coverage after adding the estimated background.
+
+### Checking gaps near the seam and poles
+
+A 360° panorama wraps horizontally. Background depth and texture now use samples from both ends of the image. Near the ceiling and floor, mesh rings have fewer vertices. The fill extends far enough along each ring to support triangles on both sides of a cut. Estimated surfaces stay in the separate `inpainted` GLB node.
+
+We replayed six saved radial depth maps at 512 × 256 and rasterized the observed and background triangles in panorama coordinates at 2048 × 1024. We excluded four rows at each pole where texture coordinates converge. The counts below are uncovered sample pixels from the capture point, before export and simplification.
+
+| Scene | Before | After |
+| --- | ---: | ---: |
+| En suite | 273 | 0 |
+| Church meeting room | 242 | 0 |
+| Carpentry shop 01 | 217 | 0 |
+| Ballroom | 0 | 0 |
+| Church museum | 0 | 0 |
+| Glasshouse interior | 0 | 0 |
+
+Run `python scripts/hifi/check_coverage.py path/to/room_range.npy` on a finite, positive 2:1 radial depth array. The [coverage check](scripts/hifi/check_coverage.py) uses saved predictions, so it does not require model weights. The six local arrays are outside the repo.
+
+This checks angular coverage only. A filled pixel can still have incorrect depth. Mirrors, glass and surfaces hidden behind furniture remain difficult. The next check is to compare against a second camera position and measured room dimensions.
 
 ---
 
