@@ -93,7 +93,7 @@ def get_depth_fn(fov_deg: float, name: str | None = None) -> Callable[[np.ndarra
 
 # ---------------------------------------------------------------------------
 # Global, panorama-native prior: Depth Any Panoramas (DAP, Insta360 Research).
-# Weights and code: huggingface.co/Insta360-Research/DAP-weights (Apache-2.0;
+# Weights and code: huggingface.co/Insta360-Research/DAP-weights (see the bundled LICENSE;
 # its DINOv3 backbone code carries Meta's DINOv3 licence). Downloaded on first
 # use into backend/weights/dap (git-ignored).
 # ---------------------------------------------------------------------------

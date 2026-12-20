@@ -22,15 +22,21 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 ## 🎬 Demo
 
-<div align="center">
+[![Play DepthRoom • Ballroom walkthrough • 3:40 • 1080p](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4)
 
-[![Play the 3:46 DepthRoom demo](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@ffba384/docs/DepthRoom_Demo.mp4)
+[▶ Play in Full HD](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4) · [MP4 in this repo](docs/DepthRoom_Demo.mp4) · **3:40** · 1920 × 1080 · 30 fps · 19.22 MB
 
-</div>
+| [00:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=0) | [00:30](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=30) | [01:50](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=110) | [02:20](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=140) | [03:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=180) |
+| --- | --- | --- | --- | --- |
+| Ballroom walkthrough | Upload and depth | Museum furniture | Gap comparisons | Glasshouse and exports |
 
-[Play the narrated demo](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@ffba384/docs/DepthRoom_Demo.mp4) · [Download the MP4](docs/DepthRoom_Demo.mp4) · **3:46** · 10.56 MB · 720p
+The opening uses the actual GLB generated from `ballroom.jpg`. The 8K upload returned **1,500,000 triangles in 137.3 seconds** on one RTX 5060 laptop run. That includes model loading, reconstruction and the local API response. Browser loading comes afterward. We used High quality, a 2.6 m height assumption, standard YOLO and `DEPTHROOM_OPEN_VOCAB=0`.
 
-The original walkthrough covers the upload, textured room, depth maps and limitations. At **3:02** the update compares two reconstruction paths. Red pixels mark directions without triangle coverage. The workshop shows the visible mesh alone. The meeting room shows coverage after adding the estimated background.
+The walkthrough uses short camera moves near the capture point. Red in the workshop and seam comparisons marks uncovered directions. The workshop shows the visible mesh alone. The meeting room includes the estimated background.
+
+### Faster mesh construction
+
+Preparing wrapped sampling grids once per mesh reduced a single 1536 × 768 carpentry-shop mesh build from **13.02 s to 0.52 s** on the development laptop. All 1,501,980 triangles, positions and texture coordinates matched exactly. This stage timing excludes inference, post-processing and export.
 
 ### Checking gaps near the seam and poles
 
@@ -275,7 +281,7 @@ docs/
 - One panorama cannot see behind objects; the background layer fills those regions and is marked as inpainted.
 - Up and down views on `church_meeting_room` are still below the 32 dB / 0.95 target.
 - Mirrors, glass, dark and textureless surfaces reduce depth quality.
-- **Licence note:** MoGe-2 weights are CC BY-NC-SA 4.0 (non-commercial). DAP weights are Apache-2.0. Revisit before any commercial use.
+- **Licence note:** MoGe-2 weights are CC BY-NC-SA 4.0 (non-commercial). Check the LICENSE shipped with the DAP checkpoint. The local copy lists CC BY-NC 4.0. Revisit before any commercial use.
 
 ---
 
