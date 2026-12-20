@@ -43,11 +43,16 @@ def _zip_rings(a0: int, ua: np.ndarray, b0: int, ub: np.ndarray) -> np.ndarray:
     return tri
 
 
-def _sample_wrapped(grid: np.ndarray, x: np.ndarray, y: np.ndarray, interp=cv2.INTER_LINEAR) -> np.ndarray:
+def _pad_longitude(grid: np.ndarray) -> np.ndarray:
+    """Prepare once per map. Rebuilding this array per ring copies gigabytes."""
+    return np.pad(grid.astype(np.float32, copy=False), ((0, 0), (2, 2)), mode="wrap")
+
+
+def _sample_wrapped(padded: np.ndarray, x: np.ndarray, y: np.ndarray, interp=cv2.INTER_LINEAR) -> np.ndarray:
     pad = 2
-    padded = np.concatenate((grid[:, -pad:], grid, grid[:, :pad]), axis=1).astype(np.float32)
-    return cv2.remap(padded, (np.mod(x + 0.5, grid.shape[1]) - 0.5 + pad).astype(np.float32).reshape(1, -1),
-                     np.clip(y, 0, grid.shape[0] - 1).astype(np.float32).reshape(1, -1), interp,
+    width = padded.shape[1] - 2 * pad
+    return cv2.remap(padded, (np.mod(x + 0.5, width) - 0.5 + pad).astype(np.float32).reshape(1, -1),
+                     np.clip(y, 0, padded.shape[0] - 1).astype(np.float32).reshape(1, -1), interp,
                      borderMode=cv2.BORDER_REPLICATE).reshape(-1)
 
 
@@ -70,6 +75,8 @@ def build_sphere_mesh(range_map: np.ndarray, coverage: ErpCoverage, rows: int | 
     if not valid_map.all() and valid_map.any():
         # extend valid values into holes so interpolation at hole borders never mixes in a fake value
         log_r = cv2.inpaint(log_r, (~valid_map).astype(np.uint8), 3, cv2.INPAINT_NS)
+    padded_range = _pad_longitude(log_r)
+    padded_valid = _pad_longitude(valid_map) if not valid_map.all() else None
     pos_l, uv_l, ring_l, tris = [], [], [], []
     offset = 0
     ring_starts, ring_us = [], []
@@ -78,9 +85,10 @@ def build_sphere_mesh(range_map: np.ndarray, coverage: ErpCoverage, rows: int | 
         lon = (u - 0.5) * 2 * math.pi
         x = u * W - 0.5
         y = np.full_like(x, (lat_top - lat) / (lat_top - lat_bot) * H - 0.5)
-        r = np.exp(_sample_wrapped(log_r, x, y))
-        ok = _sample_wrapped(valid_map.astype(np.float32), x, y, cv2.INTER_NEAREST) > 0.5
-        r = np.where(ok, r, np.nan)
+        r = np.exp(_sample_wrapped(padded_range, x, y))
+        if padded_valid is not None:
+            ok = _sample_wrapped(padded_valid, x, y, cv2.INTER_NEAREST) > 0.5
+            r = np.where(ok, r, np.nan)
         dirs = lonlat_to_dirs(lon, np.full_like(lon, lat))
         pos_l.append((dirs * r[:, None]).astype(np.float32))
         v_img = (coverage.lat_top - lat) / (coverage.lat_top - coverage.lat_bottom)

@@ -128,3 +128,22 @@ def test_polar_caps_get_gnomonic_textures_that_match_the_source():
         s = tex.shape[0]
         got_g = tex[np.clip((cap.uv[:, 1] * s).astype(int), 0, s - 1), np.clip((cap.uv[:, 0] * s).astype(int), 0, s - 1), 1]
         assert np.median(np.abs(got_g - expect_g)) < 4
+
+
+def test_wrapped_grid_prepared_once_per_map(monkeypatch):
+    from app.hifi import mesh
+
+    calls = []
+    original = mesh._pad_longitude
+
+    def count(grid):
+        calls.append(grid.shape)
+        return original(grid)
+
+    monkeypatch.setattr(mesh, "_pad_longitude", count)
+    depth = np.full((32, 64), 2.5, np.float32)
+    depth[10:20, 10:30] = np.nan
+    result = build_sphere_mesh(depth, detect_coverage(64, 32))
+    assert calls == [depth.shape, depth.shape]
+    assert np.isnan(result.positions).any()
+    assert np.isfinite(result.positions[result.triangles]).all()
