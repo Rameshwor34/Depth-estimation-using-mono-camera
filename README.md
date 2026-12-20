@@ -249,6 +249,7 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build   # NV
 
 ```powershell
 $env:PYTHONPATH = "$PWD\backend;$PWD\EXIF pipeline\src"
+python -m pip install -r requirements-test.txt
 python -m pytest -q -p no:cacheprovider backend\tests frontend\tests "EXIF pipeline\tests"
 ```
 

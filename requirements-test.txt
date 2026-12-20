@@ -1,0 +1,3 @@
+# Add to the runtime environment when running tests.
+pytest>=8,<10
+httpx>=0.27,<1

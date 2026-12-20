@@ -16,8 +16,8 @@ RUN addgroup --system app && adduser --system --ingroup app --home /home/app app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip uninstall -y opencv-python opencv-contrib-python || true \
-    && pip install --no-cache-dir --force-reinstall opencv-python-headless
+RUN pip uninstall -y opencv-python opencv-contrib-python \
+    && pip install --no-cache-dir --force-reinstall --no-deps opencv-python-headless
 
 COPY backend ./backend
 COPY frontend ./frontend

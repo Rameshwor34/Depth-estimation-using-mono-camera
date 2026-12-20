@@ -11,3 +11,19 @@ outputs
 backend/data
 frontend/.streamlit
 .venv-py312
+
+# Dockerfile copies only application source, not local assets or model weights.
+**/__pycache__
+**/.pytest_cache
+backend/weights
+docs
+research
+panoramas_8k
+.demo*
+**/.demo*
+**/*.mp4
+**/*.glb
+**/*.pptx
+**/*.pt
+**/*.pth
+**/*.safetensors

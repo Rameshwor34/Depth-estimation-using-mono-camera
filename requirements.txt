@@ -36,7 +36,7 @@ pyyaml
 pyfqmr
 hf_xet
 # MoGe-2 (code MIT; weights CC BY-NC-SA 4.0, downloaded on first use)
-moge @ https://github.com/microsoft/MoGe/archive/refs/heads/main.zip
+moge @ https://github.com/microsoft/MoGe/archive/7ff472ddecc2f05fa2efc5396337b3e0de5f7247.zip
 # Depth Any Panoramas / DINOv3 runtime imports
 einops
 omegaconf
@@ -47,4 +47,4 @@ submitit
 torchmetrics
 scikit-learn
 mmengine
-clip @ git+https://github.com/ultralytics/CLIP.git  # YOLO-World text encoder (open-vocabulary detection)
+clip @ https://github.com/ultralytics/CLIP/archive/7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40.zip  # YOLO-World text encoder; no git needed
