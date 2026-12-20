@@ -55,6 +55,8 @@ class Tile:
 
 
 def make_tiles(width: int, height: int, tile_px: int, gutter: int = 8) -> list[Tile]:
+    if min(width, height) < 1 or gutter < 0 or tile_px <= 2 * gutter:
+        raise ValueError("Positive image dimensions and a tile larger than its gutters are required")
     inner = tile_px - 2 * gutter
     nx, ny = math.ceil(width / inner), math.ceil(height / inner)
     xs = np.linspace(0, width, nx + 1).round().astype(int)

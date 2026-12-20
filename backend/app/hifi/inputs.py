@@ -40,13 +40,17 @@ def decode(data: bytes) -> np.ndarray:
 def env_float(name: str) -> float | None:
     value = os.getenv(name)
     try:
-        return float(value) if value not in (None, "") else None
+        parsed = float(value) if value not in (None, "") else None
+        return parsed if parsed is not None and math.isfinite(parsed) else None
     except ValueError:
         return None
 
 
 def prepare(rgb: np.ndarray, v_fov_override: float | None = None, pitch_deg: float | None = None,
             level: bool = True) -> PanoramaInput:
+    if (not isinstance(rgb, np.ndarray) or rgb.ndim != 3 or rgb.shape[2] != 3
+            or rgb.dtype != np.uint8 or min(rgb.shape[:2]) < 2):
+        raise ValueError("panorama must be an HxWx3 uint8 image, at least 2x2")
     h, w = rgb.shape[:2]
     v_fov_override = v_fov_override if v_fov_override is not None else env_float("DEPTHROOM_VFOV_DEG")
     pitch = pitch_deg if pitch_deg is not None else (env_float("DEPTHROOM_PITCH_DEG") or 0.0)
@@ -70,10 +74,17 @@ def _rotation_between(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     b = b / np.linalg.norm(b)
     v = np.cross(a, b)
     c = float(np.dot(a, b))
-    if np.linalg.norm(v) < 1e-12:
-        return np.eye(3)
-    vx = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-    return np.eye(3) + vx + vx @ vx * (1 / (1 + c))
+    sine = np.linalg.norm(v)
+    if sine < 1e-12:
+        if c >= 0:
+            return np.eye(3)
+        orthogonal = np.cross(a, np.eye(3)[np.argmin(np.abs(a))])
+        orthogonal /= np.linalg.norm(orthogonal)
+        return 2 * np.outer(orthogonal, orthogonal) - np.eye(3)
+    x, y, z = v / sine
+    axis = np.array([x, y, z])
+    skew = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return c * np.eye(3) + (1 - c) * np.outer(axis, axis) + sine * skew
 
 
 def estimate_gravity(rgb: np.ndarray, coverage: ErpCoverage, face: int = 768,

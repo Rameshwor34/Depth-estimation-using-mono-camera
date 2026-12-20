@@ -3,6 +3,8 @@
 import mimetypes
 from pathlib import Path
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
@@ -10,9 +12,13 @@ from app.api.routes import router
 from app.core.config import MAX_REQUEST_BODY_BYTES, ensure_storage_directories
 from app.middleware import RequestBodyLimitMiddleware
 
-ensure_storage_directories()
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    ensure_storage_directories()
+    yield
 
-app = FastAPI(title="DepthRoom API", version="0.1.0")
+
+app = FastAPI(title="DepthRoom API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     RequestBodyLimitMiddleware,
     max_bytes=MAX_REQUEST_BODY_BYTES,

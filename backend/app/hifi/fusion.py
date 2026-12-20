@@ -291,8 +291,13 @@ def poisson_merge(gx: np.ndarray, gy: np.ndarray, data: np.ndarray, data_w: np.n
     c = np.maximum(np.cos(lat), 0.05)
     wx = (1.0 / c).astype(np.float64)
     wy = np.zeros_like(wx); wy[:-1] = 0.5 * (c[:-1] + c[1:])     # no edge past the last row
-    wd = (mu * c * data_w).astype(np.float64)
-    gx = np.nan_to_num(gx); gy = np.nan_to_num(gy); d0 = np.nan_to_num(data)
+    # Missing gradient samples carry no evidence of a flat edge.
+    good_x, good_y = np.isfinite(gx), np.isfinite(gy)
+    wx *= good_x; wy *= good_y
+    anchored = np.isfinite(data) & np.isfinite(data_w) & (data_w > 0)
+    wd = (mu * c * np.where(anchored, data_w, 0.0)).astype(np.float64)
+    gx = np.where(good_x, gx, 0.0); gy = np.where(good_y, gy, 0.0)
+    d0 = np.where(anchored, data, 0.0).astype(np.float64)
 
     def Dx(q): return np.roll(q, -1, axis=1) - q
     def DxT(v): return np.roll(v, 1, axis=1) - v
@@ -328,18 +333,18 @@ def merge_views(preds: list[ViewPrediction], affine, coverage: ErpCoverage, q_gl
     for p, corr in zip(preds, affine):
         q = apply_correction(p, corr)
         w = p.w_erp.astype(np.float64)
-        ok = np.isfinite(q) & (w > 0)
+        ok = np.isfinite(q) & np.isfinite(w) & (w > 0)
         num_q[ok] += w[ok] * q[ok]; den[ok] += w[ok]
         gx = np.roll(q, -1, 1) - q; wgx = np.minimum(w, np.roll(w, -1, 1))
-        okx = np.isfinite(gx) & (wgx > 0)
+        okx = np.isfinite(gx) & np.isfinite(wgx) & (wgx > 0)
         num_gx[okx] += wgx[okx] * gx[okx]; den_gx[okx] += wgx[okx]
         gy = np.full_like(q, np.nan); gy[:-1] = q[1:] - q[:-1]
         wgy = np.zeros_like(w); wgy[:-1] = np.minimum(w[:-1], w[1:])
-        oky = np.isfinite(gy) & (wgy > 0)
+        oky = np.isfinite(gy) & np.isfinite(wgy) & (wgy > 0)
         num_gy[oky] += wgy[oky] * gy[oky]; den_gy[oky] += wgy[oky]
     blend = np.where(den > 0, num_q / np.maximum(den, 1e-12), np.nan)
-    gx = np.where(den_gx > 0, num_gx / np.maximum(den_gx, 1e-12), 0.0)
-    gy = np.where(den_gy > 0, num_gy / np.maximum(den_gy, 1e-12), 0.0)
+    gx = np.where(den_gx > 0, num_gx / np.maximum(den_gx, 1e-12), np.nan)
+    gy = np.where(den_gy > 0, num_gy / np.maximum(den_gy, 1e-12), np.nan)
     data = blend.copy()
     data_w = np.clip(den, 0, 1)
     if q_global is not None:  # fill holes in the blend with the global prior (weakly)

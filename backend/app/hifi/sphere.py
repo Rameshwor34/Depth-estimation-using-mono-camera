@@ -30,6 +30,14 @@ class ErpCoverage:
     v_fov_deg: float = 180.0
     pitch_deg: float = 0.0
 
+    def __post_init__(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ValueError("ERP coverage dimensions must be positive")
+        if not 0 < self.v_fov_deg <= 180:
+            raise ValueError("vertical field of view must be in (0, 180]")
+        if not math.isfinite(self.pitch_deg) or not -90 <= self.pitch_deg <= 90:
+            raise ValueError("pitch must be finite and in [-90, 90] degrees")
+
     @property
     def lat_top(self) -> float:
         return math.radians(min(90.0, self.v_fov_deg / 2 + self.pitch_deg))
@@ -61,6 +69,8 @@ class ErpCoverage:
 def detect_coverage(width: int, height: int, v_fov_override: float | None = None,
                     pitch_deg: float = 0.0) -> ErpCoverage:
     """Infer vertical coverage without stretching: v_fov = 360·H/W (capped at 180)."""
+    if width <= 0 or height <= 0:
+        raise ValueError("ERP coverage dimensions must be positive")
     if v_fov_override is not None:
         v_fov = float(v_fov_override)
     else:

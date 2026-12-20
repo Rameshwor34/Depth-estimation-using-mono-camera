@@ -9,10 +9,12 @@ from __future__ import annotations
 import gc
 import logging
 import os
-from functools import lru_cache
 from typing import Callable
 
 import numpy as np
+
+from app.vision.device import get_device
+from app.vision.model_cache import singleflight_lru_cache
 
 log = logging.getLogger("depthroom.hifi")
 
@@ -37,16 +39,35 @@ def dav2_fn() -> Callable[[np.ndarray], np.ndarray]:
     return lambda rgb: estimate_depth(Image.fromarray(rgb))
 
 
-@lru_cache(maxsize=1)
+@singleflight_lru_cache(maxsize=1)
 def _moge2(name: str):
-    import torch
     from moge.model.v2 import MoGeModel
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     model = MoGeModel.from_pretrained(name).to(device).eval()
     if device.type == "cuda":
         model = model.half()
     return model, device
+
+
+def _validated_moge_depth(depth: np.ndarray, mask: np.ndarray | None) -> np.ndarray:
+    valid = np.isfinite(depth) & (depth > 0)
+    if mask is not None:
+        if mask.shape != depth.shape:
+            raise RuntimeError("MoGe-2 returned a mask with the wrong shape.")
+        valid &= mask.astype(bool)
+    if not valid.any():
+        raise RuntimeError("MoGe-2 returned no valid depth pixels.")
+    depth = np.asarray(depth, dtype=np.float32)
+    if valid.all():
+        return depth
+    import cv2
+
+    fill = float(np.median(depth[valid]))
+    holes = (~valid).astype(np.uint8)
+    filled = cv2.inpaint(np.where(valid, depth, fill).astype(np.float32), holes, 5, cv2.INPAINT_NS)
+    filled = np.where(np.isfinite(filled) & (filled > 0), filled, fill)
+    return np.where(valid, depth, filled).astype(np.float32)
 
 
 def moge2_fn(fov_deg: float, name: str | None = None) -> Callable[[np.ndarray], np.ndarray]:
@@ -63,18 +84,7 @@ def moge2_fn(fov_deg: float, name: str | None = None) -> Callable[[np.ndarray], 
             out = model.infer(x, fov_x=fov_deg, use_fp16=device.type == "cuda")
         depth = out["depth"].float().cpu().numpy()
         mask = out.get("mask")
-        if mask is not None:
-            m = mask.cpu().numpy().astype(bool)
-            if (~m).any() and m.any():
-                depth = np.where(m, depth, np.nan)
-        depth = np.where(np.isfinite(depth) & (depth > 0), depth, np.nan).astype(np.float32)
-        if np.isnan(depth).any():   # fill invalid pixels (sky/specular) from neighbours
-            import cv2
-
-            fill = np.nanmedian(depth) if np.isfinite(depth).any() else 3.0
-            holes = np.isnan(depth)
-            depth = cv2.inpaint(np.nan_to_num(depth, nan=fill), holes.astype(np.uint8), 5, cv2.INPAINT_NS)
-        return depth
+        return _validated_moge_depth(depth, None if mask is None else mask.cpu().numpy())
     return fn
 
 
@@ -106,7 +116,7 @@ def _dap_dir():
     return Path(os.getenv("DEPTHROOM_DAP_DIR", Path(__file__).resolve().parents[2] / "weights" / "dap"))
 
 
-@lru_cache(maxsize=1)
+@singleflight_lru_cache(maxsize=1)
 def _dap_model():
     import sys
 
@@ -130,7 +140,7 @@ def _dap_model():
         model = make(cfg["model"])
     finally:
         os.chdir(cwd)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     # Avoid a second checkpoint-sized heap allocation on laptops. Older
     # PyTorch versions and legacy (non-ZIP) files do not support mmap.
     try:
@@ -175,4 +185,7 @@ def dap_range_erp(rgb: np.ndarray, coverage) -> np.ndarray:
     pred = out["pred_depth"] if isinstance(out, dict) else out[0]
     depth = pred.squeeze().float().cpu().numpy() * 100.0
     depth = depth[top:bot]
-    return np.where(depth > 0.05, depth, np.nan).astype(np.float32)
+    valid = np.isfinite(depth) & (depth > 0.05)
+    if not valid.any():
+        raise RuntimeError("DAP returned no valid depth pixels.")
+    return np.where(valid, depth, np.nan).astype(np.float32)

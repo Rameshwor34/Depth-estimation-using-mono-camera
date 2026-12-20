@@ -71,7 +71,10 @@ def estimate_depth(image: Image.Image) -> np.ndarray:
             source_sizes=[(rgb_image.height, rgb_image.width)],
         )
 
-    depth = processed[0]["predicted_depth"].squeeze().detach().cpu().numpy()
+    depth = processed[0]["predicted_depth"].detach().cpu().numpy()
+    # Preserve singleton spatial axes, dropping only leading batch/channel axes.
+    while depth.ndim > 2 and depth.shape[0] == 1:
+        depth = depth[0]
     depth = np.asarray(depth, dtype=np.float32)
     if depth.shape != (rgb_image.height, rgb_image.width):
         raise RuntimeError(
@@ -80,4 +83,6 @@ def estimate_depth(image: Image.Image) -> np.ndarray:
         )
     if not np.isfinite(depth).all():
         raise RuntimeError("ZoeDepth returned non-finite depth values.")
+    if np.any(depth <= 0):
+        raise RuntimeError("ZoeDepth returned nonpositive metric depth values.")
     return depth

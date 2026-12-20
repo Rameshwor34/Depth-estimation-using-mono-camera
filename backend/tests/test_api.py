@@ -478,7 +478,7 @@ def test_invalid_image_is_not_persisted(monkeypatch, tmp_path) -> None:
 
 
 
-def test_panorama_face_serialization_failure_returns_400(monkeypatch) -> None:
+def test_panorama_face_serialization_failure_returns_500(monkeypatch) -> None:
     class FailingView:
         width = 64
         height = 64
@@ -497,7 +497,7 @@ def test_panorama_face_serialization_failure_returns_400(monkeypatch) -> None:
         files={"file": ("serialization_failure.png", _image_bytes(), "image/png")},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 500
     assert response.json()["detail"] == "Panorama projection failed."
 
 
@@ -513,7 +513,7 @@ def test_panorama_projection_os_error_does_not_expose_filesystem_path(
         files={"file": ("projection_failure.png", _image_bytes(), "image/png")},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 500
     assert response.json()["detail"] == "Panorama projection failed."
     assert "C:\\private\\uploads" not in response.text
 

@@ -78,20 +78,21 @@ def look_view(lon_deg: float, lat_deg: float, fov_deg: float, size: int) -> View
     """Perspective view centred on (lon, lat) with a level horizon (no roll)."""
     lon, lat = math.radians(lon_deg), math.radians(lat_deg)
     f = np.array([math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon)])
-    world_up = np.array([0.0, 1.0, 0.0]) if abs(lat_deg) < 89.0 else np.array([0.0, 0.0, -1.0 if lat_deg > 0 else 1.0])
-    r = np.cross(world_up, f)
-    r /= np.linalg.norm(r)
+    # Longitude derivative yields the east tangent even at the poles.
+    r = np.array([math.cos(lon), 0.0, -math.sin(lon)])
     u = np.cross(f, r)
     return View(tuple(f), tuple(r), tuple(u), fov_deg, size)
 
 
 def _wrap_padded(source: np.ndarray) -> np.ndarray:
-    return np.concatenate((source[:, -WRAP_PAD:], source, source[:, :WRAP_PAD]), axis=1)
+    return np.pad(source, [(0, 0), (WRAP_PAD, WRAP_PAD)] + [(0, 0)] * (source.ndim - 2), mode="wrap")
 
 
 def sample_erp(source: np.ndarray, coverage: ErpCoverage, dirs: np.ndarray,
                interpolation: int = cv2.INTER_LANCZOS4) -> tuple[np.ndarray, np.ndarray]:
     """Sample an ERP image along unit directions; returns (values, observed mask)."""
+    if source.ndim not in (2, 3) or source.shape[:2] != (coverage.height, coverage.width):
+        raise ValueError("ERP source shape must match its coverage dimensions")
     lon, lat = dirs_to_lonlat(dirs)
     x, y = coverage.lonlat_to_pixel(lon, lat)
     x = np.mod(x + 0.5, coverage.width) - 0.5 + WRAP_PAD

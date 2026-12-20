@@ -64,13 +64,15 @@ def build_sphere_mesh(range_map: np.ndarray, coverage: ErpCoverage, rows: int | 
     segments. Vertices with unknown range are kept out of all triangles.
     """
     H, W = range_map.shape
-    rows = rows or H
-    ring_width = ring_width or W
+    rows = H if rows is None else rows
+    ring_width = W if ring_width is None else ring_width
+    if min(H, W, rows, ring_width) < 1:
+        raise ValueError('Mesh grid dimensions must be positive')
     lat_top, lat_bot = coverage.lat_top, coverage.lat_bottom
     lats = lat_top - (np.arange(rows) + 0.5) / rows * (lat_top - lat_bot)
     counts = _ring_counts(rows, ring_width, lats)
     # range-map sampling coordinates use the map's own grid over the same coverage
-    valid_map = np.isfinite(range_map)
+    valid_map = np.isfinite(range_map) & (range_map > 0)
     log_r = np.log(np.where(valid_map, np.maximum(range_map, 1e-3), 1.0)).astype(np.float32)
     if not valid_map.all() and valid_map.any():
         # extend valid values into holes so interpolation at hole borders never mixes in a fake value
@@ -121,7 +123,7 @@ def build_sphere_mesh(range_map: np.ndarray, coverage: ErpCoverage, rows: int | 
         fan = np.stack((np.full(n, pi), start + k + 1, start + k), 1) if at_top else \
             np.stack((np.full(n, pi), start + k, start + k + 1), 1)
         tris.append(fan)
-    triangles = np.concatenate(tris)
+    triangles = np.concatenate(tris) if tris else np.empty((0, 3), dtype=np.int64)
     good = np.isfinite(positions).all(1)
     triangles = triangles[good[triangles].all(1)]
     mesh = SphereMesh(positions, uv, triangles.astype(np.uint32), ring)

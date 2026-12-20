@@ -231,21 +231,72 @@ async function load(src, fmt) {
     const geom = await new PLYLoader().loadAsync(src);
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
     if (geom.attributes.color) geom.attributes.color.colorSpace = THREE.SRGBColorSpace;
-    const g = new THREE.Group(); g.add(new THREE.Mesh(geom, mat)); adopt(g);
+    const g = new THREE.Group(); g.add(new THREE.Mesh(geom, mat)); return g;
   } else {
     const gltf = await new GLTFLoader().loadAsync(src);
-    adopt(gltf.scene);
+    return gltf.scene;
   }
-  msg.textContent = '';
-  window.__depthroom.loaded = true;
+}
+
+let loadRevision = 0;
+
+function disposeObjects(...objects) {
+  const geometries = new Set(), materials = new Set(), textures = new Set();
+  const addMaterial = (m) => {
+    if (!m || materials.has(m)) return;
+    materials.add(m);
+    for (const v of Object.values(m)) if (v?.isTexture) textures.add(v);
+    for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) textures.add(u.value);
+  };
+  for (const object of objects) {
+    object?.traverse(o => {
+      if (o.geometry) geometries.add(o.geometry);
+      for (const m of [].concat(o.material || [])) addMaterial(m);
+    });
+    object?.removeFromParent();
+  }
+  for (const s of objects.includes(root) ? sources : []) {
+    addMaterial(s.rgbMaterial);
+    for (const m of Object.values(s.scalar)) addMaterial(m);
+  }
+  for (const g of geometries) g.dispose();
+  for (const m of materials) m.dispose();
+  for (const t of textures) t.dispose();
 }
 
 async function sync() {
+  const revision = ++loadRevision;
   const next = parseHash();
   const srcChanged = next.src && next.src !== loadedSrc;
   const presetChanged = next.preset !== state.preset || next.shot !== state.shot;
   state = next;
-  if (srcChanged) { loadedSrc = next.src; await load(next.src, next.fmt || 'glb'); }
+  if (srcChanged) {
+    msg.textContent = 'Loading surface.';
+    window.__depthroom.loaded = false;
+    let object;
+    try {
+      object = await load(next.src, next.fmt || 'glb');
+    } catch (error) {
+      if (revision === loadRevision) {
+        msg.textContent = 'Could not load the surface. Change the view or reload to retry.';
+        console.error('[DepthRoom]', error);
+      }
+      return;
+    }
+    if (revision !== loadRevision) {
+      disposeObjects(object);
+      return;
+    }
+    if (root) disposeObjects(root, pointsGroup);
+    sources.length = 0;
+    adopt(object);
+    loadedSrc = next.src;
+    msg.textContent = '';
+    window.__depthroom.loaded = true;
+  } else if (root) {
+    msg.textContent = '';
+    window.__depthroom.loaded = true;
+  }
   if (!root) return;
   applyAppearance();
   if (srcChanged || presetChanged) { if (state.shot) setShot(state.shot); else setPreset(state.preset || 'Free rotate'); }
@@ -279,6 +330,7 @@ function frame(t) {
 document.getElementById('b-reset').onclick = () => state.shot ? setShot(state.shot) : setPreset(state.preset || 'Free rotate');
 document.getElementById('b-full').onclick = () => document.documentElement.requestFullscreen?.();
 document.getElementById('b-shot').onclick = () => { const a = document.createElement('a'); a.download = 'depthroom.png'; a.href = renderer.domElement.toDataURL('image/png'); a.click(); };
-window.addEventListener('hashchange', sync);
-sync().catch(e => { msg.textContent = 'Could not load the surface.'; console.error('[DepthRoom]', e); });
+window.addEventListener('hashchange', () => sync().catch(showLoadError));
+function showLoadError(e) { window.__depthroom.loaded = false; msg.textContent = 'Could not load the surface.'; console.error('[DepthRoom]', e); }
+sync().catch(showLoadError);
 requestAnimationFrame(frame);

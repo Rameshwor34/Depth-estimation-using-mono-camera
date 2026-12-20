@@ -150,6 +150,8 @@ def estimate_depth(image: Image.Image) -> np.ndarray:
         )
     if not np.isfinite(depth).all():
         raise RuntimeError("Depth Anything V2 returned non-finite values.")
+    if np.any(depth <= 0):
+        raise RuntimeError("Depth Anything V2 returned nonpositive metric depth values.")
     return depth
 
 

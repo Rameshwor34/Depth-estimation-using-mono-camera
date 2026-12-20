@@ -218,7 +218,7 @@ def test_exact_request_body_limit_is_accepted():
     assert _response_body(result) == b"ok"
 
 
-def test_duplicate_content_length_headers_still_use_streaming_limit():
+def test_duplicate_content_length_headers_are_rejected_before_reading():
     middleware = RequestBodyLimitMiddleware(
         _consume_request_app,
         max_bytes=10,
@@ -235,7 +235,8 @@ def test_duplicate_content_length_headers_still_use_streaming_limit():
         _request_messages(b"x" * 11),
     )
 
-    assert _response_status(result) == 413
+    assert _response_status(result) == 400
+    assert result["receive_calls"] == 0
 
 
 def test_unrelated_path_bypasses_request_body_limit():
@@ -331,10 +332,10 @@ def test_request_body_limit_includes_configured_multipart_overhead():
 
 
 @pytest.mark.parametrize(
-    "content_length",
-    [b"abc", b"-1", b"0"],
+    "content_length, status, receive_calls",
+    [(b"abc", 400, 0), (b"-1", 400, 0), (b"0", 413, 1)],
 )
-def test_invalid_content_length_uses_streaming_limit(content_length):
+def test_declared_length_validation_and_actual_body_limit(content_length, status, receive_calls):
     middleware = RequestBodyLimitMiddleware(
         _consume_request_app,
         max_bytes=10,
@@ -346,7 +347,8 @@ def test_invalid_content_length_uses_streaming_limit(content_length):
         _request_messages(b"x" * 11),
     )
 
-    assert _response_status(result) == 413
+    assert _response_status(result) == status
+    assert result["receive_calls"] == receive_calls
 
 
 async def _consume_request_app(scope, receive, send):

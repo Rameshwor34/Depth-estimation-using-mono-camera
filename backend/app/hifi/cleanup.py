@@ -32,7 +32,8 @@ def grid_normals(points: np.ndarray) -> np.ndarray:
     dx = np.roll(points, -1, 1) - np.roll(points, 1, 1)
     dy = np.zeros_like(points)
     dy[1:-1] = points[2:] - points[:-2]
-    dy[0] = points[1] - points[0]; dy[-1] = points[-1] - points[-2]
+    if len(points) > 1:
+        dy[0] = points[1] - points[0]; dy[-1] = points[-1] - points[-2]
     n = np.cross(dx, dy)
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
     flip = np.sum(n * points, -1) > 0          # face the camera
@@ -41,7 +42,10 @@ def grid_normals(points: np.ndarray) -> np.ndarray:
 
 
 def remove_spikes(r: np.ndarray, k: float = 6.0) -> tuple[np.ndarray, dict]:
-    lr = np.log(np.where(np.isfinite(r), r, np.nan)).astype(np.float32)
+    valid = np.isfinite(r) & (r > 0)
+    if not valid.any():
+        return r.copy(), {"spike_k_mad": k, "spikes_replaced": 0, "mad_log": None}
+    lr = np.log(np.where(valid, r, np.nan)).astype(np.float32)
     filled = np.where(np.isfinite(lr), lr, np.nanmedian(lr)).astype(np.float32)
     med = cv2.medianBlur(filled, 3) if filled.dtype == np.uint8 else _median3(filled)
     dev = np.abs(filled - med)
@@ -78,11 +82,11 @@ def bilateral_normal_filter(r: np.ndarray, coverage: ErpCoverage, iterations: in
             t = np.sum(nn * pn, -1) / np.where(np.abs(denom) > 0.15, denom, np.nan)
             w_n = np.exp(-((1 - np.clip(np.sum(nn * n, -1), -1, 1)) / sigma_n) ** 2)
             w_r = np.exp(-((np.log(np.maximum(rn, 1e-6)) - np.log(np.maximum(out, 1e-6))) / sigma_r) ** 2)
-            w = w_n * w_r * vn * valid * np.isfinite(t) * (t > 0)
+            w = np.where(vn & valid & np.isfinite(t) & (t > 0), w_n * w_r, 0.0)
             if dy != 0:     # rows do not wrap
                 edge = 0 if dy == 1 else -1
                 w[edge] = 0
-            num += w * np.nan_to_num(t); den += w
+            num += w * np.where(np.isfinite(t), t, 0.0); den += w
         upd = den > 0.5
         out = np.where(upd, (out + num) / (1 + den), out)
     out[~valid] = np.nan

@@ -2,6 +2,7 @@
 import io
 from pathlib import Path
 from unittest.mock import Mock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from PIL import Image
@@ -237,8 +238,33 @@ def test_textured_viewer_replaces_plotly_inside_the_same_panel():
     assert len(iframes) == 1
     src = iframes[0].proto.src
     assert "/viewer/#" in src and "room_high.glb" in src
-    assert "preset=Free+rotate" in src and "hide=0.950" in src
+    initial = parse_qs(urlsplit(src).fragment, keep_blank_values=True)
+    assert initial["preset"] == ["Inside · look front (+Z)"]
+    assert initial["hide"] == [""]
     assert len(app.get("plotly_chart")) == 0
     # the visible widgets are the same as for the standard renderer
     assert [s.label for s in app.selectbox][-3:] == ["3D representation", "Color by", "Camera view"]
     assert app.checkbox[0].label.startswith("Hide ceiling")
+    assert app.checkbox[0].value is False
+
+    # The explicit exterior mode retains the useful cutaway default.
+    next(box for box in app.selectbox if box.label == "Camera view").select("Free rotate").run()
+    _assert_no_app_exceptions(app)
+    assert app.checkbox[0].value is True
+    exterior = parse_qs(urlsplit(app.get("iframe")[0].proto.src).fragment, keep_blank_values=True)
+    assert exterior["preset"] == ["Free rotate"]
+    assert exterior["hide"] == ["0.950"]
+
+def test_download_urls_use_browser_reachable_origin(monkeypatch):
+    monkeypatch.setenv("BACKEND_URL", "http://backend:8000")
+    monkeypatch.setenv("BACKEND_PUBLIC_URL", "http://localhost:8900")
+    app = AppTest.from_file(APP_PATH, default_timeout=30).run()
+    with patch("requests.post", side_effect=_mock_successful_post) as post:
+        app.file_uploader[0].upload("room.png", _png_bytes((1, 2, 3)), "image/png").run()
+    _assert_no_app_exceptions(app)
+    assert post.call_args.args[0] == "http://backend:8000/api/panorama/analyze"
+    links = {x.proto.url for x in app.get("link_button")}
+    assert "http://localhost:8900/downloads/room.ply" in links
+    assert "http://localhost:8900/downloads/room_mesh.ply" in links
+    assert "http://localhost:8900/api/diagnostics/0123456789abcdef0123456789abcdef" in links
+    assert all(not x.startswith("http://backend:8000") for x in links)

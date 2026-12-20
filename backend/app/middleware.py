@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -13,7 +14,7 @@ UPLOAD_PATHS = frozenset(
 )
 
 
-class _RequestBodyTooLarge(Exception):
+class _RequestBodyTooLarge(HTTPException):
     """Signal that the streamed HTTP request body exceeded its limit."""
 
 
@@ -55,11 +56,17 @@ class RequestBodyLimitMiddleware:
             if name.lower() == b"content-length"
         ]
 
-        if len(content_lengths) == 1:
+        if content_lengths:
+            value = content_lengths[0]
             try:
-                declared_length = int(content_lengths[0])
-            except (TypeError, ValueError):
-                declared_length = None
+                if len(content_lengths) != 1 or not value.isdigit():
+                    raise ValueError
+                declared_length = int(value)
+            except ValueError:
+                await JSONResponse({"detail": "Invalid Content-Length."}, status_code=400)(
+                    scope, receive, send
+                )
+                return
 
             if declared_length is not None and declared_length > self.max_bytes:
                 await JSONResponse(
@@ -85,7 +92,7 @@ class RequestBodyLimitMiddleware:
                 received_bytes += len(message.get("body", b""))
 
                 if received_bytes > self.max_bytes:
-                    raise _RequestBodyTooLarge
+                    raise _RequestBodyTooLarge(413, f"Request body exceeds the {self.max_bytes} byte limit.")
 
             return message
 

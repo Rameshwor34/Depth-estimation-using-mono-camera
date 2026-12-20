@@ -21,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.core.config import (
     ALLOWED_IMAGE_TYPES,
@@ -244,8 +244,10 @@ def _decode_uploaded_image(data: bytes, content_type: str | None) -> Image.Image
                         "Uploaded image content does not match its declared MIME type."
                     )
 
+                if getattr(image, "n_frames", 1) != 1:
+                    raise InvalidUploadError("Animated images are not supported.")
                 image.load()
-                return image.convert("RGB")
+                return ImageOps.exif_transpose(image).convert("RGB")
 
     except InvalidUploadError:
         raise
@@ -274,7 +276,7 @@ async def project_panorama(file: UploadFile = File(...)) -> PanoramaProjectionRe
     except (OSError, RuntimeError) as exc:
         logger.exception("Panorama projection failed")
         raise HTTPException(
-            status_code=400,
+            status_code=500,
             detail="Panorama projection failed.",
         ) from exc
     except HTTPException:
@@ -496,7 +498,7 @@ def download_textured_mesh(filename: str) -> FileResponse:
     if Path(filename).name != filename or not filename.lower().endswith(".glb"):
         raise HTTPException(status_code=400, detail="Invalid mesh filename.")
     mesh_path = OUTPUTS_3D_DIR / filename
-    if not mesh_path.is_file():
+    if mesh_path.is_symlink() or not mesh_path.is_file():
         raise HTTPException(status_code=404, detail="Mesh file was not found.")
     return FileResponse(
         mesh_path,
@@ -512,7 +514,7 @@ def download_point_cloud(filename: str) -> FileResponse:
     if Path(filename).name != filename or not filename.lower().endswith(".ply"):
         raise HTTPException(status_code=400, detail="Invalid point-cloud filename.")
     cloud_path = OUTPUTS_3D_DIR / filename
-    if not cloud_path.is_file():
+    if cloud_path.is_symlink() or not cloud_path.is_file():
         raise HTTPException(status_code=404, detail="Point-cloud file was not found.")
     return FileResponse(
         cloud_path,
@@ -527,7 +529,7 @@ def download_depth_diagnostics(artifact_id: str) -> FileResponse:
     if not _DIAGNOSTICS_ID.fullmatch(artifact_id):
         raise HTTPException(status_code=400, detail="Invalid diagnostics identifier.")
     archive_path = OUTPUTS_3D_DIR / f"{artifact_id}_depth_diagnostics.zip"
-    if not archive_path.is_file():
+    if archive_path.is_symlink() or not archive_path.is_file():
         raise HTTPException(status_code=404, detail="Diagnostics archive was not found.")
     return FileResponse(
         archive_path,
@@ -568,11 +570,13 @@ def _analyze_image(data: bytes, filename: str, content_type: str | None) -> Dete
         )
 
         upload_path = UPLOADS_DIR / filename
-        if not upload_path.exists():
-            created_upload_path = upload_path
-            upload_path.write_bytes(data)
-
         output_path = OUTPUTS_2D_DIR / f"{upload_path.stem}_annotated.jpg"
+        if upload_path.exists() or output_path.exists():
+            stem = f"{upload_path.stem[:120]}_{uuid4().hex}"
+            upload_path = UPLOADS_DIR / f"{stem}{upload_path.suffix}"
+            output_path = OUTPUTS_2D_DIR / f"{stem}_annotated.jpg"
+        created_upload_path = upload_path
+        upload_path.write_bytes(data)
         temporary_output_path = OUTPUTS_2D_DIR / (
             f".{output_path.name}.{uuid4().hex}.tmp"
         )

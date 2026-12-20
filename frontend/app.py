@@ -11,7 +11,7 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 import streamlit.components.v1 as components
-from PIL import Image
+from PIL import Image, ImageOps
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
 # The textured 3D viewer runs in the user's browser, which cannot resolve the
@@ -236,6 +236,8 @@ def run_panorama_analysis(uploaded_file: Any, room_height_m: float, scene_mode: 
         )
         response.raise_for_status()
         payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Backend response must be a JSON object.")
         faces = payload["faces"]
         if len(faces) != 6:
             raise ValueError("The backend did not analyze all six panorama views.")
@@ -541,7 +543,13 @@ if (
     or st.session_state.get("uploaded_scene_mode") != st.session_state.get("scene_mode", "room")
 ):
     st.session_state.result = None
-    st.session_state.original = Image.open(io.BytesIO(uploaded_bytes)).convert("RGB")
+    try:
+        with Image.open(io.BytesIO(uploaded_bytes)) as preview:
+            st.session_state.original = ImageOps.exif_transpose(preview).convert("RGB")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        st.session_state.original = None
+        st.error("Could not open this panorama. Upload a valid JPEG or PNG.")
+        st.stop()
     st.session_state.uploaded_signature = upload_signature
     st.session_state.uploaded_room_height_m = room_height_m
     st.session_state.uploaded_scene_mode = st.session_state.get("scene_mode", "room")
@@ -551,6 +559,9 @@ result = st.session_state.result
 if result.get("error"):
     st.error(f"Backend analysis failed: {result['error']}")
     st.image(st.session_state.original, caption="Uploaded panorama", width="stretch")
+    if st.button("Retry analysis", key="retry_panorama_analysis"):
+        st.session_state.uploaded_signature = None
+        st.rerun()
     st.stop()
 
 st.success("Backend panorama analysis completed.")
@@ -734,19 +745,19 @@ with right_panel:
         if result.get("point_cloud_url"):
             st.link_button(
                 "Download colored point cloud (.PLY)",
-                f"{BACKEND_URL}{result['point_cloud_url']}",
+                f"{BACKEND_PUBLIC_URL}{result['point_cloud_url']}",
                 width="stretch",
             )
         if result.get("surface_mesh_url"):
             st.link_button(
                 "Download surface mesh (.PLY)",
-                f"{BACKEND_URL}{result['surface_mesh_url']}",
+                f"{BACKEND_PUBLIC_URL}{result['surface_mesh_url']}",
                 width="stretch",
             )
         if result.get("diagnostics_url"):
             st.link_button(
                 "Download depth and diagnostics (.ZIP)",
-                f"{BACKEND_URL}{result['diagnostics_url']}",
+                f"{BACKEND_PUBLIC_URL}{result['diagnostics_url']}",
                 width="stretch",
             )
             st.caption(

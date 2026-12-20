@@ -64,8 +64,8 @@ def _face_maps(
 
     longitude = np.arctan2(rays[..., 0], rays[..., 2])
     latitude = np.arcsin(np.clip(rays[..., 1], -1.0, 1.0))
-    map_x = ((longitude / (2.0 * math.pi) + 0.5) * width).astype(np.float32)
-    map_y = ((0.5 - latitude / math.pi) * height).astype(np.float32)
+    map_x = ((longitude / (2.0 * math.pi) + 0.5) * width - 0.5).astype(np.float32)
+    map_y = ((0.5 - latitude / math.pi) * height - 0.5).astype(np.float32)
 
     # Horizontal panorama coordinates wrap at the 360-degree seam.
     map_x %= width
@@ -106,6 +106,8 @@ def project_equirectangular(
         raise ValueError("panorama must be at least 2 pixels wide and high")
 
     source = np.asarray(panorama.convert("RGB"))
+    # Replicate poles, but interpolate across the longitude seam.
+    padded = np.concatenate((source[:, -1:], source, source[:, :1]), axis=1)
     views: dict[str, Image.Image] = {}
     for direction, basis in _FACE_BASES.items():
         map_x, map_y = _face_maps(
@@ -116,11 +118,11 @@ def project_equirectangular(
             basis,
         )
         projected = cv2.remap(
-            source,
-            map_x,
+            padded,
+            map_x + 1.0,
             map_y,
             interpolation=cv2.INTER_LINEAR,
-            borderMode=cv2.BORDER_WRAP,
+            borderMode=cv2.BORDER_REPLICATE,
         )
         views[direction] = Image.fromarray(projected, mode="RGB")
 
