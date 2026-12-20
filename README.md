@@ -22,28 +22,29 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 ## 🎬 Demo
 
-[![Play DepthRoom • Live ballroom walkthrough • 3:40 • 1080p](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4)
+[![Play DepthRoom • Live ballroom walkthrough • 3:40 • 1080p](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4)
 
-[▶ Play the 1080p walkthrough](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4) · [Download full-quality MP4 (39.39 MB)](https://raw.githubusercontent.com/Rameshwor34/Depth-estimation-using-mono-camera/cbf94b3930ac79096ea95d6419e62848fe1db6f7/docs/DepthRoom_Demo.mp4) · **3:40** · 1920 × 1080 · 30 fps · 18.43 MB playback copy
+[▶ Play the 1080p walkthrough](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4) · **3:40** · 1920 × 1080 · 30 fps · 17.33 MB playback copy
 
-The demo records a real localhost session: select the 8192 × 4096 ballroom panorama, wait for analysis, then explore the generated textured 3D room. It follows with depth and height rendering modes, the six-view depth previews, the café example, and what the project can and cannot do.
+After a zoomed-out preview of the actual reconstruction, the demo records a real localhost session: select the 8192 × 4096 ballroom panorama, wait for analysis, then explore the generated textured 3D room. It follows with depth and height rendering modes, the six-view depth previews, the café example, and what the project can and cannot do.
 
 <details>
 <summary>Chapters</summary>
 
 | Time | On screen |
 | --- | --- |
-| [00:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=0) | Title and credits |
-| [00:17](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=17) | Select and upload the ballroom |
-| [00:27](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=27) | Processing (wait shortened in the edit) |
-| [00:41](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=41) | Analysis results |
-| [01:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=63) | Explore the 3D room |
-| [01:25](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=85) | RGB, depth and height modes |
-| [01:50](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=110) | Scroll to depth previews |
-| [02:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=123) | Six-view depth diagnostics |
-| [02:23](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=143) | Café example |
-| [02:39](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=159) | Applications |
-| [03:19](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=199) | Limitations |
+| [00:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=0) | Title and credits |
+| [00:16](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=16) | Preview the zoomed-out ballroom reconstruction |
+| [00:21](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=21) | Select and upload the ballroom |
+| [00:31](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=31) | Processing (wait shortened in the edit) |
+| [00:41](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=41) | Analysis results |
+| [01:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=63) | Explore the 3D room |
+| [01:25](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=85) | RGB, depth and height modes |
+| [01:50](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=110) | Scroll to depth previews |
+| [02:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=123) | Six-view depth diagnostics |
+| [02:23](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=143) | Café example |
+| [02:39](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=159) | Applications |
+| [03:19](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b04fd56ca38d63431e19366cf5a72ee6823b0613/docs/DepthRoom_Demo_web.mp4#t=199) | Limitations |
 
 </details>
 
@@ -385,6 +386,8 @@ The 25 peer-reviewed papers behind DepthRoom, all from A\* venues (CVPR, ICCV, E
 | Team member | Aarogya Parajuli |
 | Team member | [Prayush Bikram Khadka](https://github.com/Pr4yush) |
 | Project supervisor (teaching assistant) | Rakshya Lama Moktan |
+
+Original project idea: Aarogya Parajuli
 
 <br>
 Built by <a href="https://github.com/Rameshwor34">Rameshwor Poudel</a>, Abishek Bhandari, Aarogya Parajuli and <a href="https://github.com/Pr4yush">Prayush Bikram Khadka</a> as part of the <b>Fusemachines AI Fellowship '26</b>.<br>
