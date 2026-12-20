@@ -131,7 +131,14 @@ def _dap_model():
     finally:
         os.chdir(cwd)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    state = torch.load(root / "model.pth", map_location="cpu")
+    # Avoid a second checkpoint-sized heap allocation on laptops. Older
+    # PyTorch versions and legacy (non-ZIP) files do not support mmap.
+    try:
+        state = torch.load(root / "model.pth", map_location="cpu", mmap=True)
+    except (TypeError, RuntimeError) as exc:
+        if "mmap" not in str(exc):
+            raise
+        state = torch.load(root / "model.pth", map_location="cpu")
     if isinstance(state, dict) and "model" in state and isinstance(state["model"], dict):
         state = state["model"]
     state = {k[7:] if k.startswith("module.") else k: v for k, v in state.items()}

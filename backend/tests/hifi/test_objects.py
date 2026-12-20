@@ -79,3 +79,26 @@ def test_polar_gap_has_mesh_support_across_seam():
     recovered = observed_cover(mesh.uv, mesh.triangles, 256, 128)
     assert recovered[~cover].all()
     assert np.isnan(bg[64]).all()
+
+
+def test_object_fit_cannot_send_vertices_behind_camera(monkeypatch):
+    from app.hifi import objects
+
+    depth = np.tile(np.linspace(0.2, 0.4, 64), (64, 1))
+    calls = []
+
+    def projected(channels, view, width, height, coverage):
+        calls.append(channels.shape)
+        prediction = depth + 1.0
+        prediction[24:40, 24:40] = 0.1
+        ring = np.ones_like(depth)
+        ring[16:48, 16:48] = 0
+        return np.dstack((prediction, 1 - ring, ring)), np.ones_like(depth, bool)
+
+    monkeypatch.setattr(objects, "view_to_erp", projected)
+    obj = dict(label="chair", confidence=0.9, lon=0, lat=0, size_deg=25)
+    output, info = refine_objects(depth, np.zeros((128, 256, 3), np.uint8), detect_coverage(256, 128),
+                                  lambda fov: lambda img: np.ones(img.shape[:2]), [obj], size=64)
+    assert calls == [(64, 64, 3)]
+    assert info["objects_refined"] == 1
+    np.testing.assert_allclose(output, depth)

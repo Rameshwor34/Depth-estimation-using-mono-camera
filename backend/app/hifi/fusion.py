@@ -373,9 +373,10 @@ def fuse(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, erp_w: int, 
          global_fn: Callable[[], np.ndarray] | None = None, refine: bool = True, grid: int = 3,
          progress: Callable[[str], None] | None = None) -> FusionResult:
     erp_h = max(2, int(round(erp_w * (coverage.lat_top - coverage.lat_bottom) / (2 * math.pi))))
+    # Load the global model before retaining a full ERP grid per view.
+    q_global = global_fn() if global_fn else None
     preds = predict_views(rgb, coverage, depth_fn, coverage_layout(coverage, views, fov_deg), fov_deg, view_size,
                           erp_w, erp_h, rotation, progress)
-    q_global = global_fn() if global_fn else None
     if q_global is not None and q_global.shape != (erp_h, erp_w):
         q_global = cv2.resize(q_global.astype(np.float32), (erp_w, erp_h), interpolation=cv2.INTER_LINEAR)
     affine, ainfo = solve_affine(preds, q_global, grid=grid)
@@ -393,7 +394,7 @@ def view_consistency(preds: list[ViewPrediction], affine, stride: int = 2) -> di
     """Relative range disagreement between overlapping aligned views (acceptance #3)."""
     rel = []
     n = len(preds)
-    Q = [apply_correction(p, c)[::stride, ::stride] for p, c in zip(preds, affine)]
+    Q = [apply_correction(p, c)[::stride, ::stride].copy() for p, c in zip(preds, affine)]
     Wt = [p.w_erp[::stride, ::stride] for p in preds]
     for i in range(n):
         for j in range(i + 1, n):

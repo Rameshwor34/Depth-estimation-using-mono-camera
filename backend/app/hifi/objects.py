@@ -63,15 +63,18 @@ def refine_objects(q: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, depth_
             continue
         z = np.asarray(depth_for_fov(fov)(img), np.float64)
         q_v = 1.0 / np.maximum(planar_to_radial(z, fov), 1e-3)
-        q_e, seen = view_to_erp(q_v.astype(np.float32), view, W, H, coverage)
         # object region = the central 1/1.6 of the view; ring = the outer band
         a = (np.arange(size) + 0.5) / size * 2 - 1
         xx, yy = np.meshgrid(a, a)
         rad = np.maximum(np.abs(xx), np.abs(yy))
         inner = (rad < 1 / 1.6).astype(np.float32)
         ring = ((rad > 0.7) & (rad < 0.95)).astype(np.float32)
-        inner_e, _ = view_to_erp(cv2.GaussianBlur(inner, (0, 0), size * 0.03), view, W, H, coverage)
-        ring_e, _ = view_to_erp(ring, view, W, H, coverage)
+        # Project all three channels together. Computing the spherical ray
+        # grid three times per detection was the dominant cost for small crops.
+        feather = cv2.GaussianBlur(inner, (0, 0), size * 0.03)
+        channels = np.stack((q_v.astype(np.float32), feather, ring), axis=-1)
+        projected, seen = view_to_erp(channels, view, W, H, coverage)
+        q_e, inner_e, ring_e = np.moveaxis(projected, -1, 0)
         ok = seen & np.isfinite(q_e) & np.isfinite(out)
         rsel = ok & (np.nan_to_num(ring_e) > 0.5)
         if rsel.sum() < 200:
@@ -83,8 +86,14 @@ def refine_objects(q: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, depth_
         resid = np.median(np.abs(sa * q_e[rsel] + sb - out[rsel]) / out[rsel])
         if resid > 0.05:          # the crop disagrees with its surroundings: keep the fused solution
             continue
-        w = np.clip(np.nan_to_num(inner_e), 0, 1) * ok
-        out = np.where(w > 0, (1 - w) * out + w * (sa * q_e + sb), out)
+        aligned = sa * q_e + sb
+        # A plausible ring fit can still produce nonpositive inverse depth
+        # inside the object. Keep the fused surface at those pixels.
+        blend = ok & (inner_e > 0) & np.isfinite(aligned) & (aligned > 0)
+        if not blend.any():
+            continue
+        w = np.clip(inner_e[blend], 0, 1)
+        out[blend] = (1 - w) * out[blend] + w * aligned[blend]
         done.append({"label": obj["label"], "fov_deg": round(fov, 1), "ring_residual": float(resid)})
     return out, {"objects_refined": len(done), "objects": done}
 

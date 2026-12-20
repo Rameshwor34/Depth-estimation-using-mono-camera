@@ -160,7 +160,16 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                         global_used.update(model="cube", dap_error=f"{type(exc).__name__}: {exc}"[:300])
                 return 1.0 / cube_range_erp(pano, model_for(90.0), max(256, erp_w // 4))
 
-            res = fuse(pano.rgb, pano.coverage, model_for(cfg.tangent_fov_deg), erp_w, views=cfg.tangent_views,
+            # Defer allocating the tangent model until the global prior is ready.
+            tangent_fn = None
+
+            def predict_tangent(image):
+                nonlocal tangent_fn
+                if tangent_fn is None:
+                    tangent_fn = model_for(cfg.tangent_fov_deg)
+                return tangent_fn(image)
+
+            res = fuse(pano.rgb, pano.coverage, predict_tangent, erp_w, views=cfg.tangent_views,
                        fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
                        rotation=pano.gravity_rotation, global_fn=global_prior, progress=progress)
             range_erp = res.range_erp
