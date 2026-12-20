@@ -51,3 +51,31 @@ def test_background_layer_fills_cut_strips_with_original_pixels():
     r_bg, tex, info = background_layer(r, rgb, cov, tex_width=512, cover=cover)
     assert info["hole_pixels"] > 0 and np.isfinite(r_bg[:, 100:106]).all()
     assert np.array_equal(tex[:, 200:212], rgb[:, 200:212])     # seen from the capture point: the photo
+
+
+def test_background_wraps_at_longitude_but_not_latitude():
+    cov = detect_coverage(256, 128)
+    r = np.full((128, 256), 2.0)
+    r[:60, -20:] = 5
+    rgb = np.full((128, 256, 3), 120, np.uint8)
+    bg, _, _ = background_layer(r, rgb, cov, tex_width=256)
+    shifted, _, _ = background_layer(np.roll(r, 64, 1), rgb, cov, tex_width=256)
+    np.testing.assert_allclose(bg, np.roll(shifted, -64, 1), equal_nan=True)
+    assert np.isclose(bg[30, 0], 5)
+    assert np.isnan(bg[-1]).all()
+
+
+def test_polar_gap_has_mesh_support_across_seam():
+    from app.hifi.mesh import build_sphere_mesh
+    from app.hifi.objects import observed_cover
+
+    cov = detect_coverage(256, 128)
+    r = np.full((128, 256), 3.0)
+    rgb = np.full((128, 256, 3), 120, np.uint8)
+    cover = np.ones_like(r, bool)
+    cover[6:11, 1] = False
+    bg, _, _ = background_layer(r, rgb, cov, tex_width=256, cover=cover)
+    mesh = build_sphere_mesh(bg, cov)
+    recovered = observed_cover(mesh.uv, mesh.triangles, 256, 128)
+    assert recovered[~cover].all()
+    assert np.isnan(bg[64]).all()

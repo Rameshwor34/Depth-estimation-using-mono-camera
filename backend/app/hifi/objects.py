@@ -115,24 +115,39 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
     lr = np.log(np.nan_to_num(r, nan=np.nanmedian(r)))
     # far envelope: grey-scale dilation of log range (farther wins) removes narrow near objects
     k = 2 * reach + 1
-    far = cv2.dilate(lr.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    # Longitude is periodic. Include the closing operation's full halo
+    # before cropping, without connecting the ceiling to the floor.
+    def wrap(a, pad):
+        return np.pad(a, ((0, 0), (pad, pad)), mode="wrap")
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    far = cv2.dilate(wrap(lr.astype(np.float32), reach), kernel)[:, reach:-reach]
     near_side = (far - lr) > edge_tau
-    near_side &= cv2.dilate(_edges(lr, edge_tau).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) | \
-        cv2.dilate(near_side.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-    region = cv2.morphologyEx(near_side.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+    region = cv2.morphologyEx(wrap(near_side.astype(np.uint8), 4), cv2.MORPH_CLOSE,
+                              np.ones((5, 5), np.uint8))[:, 4:-4] > 0
     th = max(2, int(round(tex_width * H / W)))
     holes_geo = None
     if cover is not None:
         # every direction the observed mesh leaves open (cut strips, also inside objects) gets layer
         cover = cv2.resize(cover.astype(np.uint8), (tex_width, th), interpolation=cv2.INTER_NEAREST) > 0
         holes_geo = cv2.resize((~cover).astype(np.float32), (W, H), interpolation=cv2.INTER_AREA) > 0
-        region |= cv2.dilate(holes_geo.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        # The mesh has fewer samples per ring near the poles. Extend cut
+        # strips by a full ring interval so each side has supporting vertices.
+        lat = coverage.lat_top - (np.arange(H) + 0.5) * (coverage.lat_top - coverage.lat_bottom) / H
+        spacing = W / np.maximum(6, np.round(W * np.cos(lat)))
+        holes = cv2.dilate(holes_geo.astype(np.uint8), np.ones((3, 1), np.uint8))
+        for row, step in enumerate(spacing):
+            pad = int(np.ceil(step))
+            band = wrap(holes[row:row + 1], pad)
+            region[row] |= cv2.dilate(band, np.ones((1, 2 * pad + 1), np.uint8))[0, pad:-pad] > 0
     r_bg = np.where(region, np.exp(far), np.nan).astype(np.float32)
     # texture: inpaint the foreground pixels from the background around them
     tex = cv2.resize(rgb, (tex_width, th), interpolation=cv2.INTER_AREA)
     mask = cv2.resize(region.astype(np.uint8) * 255, (tex_width, th), interpolation=cv2.INTER_NEAREST)
-    mask = cv2.dilate(mask, np.ones((5, 5), np.uint8))
-    tex_bgr = cv2.inpaint(cv2.cvtColor(tex, cv2.COLOR_RGB2BGR), mask, 9, cv2.INPAINT_TELEA)
+    halo = 2 + 9 + int(np.ceil(reach * tex_width / W))
+    mask = cv2.dilate(wrap(mask, halo), np.ones((5, 5), np.uint8))
+    tex_bgr = cv2.inpaint(cv2.cvtColor(np.pad(tex, ((0, 0), (halo, halo), (0, 0)), mode="wrap"),
+                                      cv2.COLOR_RGB2BGR), mask, 9, cv2.INPAINT_TELEA)[:, halo:-halo]
     inpainted = cv2.cvtColor(tex_bgr, cv2.COLOR_BGR2RGB)
     # From the capture point the layer is seen only through the strips cut at silhouettes, and
     # there the true colour is the original pixel in that direction: keep original pixels on a
@@ -142,20 +157,15 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
     core = cv2.resize(region.astype(np.uint8) * 255, (tex_width, th), interpolation=cv2.INTER_NEAREST)
     if cover is not None:
         # exact rule: inpainted only where the observed surface hides the layer from the capture point
-        core = (core > 0) & (cv2.erode(cover.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        core = (core > 0) & (cv2.erode(wrap(cover.astype(np.uint8), 1), np.ones((3, 3), np.uint8))[:, 1:-1] > 0)
     else:
-        core = cv2.erode(core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1))) > 0
+        core = cv2.erode(wrap(core, k), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1)))[:, k:-k] > 0
     out = np.where(core[..., None], inpainted, tex)
     info = {"edge_tau": edge_tau, "reach_px": reach, "layer_pixels": int(region.sum()),
             "layer_fraction": float(region.mean()), "texture_px": [tex_width, th], "rim_px": k,
             "inpainted_fraction": float(core.mean()),
             "hole_pixels": int(holes_geo.sum()) if holes_geo is not None else None}
     return r_bg, out, info
-
-
-def _edges(lr: np.ndarray, tau: float) -> np.ndarray:
-    gx = np.abs(np.roll(lr, -1, 1) - lr); gy = np.zeros_like(lr); gy[:-1] = np.abs(lr[1:] - lr[:-1])
-    return (gx > tau) | (gy > tau)
 
 
 def nadir_mask(rgb: np.ndarray, coverage: ErpCoverage, size: int = 512, cap_deg: float = 14.0
