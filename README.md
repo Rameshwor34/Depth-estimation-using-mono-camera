@@ -22,17 +22,34 @@ Monocular panorama-to-3D reconstruction: metric depth, object detection and a te
 
 ## 🎬 Demo
 
-[![Play DepthRoom • Ballroom walkthrough • 3:40 • 1080p](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4)
+[![Play DepthRoom • Live ballroom walkthrough • 3:40 • 1080p](docs/assets/readme/demo_title_screen.jpg)](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4)
 
-[▶ Play in Full HD](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4) · [MP4 in this repo](docs/DepthRoom_Demo.mp4) · **3:40** · 1920 × 1080 · 30 fps · 19.22 MB
+[▶ Play the 1080p walkthrough](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4) · [Download full-quality MP4 (39.39 MB)](https://raw.githubusercontent.com/Rameshwor34/Depth-estimation-using-mono-camera/cbf94b3930ac79096ea95d6419e62848fe1db6f7/docs/DepthRoom_Demo.mp4) · **3:40** · 1920 × 1080 · 30 fps · 18.43 MB playback copy
 
-| [00:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=0) | [00:30](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=30) | [01:50](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=110) | [02:20](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=140) | [03:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@5ae5a40/docs/DepthRoom_Demo.mp4#t=180) |
-| --- | --- | --- | --- | --- |
-| Ballroom walkthrough | Upload and depth | Museum furniture | Gap comparisons | Glasshouse and exports |
+The demo records a real localhost session: select the 8192 × 4096 ballroom panorama, wait for analysis, then explore the generated textured 3D room. It follows with depth and height rendering modes, the six-view depth previews, the café example, and what the project can and cannot do.
 
-The opening uses the actual GLB generated from `ballroom.jpg`. The 8K upload returned **1,500,000 triangles in 137.3 seconds** on one RTX 5060 laptop run. That includes model loading, reconstruction and the local API response. Browser loading comes afterward. We used High quality, a 2.6 m height assumption, standard YOLO and `DEPTHROOM_OPEN_VOCAB=0`.
+<details>
+<summary>Chapters</summary>
 
-The walkthrough uses short camera moves near the capture point. Red in the workshop and seam comparisons marks uncovered directions. The workshop shows the visible mesh alone. The meeting room includes the estimated background.
+| Time | On screen |
+| --- | --- |
+| [00:00](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=0) | Title and credits |
+| [00:17](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=17) | Select and upload the ballroom |
+| [00:27](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=27) | Processing (wait shortened in the edit) |
+| [00:41](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=41) | Analysis results |
+| [01:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=63) | Explore the 3D room |
+| [01:25](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=85) | RGB, depth and height modes |
+| [01:50](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=110) | Scroll to depth previews |
+| [02:03](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=123) | Six-view depth diagnostics |
+| [02:23](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=143) | Café example |
+| [02:39](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=159) | Applications |
+| [03:19](https://cdn.jsdelivr.net/gh/Rameshwor34/Depth-estimation-using-mono-camera@b3733d1edcd826cbf31078a7b1529893bc1722f4/docs/DepthRoom_Demo_web.mp4#t=199) | Limitations |
+
+</details>
+
+**What the recorded run measured.** On the RTX 5060 laptop, the interval from upload to analysis completion was **149.4 s**. The edit shortens the wait. This High-quality HiFi run used 18 overlapping views, a 2.6 m height assumption and standard YOLO with open-vocabulary detection off. It retained **1,500,000 triangles** and produced a **54.05 MB GLB**. A separate earlier ballroom run took **137.3 s** including model loading and the local API response; that is not the timing of the session in this video.
+
+The false-color displays are estimated depth, not ground truth. A single image cannot recover geometry it never saw, and mirrors, glass and thin or occluded details can still be unreliable.
 
 ### Faster mesh construction
 
