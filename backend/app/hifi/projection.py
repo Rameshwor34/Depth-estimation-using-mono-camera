@@ -127,7 +127,13 @@ def view_to_erp(values: np.ndarray, view: View, erp_w: int, erp_h: int,
 
     lon, lat = erp_grid(erp_w, erp_h, coverage)
     dirs = lonlat_to_dirs(lon, lat)
-    px, py, front = view.project(dirs)
+    return sample_projected(values, view, *view.project(dirs), interpolation)
+
+
+def sample_projected(values: np.ndarray, view: View, px: np.ndarray, py: np.ndarray,
+                     front: np.ndarray, interpolation: int = cv2.INTER_LINEAR
+                     ) -> tuple[np.ndarray, np.ndarray]:
+    """Sample a precomputed view projection without modifying its coordinates."""
     # half a pixel of tolerance so rays exactly on a shared view edge are seen by both views
     inside = front & (px >= -1.0) & (px <= view.size) & (py >= -1.0) & (py <= view.size)
     px = np.where(inside, np.clip(px, 0, view.size - 1), -10).astype(np.float32)

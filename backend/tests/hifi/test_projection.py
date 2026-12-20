@@ -117,3 +117,19 @@ def test_view_to_erp_inverts_render():
     ok = seen & np.isfinite(back)
     assert ok.sum() > 1000
     assert np.nanmax(np.abs(back[ok] - lat[ok])) < 0.02
+
+
+def test_precomputed_coordinates_support_multiple_fields():
+    from app.hifi.projection import look_view, sample_projected, view_to_erp
+    from app.hifi.sphere import erp_grid, lonlat_to_dirs
+
+    view = look_view(175, 32, 105, 64)
+    coords = view.project(lonlat_to_dirs(*erp_grid(128, 64)))
+    originals = [a.copy() for a in coords]
+    for field in np.random.default_rng(7).random((2, 64, 64)):
+        sampled, seen = sample_projected(field, view, *coords)
+        expected, mask = view_to_erp(field, view, 128, 64)
+        np.testing.assert_array_equal(sampled, expected)
+        np.testing.assert_array_equal(seen, mask)
+    for before, after in zip(originals, coords):
+        np.testing.assert_array_equal(before, after)

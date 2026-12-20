@@ -17,7 +17,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from app.hifi.projection import View, look_view, render_view, view_to_erp
+from app.hifi.projection import View, look_view, render_view, sample_projected
 from app.hifi.sphere import ErpCoverage, erp_grid, lonlat_to_dirs, planar_to_radial
 
 DepthFn = Callable[[np.ndarray], np.ndarray]   # RGB uint8 HxWx3 -> planar z (HxW, metres)
@@ -87,6 +87,9 @@ def predict_views(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, cen
                   size: int, erp_w: int, erp_h: int, rotation: np.ndarray | None = None,
                   progress: Callable[[str], None] | None = None) -> list[ViewPrediction]:
     preds = []
+    # Every tangent view targets the same panorama. Keep one ray grid for
+    # this request and share each projection across depth, weights and UVs.
+    directions = lonlat_to_dirs(*erp_grid(erp_w, erp_h, coverage))
     for k, (lon, lat) in enumerate(centres):
         view = look_view(lon, lat, fov_deg, size)
         if rotation is not None:   # views level in the world frame, expressed in camera frame
@@ -102,11 +105,10 @@ def predict_views(rgb: np.ndarray, coverage: ErpCoverage, depth_fn: DepthFn, cen
         r = planar_to_radial(z, fov_deg)
         q = (1.0 / np.maximum(r, 1e-3)).astype(np.float32)
         w = _view_weights(size, fov_deg, z) * observed
-        q_erp, seen = view_to_erp(q, view, erp_w, erp_h, coverage)
-        w_erp, _ = view_to_erp(w, view, erp_w, erp_h, coverage)
+        px, py, front = view.project(directions)
+        q_erp, seen = sample_projected(q, view, px, py, front)
+        w_erp, _ = sample_projected(w, view, px, py, front)
         w_erp = np.where(seen & np.isfinite(q_erp), np.nan_to_num(w_erp), 0).astype(np.float32)
-        lon_g, lat_g = erp_grid(erp_w, erp_h, coverage)
-        px, py, _ = view.project(lonlat_to_dirs(lon_g, lat_g))
         uv = np.stack(((px + 0.5) / size, (py + 0.5) / size)).astype(np.float32)
         preds.append(ViewPrediction(view, q_erp, w_erp, observed, np.clip(uv, 0, 1)))
         if progress:

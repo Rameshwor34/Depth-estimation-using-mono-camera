@@ -536,11 +536,13 @@ upload_signature = hashlib.sha256(uploaded_bytes).hexdigest()
 if (
     st.session_state.get("uploaded_signature") != upload_signature
     or st.session_state.get("uploaded_room_height_m") != room_height_m
+    or st.session_state.get("uploaded_scene_mode") != st.session_state.get("scene_mode", "room")
 ):
     st.session_state.result = None
     st.session_state.original = Image.open(io.BytesIO(uploaded_bytes)).convert("RGB")
     st.session_state.uploaded_signature = upload_signature
     st.session_state.uploaded_room_height_m = room_height_m
+    st.session_state.uploaded_scene_mode = st.session_state.get("scene_mode", "room")
     st.session_state.result = run_analysis_with_spinner(upload, room_height_m, st.session_state.get("scene_mode", "room"))
 
 result = st.session_state.result
