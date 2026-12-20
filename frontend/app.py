@@ -22,13 +22,15 @@ BACKEND_PUBLIC_URL = os.getenv(
 ).rstrip("/")
 PANORAMA_ANALYZE_URL = f"{BACKEND_URL}/api/panorama/analyze"
 
+HIFI_DEFAULT_CAMERA = "Inside · look front (+Z)"
+
 CAMERA_PRESETS = {
     "Free rotate": {
         "eye": {"x": 1.6, "y": 1.1, "z": 1.6},
         "up": {"x": 0, "y": 1, "z": 0},
     },
     # The model is a room seen from inside; outside views show wall backs.
-    "Inside · look front (+Z)": {
+    HIFI_DEFAULT_CAMERA: {
         "eye": {"x": 0, "y": 0, "z": -0.05},
         "up": {"x": 0, "y": 1, "z": 0},
     },
@@ -648,24 +650,29 @@ with right_panel:
             label_visibility="collapsed",
         )
         color_by = st.selectbox("Color by", ["RGB", "Depth", "Height"], label_visibility="collapsed")
+        textured_mesh_url = result.get("textured_mesh_url")
+        camera_default = HIFI_DEFAULT_CAMERA if textured_mesh_url else "Free rotate"
         camera_view = st.selectbox(
             "Camera view",
             list(CAMERA_PRESETS),
+            index=list(CAMERA_PRESETS).index(camera_default),
             key="reconstruction_camera_view",
             help="Choose an axis-aligned view or Free rotate. Drag inside the model to rotate it.",
         )
         point_cloud_preview = result.get("point_cloud_preview")
         ceiling_y = layout.get("ceiling_y_m")
+        hifi_ceiling = (result.get("hifi_stats") or {}).get("ceiling_y_m")
+        inside = camera_view.startswith("Inside")
+        active_ceiling = hifi_ceiling if textured_mesh_url else ceiling_y
         hide_ceiling = st.checkbox(
             "Hide ceiling (see into the room from above)",
-            value=True,
-            disabled=ceiling_y is None,
+            value=not inside,
+            key="ceiling_cutaway_inside" if inside else "ceiling_cutaway_outside",
+            disabled=active_ceiling is None,
         )
         hide_above_y = float(ceiling_y) - 0.25 if hide_ceiling and ceiling_y is not None else None
-        textured_mesh_url = result.get("textured_mesh_url")
         if textured_mesh_url:
             # HiFi: textured GLB in a three.js viewer, same panel position and size.
-            hifi_ceiling = (result.get("hifi_stats") or {}).get("ceiling_y_m")
             point_size = st.slider("Point size", 1, 10, 2) if representation == "Points" else 2
             components.iframe(
                 textured_viewer_src(

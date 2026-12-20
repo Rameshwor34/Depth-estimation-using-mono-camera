@@ -49,12 +49,17 @@ function scalarMaterial(kind, map) {
     uniforms: { lo: { value: 0 }, hi: { value: 1 }, c0: { value: ramp[0] }, c1: { value: ramp[1] }, c2: { value: ramp[2] }, kind: { value: kind === 'Depth' ? 0 : 1 } },
     vertexShader: `#include <clipping_planes_pars_vertex>
       varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz;
-      vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition; #include <clipping_planes_vertex> }`,
+      vec4 mvPosition = viewMatrix*w; gl_Position = projectionMatrix*mvPosition;
+      #include <clipping_planes_vertex>
+      }`,
     fragmentShader: `#include <clipping_planes_pars_fragment>
       uniform float lo, hi; uniform vec3 c0, c1, c2; uniform int kind; varying vec3 vW;
-      void main(){ #include <clipping_planes_fragment>
+      void main(){
+      #include <clipping_planes_fragment>
         float s = kind==0 ? length(vW) : vW.y; float t = clamp((s-lo)/max(hi-lo,1e-6),0.,1.);
-        vec3 c = t<0.5 ? mix(c0,c1,t*2.) : mix(c1,c2,t*2.-1.); gl_FragColor = vec4(c,1.); #include <colorspace_fragment> }`,
+        vec3 c = t<0.5 ? mix(c0,c1,t*2.) : mix(c1,c2,t*2.-1.); gl_FragColor = vec4(c,1.);
+      #include <colorspace_fragment>
+      }`,
   });
 }
 
@@ -65,10 +70,14 @@ function texturedPointsMaterial(map, vertexColors) {
     vertexShader: `#include <clipping_planes_pars_vertex>
       attribute vec3 color; varying vec2 vUv; varying vec3 vC; uniform float size;
       void main(){ vUv = uv; vC = color; vec4 mvPosition = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*mvPosition;
-      gl_PointSize = size; #include <clipping_planes_vertex> }`,
+      gl_PointSize = size;
+      #include <clipping_planes_vertex>
+      }`,
     fragmentShader: `#include <clipping_planes_pars_fragment>
       uniform sampler2D map; uniform int useMap; varying vec2 vUv; varying vec3 vC;
-      void main(){ #include <clipping_planes_fragment> gl_FragColor = useMap==1 ? texture2D(map, vUv) : vec4(vC,1.); }`,
+      void main(){
+      #include <clipping_planes_fragment>
+      gl_FragColor = useMap==1 ? texture2D(map, vUv) : vec4(vC,1.); }`,
   });
 }
 
