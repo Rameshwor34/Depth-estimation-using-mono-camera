@@ -2,6 +2,8 @@
 
 # DepthRoom
 
+[**Open website**](https://rameshwor34.github.io/Depth-estimation-using-mono-camera/)
+
 ### One 360° photo in, a walkable textured 3D room out.
 
 Monocular panorama-to-3D reconstruction: metric depth, object detection and a textured mesh from a single equirectangular image.
