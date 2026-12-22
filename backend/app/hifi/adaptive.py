@@ -83,8 +83,42 @@ def boundary_fusion(prior, local):
     return np.where(available, local * np.exp(correction), fallback).astype(np.float32)
 
 
+def anchor_range(global_depth, local):
+    """Keep calibrated detail near supported edges and limit smooth-surface drift.
+
+    Edge evidence is measured on both surfaces in log range. A lone texture
+    edge in a tangent prediction should not move an otherwise flat wall.
+    """
+    g = np.asarray(global_depth, dtype=np.float32)
+    l = np.asarray(local, dtype=np.float32)
+    if g.shape != l.shape:
+        raise ValueError("Global and local depth grids must match")
+    vg = np.isfinite(g) & (g > 0)
+    vl = np.isfinite(l) & (l > 0)
+    base = np.where(vg, g, np.where(vl, l, np.nan))
+    radius = max(2, round(g.shape[1] / 512))
+    kernel = np.ones((2 * radius + 1,) * 2, np.uint8)
+
+    def contrast(depth, valid):
+        log_depth = np.log(np.where(valid, depth, 1))
+        def wrap(a):
+            return cv2.copyMakeBorder(a, 0, 0, radius, radius, cv2.BORDER_WRAP)
+        hi = cv2.dilate(wrap(np.where(valid, log_depth, -np.inf)), kernel)
+        lo = cv2.erode(wrap(np.where(valid, log_depth, np.inf)), kernel)
+        span = (hi - lo)[:, radius:-radius]
+        return np.clip((span - .025) / .075, 0, 1)
+
+    edge = np.minimum(contrast(g, vg), contrast(l, vl))
+    # Preserve the local surface at supported silhouettes. Bound the log
+    # residual elsewhere, even for an isolated extreme tangent prediction.
+    delta = np.log(np.where(vl & vg, l, 1)) - np.log(np.where(vl & vg, g, 1))
+    smooth = .15 * np.clip(delta, -.04, .04)
+    result = base * np.exp(smooth + edge * (delta - smooth))
+    return np.where(edge == 1, np.where(vl, l, base), result).astype(np.float32)
+
+
 def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
-                 rotation=None, progress=None):
+                 rotation=None, progress=None, anchored=False):
     """Use the global surface between reliable, aligned tangent observations."""
     from app.hifi.fusion import coverage_layout, predict_views, solve_affine
 
@@ -113,4 +147,8 @@ def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
     trust = np.clip(mass / .025, 0, 1)
     info["strong_support_fraction"] = float((trust == 1).mean())
     blended = global_depth + trust * (calibrated - global_depth)
-    return np.where(np.isfinite(global_depth), blended, calibrated), info
+    result = np.where(np.isfinite(global_depth), blended, calibrated)
+    if anchored:
+        result = anchor_range(global_depth, result)
+        info["anchored"] = True
+    return result, info

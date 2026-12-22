@@ -71,7 +71,7 @@ def test_boundary_fusion_preserves_global_scale_and_accepts_local_edges():
     assert (result[:, 15] < 2.5).all()
 
 
-@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid"])
+@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid", "anchored"])
 def test_experimental_export(tmp_path, monkeypatch, mode):
     from dataclasses import replace
     from app.hifi import config, depth_models, pipeline
@@ -85,7 +85,7 @@ def test_experimental_export(tmp_path, monkeypatch, mode):
                         lambda rgb, coverage: np.full((32, 64), 3, np.float32))
 
     def tangent(rgb):
-        assert mode in ("boundary", "hybrid")
+        assert mode in ("boundary", "hybrid", "anchored")
         return np.full(rgb.shape[:2], 3, np.float32)
 
     result = pipeline.run_hifi(np.zeros((128, 256, 3), np.uint8), tmp_path,
@@ -134,3 +134,51 @@ def test_guard_band_wraps_without_joining_floor_to_ceiling():
     assert info["guard"] == 2
     assert np.isfinite(bg[1, -1])
     assert not np.isfinite(bg[-1]).any()
+
+
+def test_anchor_limits_drift_without_creating_unsupported_edges():
+    from app.hifi.adaptive import anchor_range
+    g = np.full((12, 32), 2, np.float32)
+    l = np.full_like(g, 3)
+    l[:, 12:16] = 7
+    anchored = anchor_range(g, l)
+    np.testing.assert_allclose(anchored, 2 * np.exp(.006), rtol=1e-6)
+    np.testing.assert_allclose(anchor_range(3 * g, 3 * l), 3 * anchored, rtol=1e-6)
+
+
+def test_anchor_preserves_supported_silhouettes_and_wraps():
+    from app.hifi.adaptive import anchor_range
+    g = np.full((16, 32), 2, np.float32)
+    g[:, :12] = 4
+    l = g * 1.1
+    anchored = anchor_range(g, l)
+    np.testing.assert_allclose(anchored[:, [0, 11, 12, -1]], l[:, [0, 11, 12, -1]])
+    assert anchored[8, 24] < 2.02
+
+
+def test_anchor_missing_depth_and_pole_isolation():
+    from app.hifi.adaptive import anchor_range
+    g = np.full((16, 32), 2, np.float32)
+    g[0] = 4
+    l = g * 1.1
+    g[4, 2:4] = np.nan
+    l[4, 3:5] = 0
+    out = anchor_range(g, l)
+    assert out[4, 2] == l[4, 2] and out[4, 4] == g[4, 4]
+    assert np.isnan(out[4, 3])
+    assert np.all(out[-1] < 2.02)
+
+
+def test_parallax_support_extends_geometry_without_changing_texture():
+    from app.hifi.objects import background_layer
+    from app.hifi.sphere import ErpCoverage
+    depth = np.full((64, 128), 4, np.float32)
+    depth[8:20, :10] = 1
+    rgb = np.random.default_rng(8).integers(0, 256, (64, 128, 3), dtype=np.uint8)
+    args = (depth, rgb, ErpCoverage(128, 64))
+    bg, tex, _ = background_layer(*args, tex_width=128, guard=2)
+    extended, tex2, info = background_layer(*args, tex_width=128, guard=2, translation=.5)
+    assert info["extension_pixels"] > 0
+    assert np.isfinite(extended[12, -5]) and not np.isfinite(extended[-1]).any()
+    np.testing.assert_array_equal(extended[np.isfinite(bg)], bg[np.isfinite(bg)])
+    np.testing.assert_array_equal(tex2, tex)

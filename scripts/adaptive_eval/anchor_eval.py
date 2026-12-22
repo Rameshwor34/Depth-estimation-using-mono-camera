@@ -1,0 +1,77 @@
+"""Compare anchoring on cached full fusion or live ten-view hybrid predictions."""
+import argparse
+import csv
+from pathlib import Path
+import sys
+
+import cv2
+import numpy as np
+
+from app.hifi.adaptive import adaptive_range, anchor_range, boundary_fusion, hybrid_range
+from .depth_metrics import DepthEvalConfig, evaluate, valid_mask
+from .erp import resize_range
+
+
+def paired_scores(fields, gt):
+    grids = {name: resize_range(depth, *gt.shape) for name, depth in fields.items()}
+    mask = np.logical_and.reduce([valid_mask(gt, p, DepthEvalConfig()) for p in grids.values()])
+    if not mask.any():
+        raise ValueError("No shared valid pixels")
+    for name, pred in grids.items():
+        m = evaluate(pred, gt, extra_mask=mask)
+        raw = np.mean(abs(pred[mask].astype(float) / gt[mask] - 1))
+        yield [name, m["abs_rel"], m["abs_rel_area"], raw, m["edge_f1"], mask.sum()]
+
+
+def clean(depth, coverage):
+    from app.hifi.cleanup import bilateral_normal_filter, regularise_planes, remove_spikes
+    depth, _ = remove_spikes(depth.copy())
+    depth, _ = bilateral_normal_filter(depth, coverage)
+    return regularise_planes(depth, coverage)[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data", type=Path)
+    parser.add_argument("results", type=Path)
+    parser.add_argument("--live", action="store_true", help="Run ten MoGe-2 views on every tenth scene")
+    args = parser.parse_args()
+    cv2.setNumThreads(2)
+    if args.live:
+        from app.hifi.depth_models import moge2_fn
+        from app.hifi.inputs import prepare
+        predict = moge2_fn(105)
+    with (args.results / "dap/per_sample.csv").open(encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    writer = csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(["scene", "method", "abs_rel", "area_abs_rel", "raw_abs_rel", "edge_f1", "valid_px"])
+    for row in (rows[5::10] if args.live else rows):
+        name = row["id"]
+        path = args.data / name
+        key = name.replace("/", "__").replace(".png", ".npz")
+        gt = cv2.imread(str(path.with_name("depth.png")), -1).astype(np.float32) * .001
+        with np.load(args.results / "dap/preds" / key) as archive:
+            prior = archive["range"]
+        if args.live:
+            rgb = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2RGB)
+            pano = prepare(rgb)
+            global_depth, _ = adaptive_range(1 / prior, pano.rgb, 1536, 768)
+            local, info = hybrid_range(pano.rgb, pano.coverage, 1 / prior, predict,
+                                       1536, 768, 518, 105, pano.gravity_rotation)
+            if info["views"] != 10:
+                raise RuntimeError(f"Unexpected view count for {name}")
+            fields = {"adaptive": global_depth, "hybrid": local,
+                      "anchored": anchor_range(global_depth, local)}
+            fields = {k: clean(v, pano.coverage) for k, v in fields.items()}
+        else:
+            with np.load(args.results / "ours/preds" / key) as archive:
+                local = boundary_fusion(prior, archive["range"])
+            base = resize_range(prior, *local.shape)
+            fields = {"boundary": local, "anchored_boundary": anchor_range(base, local)}
+        for values in paired_scores(fields, gt):
+            writer.writerow([name.split("/")[1], *values])
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

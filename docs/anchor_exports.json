@@ -1,0 +1,194 @@
+[
+  {
+    "scene": "art_studio",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "hybrid",
+    "seconds": 98.44195150000087,
+    "timings": {
+      "input": 0.848,
+      "depth": 37.388,
+      "cleanup": 7.075,
+      "mesh": 18.631,
+      "background": 26.02,
+      "texture": 6.789,
+      "export": 1.471
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1482003,
+    "valid_fraction": 1.0,
+    "bytes": 58758972
+  },
+  {
+    "scene": "billiard_hall",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "hybrid",
+    "seconds": 75.66490479999993,
+    "timings": {
+      "input": 0.999,
+      "depth": 30.03,
+      "cleanup": 4.776,
+      "mesh": 18.414,
+      "background": 16.094,
+      "texture": 4.455,
+      "export": 0.759
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1476723,
+    "valid_fraction": 1.0,
+    "bytes": 63765484
+  },
+  {
+    "scene": "carpentry_shop_01",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "hybrid",
+    "seconds": 70.17898050000076,
+    "timings": {
+      "input": 0.555,
+      "depth": 20.853,
+      "cleanup": 3.583,
+      "mesh": 12.714,
+      "background": 26.652,
+      "texture": 4.82,
+      "export": 0.87
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1459408,
+    "valid_fraction": 1.0,
+    "bytes": 67103888
+  },
+  {
+    "scene": "art_studio",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "anchored",
+    "seconds": 64.9763318999976,
+    "timings": {
+      "input": 0.87,
+      "depth": 30.521,
+      "cleanup": 5.25,
+      "mesh": 10.151,
+      "background": 13.334,
+      "texture": 3.977,
+      "export": 0.71
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1493986,
+    "valid_fraction": 1.0,
+    "bytes": 59982344
+  },
+  {
+    "scene": "billiard_hall",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "anchored",
+    "seconds": 88.66227049999725,
+    "timings": {
+      "input": 0.553,
+      "depth": 28.341,
+      "cleanup": 6.489,
+      "mesh": 25.008,
+      "background": 20.25,
+      "texture": 6.47,
+      "export": 1.352
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1478142,
+    "valid_fraction": 1.0,
+    "bytes": 66853356
+  },
+  {
+    "scene": "carpentry_shop_01",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "anchored",
+    "seconds": 104.86880659999952,
+    "timings": {
+      "input": 0.889,
+      "depth": 32.01,
+      "cleanup": 5.488,
+      "mesh": 22.497,
+      "background": 35.334,
+      "texture": 6.798,
+      "export": 1.501
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1470308,
+    "valid_fraction": 1.0,
+    "bytes": 69476804
+  }
+]

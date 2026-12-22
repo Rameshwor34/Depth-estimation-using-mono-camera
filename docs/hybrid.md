@@ -98,3 +98,5 @@ python -m scripts.adaptive_eval.check_collision OUT
 ~~~
 
 The collision check also requires Node.js 22.12 or later and the same ModernGL setup as coverage. The [export records](high_exports.json) and [coverage results](high_coverage.csv) retain individual measurements. The actual boundary run order was Church Meeting Room then Ballroom.
+
+See the [anchored depth comparison](anchored.md) for three more 8K rooms and paired depth measurements.
