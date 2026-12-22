@@ -138,6 +138,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     with timer("input"):
         pano = prepare(rgb)
     erp_w = cfg.geometry_width
+    boundary_prior = None
     with timer("depth"):
         if depth_mode == "cube":
             range_erp = cube_range_erp(pano, model_for(90.0), erp_w)
@@ -169,11 +170,24 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                     tangent_fn = model_for(cfg.tangent_fov_deg)
                 return tangent_fn(image)
 
-            res = fuse(pano.rgb, pano.coverage, predict_tangent, erp_w, views=cfg.tangent_views,
-                       fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
-                       rotation=pano.gravity_rotation, global_fn=global_prior, progress=progress)
-            range_erp = res.range_erp
-            depth_diag = {"mode": "fused", "global_prior": global_used, **res.diagnostics}
+            prior = global_prior() if depth_mode in ("adaptive", "boundary") else None
+            if depth_mode == "adaptive" and global_used["model"] == "dap":
+                from app.hifi.adaptive import adaptive_range
+                height = max(2, round(erp_w * (pano.coverage.lat_top - pano.coverage.lat_bottom)
+                                      / (2 * math.pi)))
+                range_erp, details = adaptive_range(prior, pano.rgb, erp_w, height)
+                depth_diag = {"mode": "adaptive", "global_prior": global_used,
+                              "views": 0, "erp": [erp_w, height], **details}
+            else:
+                # Reuse the prior for alignment, including any cube fallback.
+                if depth_mode == "boundary" and global_used["model"] == "dap":
+                    boundary_prior = 1.0 / prior
+                res = fuse(pano.rgb, pano.coverage, predict_tangent, erp_w, views=cfg.tangent_views,
+                           fov_deg=cfg.tangent_fov_deg, view_size=cfg.depth_input_px,
+                           rotation=pano.gravity_rotation,
+                           global_fn=global_prior if prior is None else lambda: prior, progress=progress)
+                range_erp = res.range_erp
+                depth_diag = {"mode": "fused", "global_prior": global_used, **res.diagnostics}
         from app.hifi.depth_models import release
         release()
     obj_info: dict = {"objects_refined": 0, "objects_given": len(objects or [])}
@@ -186,7 +200,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             range_erp = (1.0 / np.maximum(q, 1e-6)).astype(np.float32)
             release()
     room = {"room_height_prior_m": room_height_m}
-    if room_height_m:
+    if room_height_m and boundary_prior is None:
         range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     clean_info: dict = {}
     if os.getenv("DEPTHROOM_HIFI_CLEANUP", "1") != "0":
@@ -195,8 +209,17 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             range_erp, clean_info["spikes"] = remove_spikes(range_erp)
             range_erp, clean_info["denoise"] = bilateral_normal_filter(range_erp, pano.coverage)
             range_erp, clean_info["planes"] = regularise_planes(range_erp, pano.coverage)
+    if boundary_prior is not None:
+        from app.hifi.adaptive import boundary_fusion
+        with timer("boundary"):
+            range_erp = boundary_fusion(boundary_prior, range_erp)
+            depth_diag["mode"] = "boundary"
+            if room_height_m:
+                range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     with timer("mesh"):
-        oversample = float(os.getenv("DEPTHROOM_MESH_OVERSAMPLE", "1.33")) if _has_pyfqmr() else 1.0
+        # Avoid oversampling a low-resolution DAP field only to decimate it.
+        default_factor = "1.0" if depth_diag["mode"] == "adaptive" else "1.33"
+        oversample = float(os.getenv("DEPTHROOM_MESH_OVERSAMPLE", default_factor)) if _has_pyfqmr() else 1.0
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=int(range_erp.shape[0] * oversample),
                                  ring_width=int(erp_w * oversample))
         keep, cut_info = cut_discontinuities(mesh, tau=float(os.getenv("DEPTHROOM_CUT_TAU", "0.06")))

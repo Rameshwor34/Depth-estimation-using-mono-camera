@@ -308,11 +308,13 @@ def poisson_merge(gx: np.ndarray, gy: np.ndarray, data: np.ndarray, data_w: np.n
 
     def apply(q): return DxT(wx * Dx(q)) + DyT(wy * Dy(q)) + wd * q
     b = DxT(wx * gx) + DyT(wy * gy) + wd * d0
-    x = d0.copy()
+    x = d0
+    del gx, gy, good_x, good_y, anchored, lat, c, _
     r = b - apply(x)
     diag = wx + np.roll(wx, 1, axis=1) + wy + np.vstack((np.zeros((1, W)), wy[:-1])) + wd
     M = 1.0 / np.maximum(diag, 1e-12)
     z = M * r; p = z.copy(); rz = float((r * z).sum()); b_norm = float(np.linalg.norm(b)) or 1.0
+    del diag, b
     it = 0
     for it in range(1, iters + 1):
         Ap = apply(p)
@@ -342,17 +344,22 @@ def merge_views(preds: list[ViewPrediction], affine, coverage: ErpCoverage, q_gl
         wgy = np.zeros_like(w); wgy[:-1] = np.minimum(w[:-1], w[1:])
         oky = np.isfinite(gy) & np.isfinite(wgy) & (wgy > 0)
         num_gy[oky] += wgy[oky] * gy[oky]; den_gy[oky] += wgy[oky]
-    blend = np.where(den > 0, num_q / np.maximum(den, 1e-12), np.nan)
-    gx = np.where(den_gx > 0, num_gx / np.maximum(den_gx, 1e-12), np.nan)
-    gy = np.where(den_gy > 0, num_gy / np.maximum(den_gy, 1e-12), np.nan)
-    data = blend.copy()
+    # Release the final view and reuse accumulator storage before the solver.
+    del q, w, ok, gx, gy, wgx, wgy, okx, oky
+    for numerator, weight in ((num_q, den), (num_gx, den_gx), (num_gy, den_gy)):
+        np.divide(numerator, np.maximum(weight, 1e-12), out=numerator)
+        numerator[weight <= 0] = np.nan
+    blend, gx, gy = num_q, num_gx, num_gy
+    del den_gx, den_gy, numerator, weight
+    seen = np.isfinite(blend)
+    data = blend
     data_w = np.clip(den, 0, 1)
     if q_global is not None:  # fill holes in the blend with the global prior (weakly)
         hole = ~np.isfinite(data) & np.isfinite(q_global)
         data[hole] = q_global[hole]; data_w = np.where(hole, 0.05, data_w)
     q, info = poisson_merge(gx, gy, data, data_w, coverage, mu=mu)
-    _, lat = erp_grid(W, H, coverage)
-    seen = np.isfinite(blend) | (np.isfinite(q_global) if q_global is not None else False)
+    if q_global is not None:
+        seen |= np.isfinite(q_global)
     q = np.where(seen, q, np.nan)
     return q, den, info
 

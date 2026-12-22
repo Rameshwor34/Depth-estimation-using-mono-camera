@@ -95,6 +95,8 @@ This checks angular coverage only. A filled pixel can still have incorrect depth
 
 ## 📊 Results
 
+[Adaptive depth experiments and benchmark data](docs/adaptive_depth.md) cover two optional High and Ultra modes. On 100 development panoramas, `boundary` lowered mean aligned depth error by 14.6% relative to cached full fusion, with similar average edge F1. The faster-path candidate `adaptive` skips tangent inference and gives up some edge detail. The default remains `fused`.
+
 <div align="center">
 <img src="docs/assets/readme/jado_progression.jpg" alt="Same camera, three pipelines: standard, Phase C textured mesh, Phase D fused depth" width="100%">
 <br><sub>Same fixed camera on the <code>jado</code> church panorama: the standard point-mesh, the Phase C textured mesh, and Phase D fused depth.</sub>

@@ -70,7 +70,10 @@ def textured_primitives(mesh: SphereMesh, keep: np.ndarray, source: np.ndarray, 
     h, w = source.shape[:2]
     if sharpen > 0:
         source = _unsharp(source, sharpen)
-    cov = coverage or detect_coverage(w, h)
+    # The background atlas can be downsampled from an 8K source. Keep
+    # its angular extent and pitch, but sample in the atlas pixel grid.
+    cov = (ErpCoverage(w, h, coverage.v_fov_deg, coverage.pitch_deg)
+           if coverage is not None else detect_coverage(w, h))
     tris = mesh.triangles[keep].astype(np.int64)
     uv = mesh.uv
     prims: list[Primitive] = []

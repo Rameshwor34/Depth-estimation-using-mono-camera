@@ -106,9 +106,11 @@ def observed_cover(uv: np.ndarray, tris: np.ndarray, width: int, height: int) ->
     """
     cover = np.zeros((height, width), np.uint8)
     if len(tris):
-        pts = np.round(uv[tris.astype(np.int64)] * np.array([width, height]) * 16).astype(np.int32)
-        for chunk in np.array_split(pts, max(1, len(pts) // 200_000)):
-            cv2.fillPoly(cover, list(chunk), 1, lineType=cv2.LINE_8, shift=4)
+        # Quantize each vertex once. Bound the temporary triangle array even
+        # on Ultra meshes, preserving the existing polygon grouping.
+        pixels = np.rint(uv * np.array([width, height]) * 16).astype(np.int32)
+        for indices in np.array_split(tris, max(1, len(tris) // 200_000)):
+            cv2.fillPoly(cover, list(pixels[indices]), 1, lineType=cv2.LINE_8, shift=4)
     return cover.astype(bool)
 
 

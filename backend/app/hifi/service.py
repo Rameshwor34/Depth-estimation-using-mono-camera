@@ -73,6 +73,12 @@ def analyse(rgb: np.ndarray, filename: str, out_dir: Path, room_height_m: float,
         manifest = {"quality": quality, "stats": res.stats, "timings_s": res.timings,
                     "faces": {f.direction: {"width": int(f.image.shape[1]), "min_depth_m": f.min_depth_m,
                                             "max_depth_m": f.max_depth_m, "detections": len(f.detections)} for f in faces}}
+        manifest["depth_semantics"] = {
+            "units": "m", "projection": "planar_z",
+            "room_constrained": "Final fused depth after optional room scaling and cleanup",
+            "raw": "Final fused depth divided by applied room scale, including cleanup",
+            "room_scale_applied": bool(res.stats.get("room", {}).get("applied", False)),
+        }
         zf.writestr("manifest.json", json.dumps(manifest, indent=2, default=float))
         for f in faces:
             buf = io.BytesIO(); np.save(buf, f.depth_planar.astype(np.float32))
