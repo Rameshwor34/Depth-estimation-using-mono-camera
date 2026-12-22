@@ -117,7 +117,7 @@ def observed_cover(uv: np.ndarray, tris: np.ndarray, width: int, height: int) ->
 def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge_tau: float = 0.08,
                      reach_px: int | None = None, tex_width: int = 2048,
                      cover: np.ndarray | None = None, guard: int = 0,
-                     translation: float = 0.) -> tuple[np.ndarray, np.ndarray, dict]:
+                     translation: float = 0., polar_support: bool = False) -> tuple[np.ndarray, np.ndarray, dict]:
     """Background range behind near-side depth edges and an inpainted ERP texture.
 
     Returns (r_bg with NaN outside the layer, inpainted texture tex_width×(tex_width/2·cov), info).
@@ -174,6 +174,12 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
             if seed.any():
                 kernel = np.ones((2 * pad + 1,) * 2, np.uint8)
                 support |= cv2.dilate(wrap(seed.astype(np.uint8), pad), kernel)[:, pad:-pad] > 0
+    if polar_support and coverage.is_full:
+        # A short arc near a pole can span every longitude. Complete the
+        # far rings there so a translated ray cannot slip between strips.
+        cap = min(H // 2, max(2, round(W / 64)))
+        support[:cap] = True
+        support[-cap:] = True
     r_bg = np.where(support, np.exp(far), np.nan).astype(np.float32)
     # texture: inpaint the foreground pixels from the background around them
     tex = cv2.resize(rgb, (tex_width, th), interpolation=cv2.INTER_AREA)

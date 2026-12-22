@@ -71,7 +71,7 @@ def test_boundary_fusion_preserves_global_scale_and_accepts_local_edges():
     assert (result[:, 15] < 2.5).all()
 
 
-@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid", "anchored"])
+@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid", "anchored", "detail"])
 def test_experimental_export(tmp_path, monkeypatch, mode):
     from dataclasses import replace
     from app.hifi import config, depth_models, pipeline
@@ -85,7 +85,7 @@ def test_experimental_export(tmp_path, monkeypatch, mode):
                         lambda rgb, coverage: np.full((32, 64), 3, np.float32))
 
     def tangent(rgb):
-        assert mode in ("boundary", "hybrid", "anchored")
+        assert mode in ("boundary", "hybrid", "anchored", "detail")
         return np.full(rgb.shape[:2], 3, np.float32)
 
     result = pipeline.run_hifi(np.zeros((128, 256, 3), np.uint8), tmp_path,
@@ -182,3 +182,46 @@ def test_parallax_support_extends_geometry_without_changing_texture():
     assert np.isfinite(extended[12, -5]) and not np.isfinite(extended[-1]).any()
     np.testing.assert_array_equal(extended[np.isfinite(bg)], bg[np.isfinite(bg)])
     np.testing.assert_array_equal(tex2, tex)
+
+
+def test_detail_recovers_thin_edges_and_wraps():
+    from app.hifi.adaptive import anchor_range, detail_range
+    g = np.full((32, 128), 3, np.float32)
+    local = g.copy()
+    local[:, -1] = 2
+    out = detail_range(g, local)
+    assert out[10, -1] < anchor_range(g, local)[10, -1] - .2
+    np.testing.assert_allclose(out[:, 20:80], 3, atol=1e-6)
+    np.testing.assert_allclose(np.roll(out, 9, axis=1),
+                               detail_range(g, np.roll(local, 9, axis=1)), rtol=1e-6)
+    np.testing.assert_allclose(detail_range(g * 2, local * 2), 2 * out, rtol=1e-6)
+
+
+def test_detail_missing_samples_keep_only_valid_surface():
+    from app.hifi.adaptive import detail_range
+    g = np.full((16, 32), 2, np.float32)
+    local = np.full_like(g, 2.3)
+    g[0, :2] = np.nan
+    local[0, 1:3] = 0
+    out = detail_range(g, local)
+    assert out[0, 0] == local[0, 0] and np.isnan(out[0, 1])
+    assert out[0, 2] == g[0, 2]
+    with pytest.raises(ValueError):
+        detail_range(g, local[:, :-1])
+
+
+def test_detail_polar_support_is_confined_to_full_panoramas():
+    from app.hifi.objects import background_layer
+    from app.hifi.sphere import ErpCoverage
+    depth = np.full((64, 128), 3, np.float32)
+    rgb = np.zeros((64, 128, 3), np.uint8)
+    full = ErpCoverage(128, 64)
+    default, tex, _ = background_layer(depth, rgb, full, tex_width=128)
+    capped, tex2, _ = background_layer(depth, rgb, full, tex_width=128, polar_support=True)
+    assert not np.isfinite(default).any()
+    assert np.isfinite(capped[[0, 1, -2, -1]]).all()
+    assert np.isnan(capped[2:-2]).all()
+    np.testing.assert_array_equal(tex, tex2)
+    crop = ErpCoverage(128, 32, 90)
+    partial, _, _ = background_layer(depth[:32], rgb[:32], crop, tex_width=128, polar_support=True)
+    assert np.isnan(partial).all()

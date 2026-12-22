@@ -53,7 +53,7 @@ def adaptive_range(disparity, rgb, width, height):
     return result, {"radius": radius, "valid_fraction": float(valid.mean()),
                     "adjusted_fraction": float((valid & (abs(change) > .001)).mean())}
 
-def boundary_fusion(prior, local):
+def boundary_fusion(prior, local, *, radius=None, tolerance=.06):
     """Calibrate local range with a smooth robust log-ratio field.
 
     A local silhouette and the global prior may assign different surfaces to
@@ -65,7 +65,7 @@ def boundary_fusion(prior, local):
     available = np.isfinite(local) & (local > 0)
     valid = available & np.isfinite(base) & (base > 0)
     log_ratio = np.log(np.where(valid, base, 1)) - np.log(np.where(valid, local, 1))
-    radius = max(3, round(w / 96))
+    radius = radius or max(3, round(w / 96))
 
     def mean(field):
         pad = cv2.copyMakeBorder(field, 0, 0, radius, radius, cv2.BORDER_WRAP)
@@ -75,7 +75,7 @@ def boundary_fusion(prior, local):
     # Reweight disagreement about the neighborhood bias, not absolute scale.
     support = mean(valid.astype(np.float32))
     bias = mean(log_ratio) / np.maximum(support, 1e-6)
-    weights = valid / (1 + ((log_ratio - bias) / .06) ** 2)
+    weights = valid / (1 + ((log_ratio - bias) / tolerance) ** 2)
     evidence = mean(weights)
     offset = mean(log_ratio * weights) / np.maximum(evidence, 1e-6)
     correction = np.clip(offset, -.35, .35) * np.clip(evidence / .25, 0, 1)
@@ -117,8 +117,22 @@ def anchor_range(global_depth, local):
     return np.where(edge == 1, np.where(vl, l, base), result).astype(np.float32)
 
 
+def detail_range(global_depth, local):
+    """Remove low-frequency drift while retaining the tangent silhouettes."""
+    if global_depth.shape != local.shape:
+        raise ValueError("Global and local depth grids must match")
+    radius = max(2, round(local.shape[1] / 220))
+    calibrated = boundary_fusion(global_depth, local, radius=radius, tolerance=.04)
+    anchored = anchor_range(global_depth, local)
+    # Equal weights in log range limit local drift without flattening thin edges.
+    valid = np.isfinite(global_depth) & (global_depth > 0)
+    valid &= np.isfinite(local) & (local > 0)
+    blended = np.sqrt(anchored) * np.sqrt(np.where(valid, calibrated, anchored))
+    return np.where(valid, blended, anchored)
+
+
 def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
-                 rotation=None, progress=None, anchored=False):
+                 rotation=None, progress=None, anchored=False, detail=False):
     """Use the global surface between reliable, aligned tangent observations."""
     from app.hifi.fusion import coverage_layout, predict_views, solve_affine
 
@@ -148,7 +162,10 @@ def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
     info["strong_support_fraction"] = float((trust == 1).mean())
     blended = global_depth + trust * (calibrated - global_depth)
     result = np.where(np.isfinite(global_depth), blended, calibrated)
-    if anchored:
+    if detail:
+        result = detail_range(global_depth, result)
+        info["detail"] = True
+    elif anchored:
         result = anchor_range(global_depth, result)
         info["anchored"] = True
     return result, info

@@ -50,3 +50,5 @@ python -m scripts.adaptive_eval.coverage OUT --distances .1 .25 .5
 python -m scripts.adaptive_eval.anchor_eval DATA RESULTS
 python -m scripts.adaptive_eval.anchor_eval DATA RESULTS --live
 ~~~
+
+See the [fine-edge evaluation](detail.md) for the detail mode, stricter edge measurements and six-room coverage comparison.

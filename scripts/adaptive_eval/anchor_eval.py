@@ -7,12 +7,12 @@ import sys
 import cv2
 import numpy as np
 
-from app.hifi.adaptive import adaptive_range, anchor_range, boundary_fusion, hybrid_range
+from app.hifi.adaptive import adaptive_range, anchor_range, boundary_fusion, detail_range, hybrid_range
 from .depth_metrics import DepthEvalConfig, evaluate, valid_mask
 from .erp import resize_range
 
 
-def paired_scores(fields, gt):
+def paired_scores(fields, gt, *, fine=False):
     grids = {name: resize_range(depth, *gt.shape) for name, depth in fields.items()}
     mask = np.logical_and.reduce([valid_mask(gt, p, DepthEvalConfig()) for p in grids.values()])
     if not mask.any():
@@ -20,7 +20,11 @@ def paired_scores(fields, gt):
     for name, pred in grids.items():
         m = evaluate(pred, gt, extra_mask=mask)
         raw = np.mean(abs(pred[mask].astype(float) / gt[mask] - 1))
-        yield [name, m["abs_rel"], m["abs_rel_area"], raw, m["edge_f1"], mask.sum()]
+        row = [name, m["abs_rel"], m["abs_rel_area"], raw, m["edge_f1"], mask.sum()]
+        if fine:
+            strict = evaluate(pred, gt, DepthEvalConfig(edge_tolerance_px=1), extra_mask=mask)
+            row.extend([m["edge_precision"], m["edge_recall"], strict["edge_f1"]])
+        yield row
 
 
 def clean(depth, coverage):
@@ -35,6 +39,7 @@ def main():
     parser.add_argument("data", type=Path)
     parser.add_argument("results", type=Path)
     parser.add_argument("--live", action="store_true", help="Run ten MoGe-2 views on every tenth scene")
+    parser.add_argument("--fine", action="store_true", help="Include precision, recall and one-pixel edge F1")
     args = parser.parse_args()
     cv2.setNumThreads(2)
     if args.live:
@@ -44,7 +49,10 @@ def main():
     with (args.results / "dap/per_sample.csv").open(encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["scene", "method", "abs_rel", "area_abs_rel", "raw_abs_rel", "edge_f1", "valid_px"])
+    header = ["scene", "method", "abs_rel", "area_abs_rel", "raw_abs_rel", "edge_f1", "valid_px"]
+    if args.fine:
+        header.extend(["edge_precision", "edge_recall", "edge_f1_1px"])
+    writer.writerow(header)
     for row in (rows[5::10] if args.live else rows):
         name = row["id"]
         path = args.data / name
@@ -61,14 +69,16 @@ def main():
             if info["views"] != 10:
                 raise RuntimeError(f"Unexpected view count for {name}")
             fields = {"adaptive": global_depth, "hybrid": local,
-                      "anchored": anchor_range(global_depth, local)}
+                      "anchored": anchor_range(global_depth, local),
+                      "detail": detail_range(global_depth, local)}
             fields = {k: clean(v, pano.coverage) for k, v in fields.items()}
         else:
             with np.load(args.results / "ours/preds" / key) as archive:
                 local = boundary_fusion(prior, archive["range"])
             base = resize_range(prior, *local.shape)
-            fields = {"boundary": local, "anchored_boundary": anchor_range(base, local)}
-        for values in paired_scores(fields, gt):
+            fields = {"boundary": local, "anchored_boundary": anchor_range(base, local),
+                      "detail_boundary": detail_range(base, local)}
+        for values in paired_scores(fields, gt, fine=args.fine):
             writer.writerow([name.split("/")[1], *values])
         sys.stdout.flush()
 
