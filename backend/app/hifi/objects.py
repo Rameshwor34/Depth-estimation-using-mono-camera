@@ -116,7 +116,7 @@ def observed_cover(uv: np.ndarray, tris: np.ndarray, width: int, height: int) ->
 
 def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge_tau: float = 0.08,
                      reach_px: int | None = None, tex_width: int = 2048,
-                     cover: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+                     cover: np.ndarray | None = None, guard: int = 0) -> tuple[np.ndarray, np.ndarray, dict]:
     """Background range behind near-side depth edges and an inpainted ERP texture.
 
     Returns (r_bg with NaN outside the layer, inpainted texture tex_width×(tex_width/2·cov), info).
@@ -151,6 +151,11 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
             pad = int(np.ceil(step))
             band = wrap(holes[row:row + 1], pad)
             region[row] |= cv2.dilate(band, np.ones((1, 2 * pad + 1), np.uint8))[0, pad:-pad] > 0
+    if guard:
+        # All three vertices must be finite for a background triangle to
+        # survive. Support narrow cut strips on both sides of the seam.
+        kernel = np.ones((2 * guard + 1, 2 * guard + 1), np.uint8)
+        region = cv2.dilate(wrap(region.astype(np.uint8), guard), kernel)[:, guard:-guard] > 0
     r_bg = np.where(region, np.exp(far), np.nan).astype(np.float32)
     # texture: inpaint the foreground pixels from the background around them
     tex = cv2.resize(rgb, (tex_width, th), interpolation=cv2.INTER_AREA)
@@ -172,7 +177,7 @@ def background_layer(r: np.ndarray, rgb: np.ndarray, coverage: ErpCoverage, edge
     else:
         core = cv2.erode(wrap(core, k), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1)))[:, k:-k] > 0
     out = np.where(core[..., None], inpainted, tex)
-    info = {"edge_tau": edge_tau, "reach_px": reach, "layer_pixels": int(region.sum()),
+    info = {"edge_tau": edge_tau, "guard": guard, "reach_px": reach, "layer_pixels": int(region.sum()),
             "layer_fraction": float(region.mean()), "texture_px": [tex_width, th], "rim_px": k,
             "inpainted_fraction": float(core.mean()),
             "hole_pixels": int(holes_geo.sum()) if holes_geo is not None else None}

@@ -15,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("mode", choices=("adaptive", "boundary", "fused"))
+    parser.add_argument("mode", choices=("adaptive", "boundary", "hybrid", "fused"))
     args = parser.parse_args()
     rgb = cv2.cvtColor(cv2.imread(str(args.image)), cv2.COLOR_BGR2RGB)
     start = perf_counter()

@@ -95,7 +95,9 @@ This checks angular coverage only. A filled pixel can still have incorrect depth
 
 ## 📊 Results
 
-[Adaptive depth experiments and benchmark data](docs/adaptive_depth.md) cover two optional High and Ultra modes. On 100 development panoramas, `boundary` lowered mean aligned depth error by 14.6% relative to cached full fusion, with similar average edge F1. The faster-path candidate `adaptive` skips tangent inference and gives up some edge detail. The default remains `fused`.
+[Adaptive depth experiments and benchmark data](docs/adaptive_depth.md) cover the optional High and Ultra modes. On 100 development panoramas, `boundary` lowered mean aligned depth error by 14.6% relative to cached full fusion, with similar average edge F1. The faster-path candidate `adaptive` skips tangent inference and gives up some edge detail. The default remains `fused`.
+
+[Hybrid mode and final mesh coverage](docs/hybrid.md) combine ten tangent views with adaptive global depth. In a reduced-resolution pilot, median reconstruction time was 17.4 seconds versus 46.3 for boundary mode on three real rooms. These timings exclude global inference. The coverage test includes the inpainted layer.
 
 <div align="center">
 <img src="docs/assets/readme/jado_progression.jpg" alt="Same camera, three pipelines: standard, Phase C textured mesh, Phase D fused depth" width="100%">

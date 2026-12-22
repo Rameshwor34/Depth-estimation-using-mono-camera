@@ -170,13 +170,19 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                     tangent_fn = model_for(cfg.tangent_fov_deg)
                 return tangent_fn(image)
 
-            prior = global_prior() if depth_mode in ("adaptive", "boundary") else None
-            if depth_mode == "adaptive" and global_used["model"] == "dap":
+            prior = global_prior() if depth_mode in ("adaptive", "boundary", "hybrid") else None
+            if depth_mode in ("adaptive", "hybrid") and global_used["model"] == "dap":
                 from app.hifi.adaptive import adaptive_range
                 height = max(2, round(erp_w * (pano.coverage.lat_top - pano.coverage.lat_bottom)
                                       / (2 * math.pi)))
-                range_erp, details = adaptive_range(prior, pano.rgb, erp_w, height)
-                depth_diag = {"mode": "adaptive", "global_prior": global_used,
+                if depth_mode == "hybrid":
+                    from app.hifi.adaptive import hybrid_range
+                    range_erp, details = hybrid_range(
+                        pano.rgb, pano.coverage, prior, predict_tangent, erp_w, height,
+                        cfg.depth_input_px, cfg.tangent_fov_deg, pano.gravity_rotation, progress)
+                else:
+                    range_erp, details = adaptive_range(prior, pano.rgb, erp_w, height)
+                depth_diag = {"mode": depth_mode, "global_prior": global_used,
                               "views": 0, "erp": [erp_w, height], **details}
             else:
                 # Reuse the prior for alignment, including any cube fallback.
@@ -218,11 +224,12 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                 range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     with timer("mesh"):
         # Avoid oversampling a low-resolution DAP field only to decimate it.
-        default_factor = "1.0" if depth_diag["mode"] == "adaptive" else "1.33"
+        default_factor = "1.0" if depth_diag["mode"] in ("adaptive", "hybrid") else "1.33"
         oversample = float(os.getenv("DEPTHROOM_MESH_OVERSAMPLE", default_factor)) if _has_pyfqmr() else 1.0
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=int(range_erp.shape[0] * oversample),
                                  ring_width=int(erp_w * oversample))
-        keep, cut_info = cut_discontinuities(mesh, tau=float(os.getenv("DEPTHROOM_CUT_TAU", "0.06")))
+        cut_tau = float(os.getenv("DEPTHROOM_CUT_TAU", "0.06"))
+        keep, cut_info = cut_discontinuities(mesh, tau=cut_tau)
         if os.getenv("DEPTHROOM_HIFI_CLEANUP", "1") != "0":
             from app.hifi.cleanup import drop_small_mesh_components, smooth_silhouettes
             keep, clean_info["components"] = drop_small_mesh_components(len(mesh.positions), mesh.triangles, keep)
@@ -249,7 +256,9 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     bg_info: dict = {"enabled": False}
     if os.getenv("DEPTHROOM_HIFI_BACKGROUND", "1") != "0":
         with timer("background"):
-            bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb, mesh=mesh, keep=keep)
+            bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb, mesh=mesh, keep=keep,
+                                                        edge_tau=cut_tau if depth_diag["mode"] == "hybrid" else .08,
+                                                        guard=2 if depth_diag["mode"] == "hybrid" else 0)
             if bg_prims:
                 nodes_extra.append(GlbNode("inpainted", bg_prims, {"layer": "inpainted", "measured": False}))
     with timer("texture"):
@@ -279,7 +288,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
 
 def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: int,
                           push: float = 1.004, rgb: np.ndarray | None = None, mesh=None,
-                          keep: np.ndarray | None = None) -> tuple[list, dict]:
+                          keep: np.ndarray | None = None, edge_tau: float = .08, guard: int = 0) -> tuple[list, dict]:
     """Inpainted background layer behind near-side depth edges (separate, unmeasured GLB node).
 
     Seen from the capture point it fills the strips that ``cut_discontinuities`` removes at
@@ -293,7 +302,7 @@ def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: i
     if mesh is not None:
         tris = mesh.triangles if keep is None else mesh.triangles[keep]
         cover = observed_cover(mesh.uv, tris, tw, th)
-    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=tw, cover=cover)
+    r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=tw, cover=cover, edge_tau=edge_tau, guard=guard)
     info = {"enabled": True, **info}
     if not np.isfinite(r_bg).any():
         return [], info

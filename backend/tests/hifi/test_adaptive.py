@@ -71,7 +71,7 @@ def test_boundary_fusion_preserves_global_scale_and_accepts_local_edges():
     assert (result[:, 15] < 2.5).all()
 
 
-@pytest.mark.parametrize("mode", ["adaptive", "boundary"])
+@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid"])
 def test_experimental_export(tmp_path, monkeypatch, mode):
     from dataclasses import replace
     from app.hifi import config, depth_models, pipeline
@@ -85,7 +85,7 @@ def test_experimental_export(tmp_path, monkeypatch, mode):
                         lambda rgb, coverage: np.full((32, 64), 3, np.float32))
 
     def tangent(rgb):
-        assert mode == "boundary"
+        assert mode in ("boundary", "hybrid")
         return np.full(rgb.shape[:2], 3, np.float32)
 
     result = pipeline.run_hifi(np.zeros((128, 256, 3), np.uint8), tmp_path,
@@ -93,3 +93,44 @@ def test_experimental_export(tmp_path, monkeypatch, mode):
     assert result.stats["depth"]["mode"] == mode
     assert np.isfinite(result.range_erp).all()
     assert read_glb_json(result.glb_path)["nodes"][0]["name"] == "observed"
+
+
+def test_hybrid_partial_coverage_and_sparse_support():
+    from app.hifi.adaptive import hybrid_range
+    from app.hifi.sphere import ErpCoverage
+
+    rgb = np.full((64, 256, 3), 80, np.uint8)
+    prior = np.full((32, 128), .5, np.float32)
+    depth, info = hybrid_range(rgb, ErpCoverage(256, 64, 90), prior,
+                               lambda image: np.full(image.shape[:2], 2, np.float32),
+                               128, 32, 56, 105)
+    assert 0 < info["views"] <= 8
+    assert depth.shape == (32, 128)
+    assert np.all(np.isfinite(depth) & (depth > 0))
+
+
+def test_hybrid_narrow_crop_uses_prior_without_tangents():
+    from app.hifi.adaptive import hybrid_range
+    from app.hifi.sphere import ErpCoverage
+
+    def unexpected(image):
+        pytest.fail("Unobserved views should be skipped")
+
+    depth, info = hybrid_range(np.zeros((8, 256, 3), np.uint8), ErpCoverage(256, 8, 11.25),
+                               np.full((4, 128), .25), unexpected, 128, 4, 56, 105)
+    assert info["views"] == 0
+    np.testing.assert_allclose(depth, 4, atol=1e-5)
+
+
+def test_guard_band_wraps_without_joining_floor_to_ceiling():
+    from app.hifi.objects import background_layer
+    from app.hifi.sphere import ErpCoverage
+
+    depth = np.full((32, 64), 3, np.float32)
+    depth[1, 0] = 1
+    rgb = np.full((32, 64, 3), 100, np.uint8)
+    bg, _, info = background_layer(depth, rgb, ErpCoverage(64, 32),
+                                    tex_width=64, reach_px=4, guard=2)
+    assert info["guard"] == 2
+    assert np.isfinite(bg[1, -1])
+    assert not np.isfinite(bg[-1]).any()

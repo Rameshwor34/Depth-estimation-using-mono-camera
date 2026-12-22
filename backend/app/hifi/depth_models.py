@@ -158,6 +158,9 @@ def _dap_model():
         raise RuntimeError(f"DAP checkpoint matched only {len(matched)}/{len(own)} tensors")
     model.load_state_dict(matched, strict=False)
     log.info("DAP loaded: %d/%d tensors", len(matched), len(own))
+    # state_dict retains CPU storage even as model.to moves each layer.
+    del own, matched, state
+    gc.collect()
     return model.to(device).eval(), device
 
 

@@ -81,3 +81,36 @@ def boundary_fusion(prior, local):
     correction = np.clip(offset, -.35, .35) * np.clip(evidence / .25, 0, 1)
     fallback = np.where(np.isfinite(base) & (base > 0), base, np.nan)
     return np.where(available, local * np.exp(correction), fallback).astype(np.float32)
+
+
+def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
+                 rotation=None, progress=None):
+    """Use the global surface between reliable, aligned tangent observations."""
+    from app.hifi.fusion import coverage_layout, predict_views, solve_affine
+
+    global_depth, info = adaptive_range(prior, rgb, width, height)
+    centers = coverage_layout(coverage, 18, fov)
+    # Preserve full azimuth coverage and the poles. Crops have no pole pair.
+    centers = centers[:8] + (centers[-2:] if coverage.is_full else [])
+    views = predict_views(rgb, coverage, predict, centers, fov, size,
+                          width, height, rotation, progress)
+    info.update(views=len(views), erp=[width, height], view_size=size)
+    if not views:
+        return global_depth, info
+    affine, info["affine"] = solve_affine(views, 1 / global_depth, grid=1,
+                                         iters=4, stride=3, max_pairs=60000)
+    total = np.zeros_like(global_depth)
+    mass = np.zeros_like(total)
+    for view, (scale, bias) in zip(views, affine):
+        q = view.q_erp * float(scale.item()) + float(bias.item())
+        valid = np.isfinite(q) & (q > 1e-4)
+        # Squaring reduces averaging across competing edge locations.
+        weight = np.where(valid, view.w_erp ** 2, 0)
+        total += np.where(valid, q, 0) * weight
+        mass += weight
+    local = np.divide(mass, total, out=global_depth.copy(), where=total > 0)
+    calibrated = boundary_fusion(global_depth, local)
+    trust = np.clip(mass / .025, 0, 1)
+    info["strong_support_fraction"] = float((trust == 1).mean())
+    blended = global_depth + trust * (calibrated - global_depth)
+    return np.where(np.isfinite(global_depth), blended, calibrated), info
