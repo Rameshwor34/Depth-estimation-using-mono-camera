@@ -22,3 +22,16 @@ def test_first_observed_hit(axis):
     assert hits[axis, 1] == 2
     assert hits[axis, -1] == 1
     assert np.isinf(hits[(axis + 1) % 3, 1])
+
+
+def test_camera_verification_rejects_crossing_and_reports_unknown():
+    from scripts.adaptive_eval.check_collision import verify
+
+    row = dict(scene="room", mode="hybrid", x_offset_m=".1", y_offset_m="0",
+               z_offset_m="0", first_observed_hit_m=".24")
+    key = ("room", "hybrid", "+X")
+    assert list(verify([row], {key: .22}))[0][-1] == pytest.approx(.02)
+    with pytest.raises(ValueError, match="exceeded clearance"):
+        list(verify([row], {key: .25}))
+    row["first_observed_hit_m"] = ""
+    assert list(verify([row], {key: 10}))[0][-1] == ""

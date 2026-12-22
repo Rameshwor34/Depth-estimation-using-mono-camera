@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { basename, dirname } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { BufferGeometry, BufferAttribute, Mesh, Vector3 } from '../../backend/app/static/viewer/vendor/three.module.min.js';
 import { buildCollider, constrainMove } from '../../backend/app/static/viewer/collision.js';
@@ -22,7 +23,14 @@ assert.ok(stop(V(0,0,2.01), V(-2,0,2.01)) < .5);
 assert.equal(stop(V(0,0,2.03), V(-2,0,2.03)), 1);
 
 // Optional real DepthRoom GLB. Mirror X exactly as the viewer does.
-for (const file of process.argv.slice(2)) {
+const files = process.argv.slice(2);
+const csv = files[0] === '--csv';
+if (csv) {
+  files.shift();
+  assert.ok(files.length, 'Supply at least one DepthRoom GLB');
+  console.log('scene,mode,axis,stop_distance');
+}
+for (const file of files) {
   const b = readFileSync(file);
   const end = 20 + b.readUInt32LE(12);
   const doc = JSON.parse(b.subarray(20, end).toString());
@@ -51,6 +59,11 @@ for (const file of process.argv.slice(2)) {
     assert.ok(stops[0] > .18 && stops[0] < .24133);
     assert.ok(collide(V(), V(-.25)) < 1);
     assert.ok(collide(V(), V(-.5)) < 1);
+  }
+  if (csv) {
+    const axes = ['+X', '-X', '-Y', '+Y', '-Z', '+Z'];
+    stops.forEach((d, i) => console.log([basename(dirname(file)), basename(file).split('_')[0], axes[i], d].join(',')));
+    continue;
   }
   const t = performance.now();
   for (let i = 0; i < 100; ++i) collide(V(), V(.002, .003, .004));

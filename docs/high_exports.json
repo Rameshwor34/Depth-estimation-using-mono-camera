@@ -1,0 +1,196 @@
+[
+  {
+    "scene": "ballroom",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": null,
+    "tangent_calls": 0,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "adaptive",
+    "seconds": 58.68575559999954,
+    "timings": {
+      "input": 0.733,
+      "depth": 16.448,
+      "cleanup": 5.445,
+      "mesh": 19.385,
+      "background": 10.348,
+      "texture": 5.265,
+      "export": 0.904
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1491222,
+    "valid_fraction": 1.0,
+    "bytes": 52442448
+  },
+  {
+    "scene": "ballroom",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "hybrid",
+    "seconds": 80.49973200000022,
+    "timings": {
+      "input": 0.84,
+      "depth": 26.98,
+      "cleanup": 5.134,
+      "mesh": 22.937,
+      "background": 18.561,
+      "texture": 4.984,
+      "export": 0.907
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1485471,
+    "valid_fraction": 1.0,
+    "bytes": 58197220
+  },
+  {
+    "scene": "ballroom",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 18,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "boundary",
+    "seconds": 158.41903900000034,
+    "timings": {
+      "input": 0.76,
+      "depth": 99.142,
+      "cleanup": 6.462,
+      "boundary": 0.098,
+      "mesh": 28.531,
+      "background": 14.787,
+      "texture": 7.047,
+      "export": 1.412
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1500000,
+    "valid_fraction": 1.0,
+    "bytes": 54004644
+  },
+  {
+    "scene": "church_meeting_room",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": null,
+    "tangent_calls": 0,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "adaptive",
+    "seconds": 54.89175759999853,
+    "timings": {
+      "input": 0.773,
+      "depth": 15.97,
+      "cleanup": 4.581,
+      "mesh": 16.31,
+      "background": 10.794,
+      "texture": 5.147,
+      "export": 1.179
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1482377,
+    "valid_fraction": 1.0,
+    "bytes": 73027664
+  },
+  {
+    "scene": "church_meeting_room",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 10,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "hybrid",
+    "seconds": 79.20757779999985,
+    "timings": {
+      "input": 0.791,
+      "depth": 25.381,
+      "cleanup": 4.698,
+      "mesh": 21.361,
+      "background": 20.967,
+      "texture": 4.837,
+      "export": 1.024
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1463811,
+    "valid_fraction": 1.0,
+    "bytes": 78595760
+  },
+  {
+    "scene": "church_meeting_room",
+    "input_wh": [
+      8192,
+      4096
+    ],
+    "global": "dap",
+    "tangent": "moge2",
+    "tangent_calls": 18,
+    "erp": [
+      1536,
+      768
+    ],
+    "mode": "boundary",
+    "seconds": 130.82419540000046,
+    "timings": {
+      "input": 0.778,
+      "depth": 78.81,
+      "cleanup": 3.739,
+      "boundary": 0.052,
+      "mesh": 28.669,
+      "background": 11.737,
+      "texture": 5.635,
+      "export": 1.274
+    },
+    "layers": [
+      "observed",
+      "inpainted"
+    ],
+    "triangles": 1500000,
+    "valid_fraction": 1.0,
+    "bytes": 75223836
+  }
+]
