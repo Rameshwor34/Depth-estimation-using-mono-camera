@@ -52,3 +52,11 @@ The two hybrid misses at 0.10 were in Church Meeting Room. Negative X missed eig
 The largest failure occurred in scene 03420 along positive X. At 0.25, hybrid missed 641,743 of 1,572,864 samples (40.8%). The camera path intersected the observed mesh at 0.2413 units for hybrid, 0.2411 for adaptive and 0.2466 for boundary. Both larger offsets moved past that surface in all three modes. These cases remain in the table. A viewer should check the camera path against observed triangles before accepting a translation. Extending the background alone cannot ensure valid camera positions.
 
 The first_observed_hit_m column records the nearest positive two-sided triangle intersection along the movement ray. A blank indicates the center or no observed intersection, which can occur at a mesh gap. Offsets use model coordinates with nominal meter units. Physical scale and hidden surfaces remain unverified.
+
+## Inside camera collision
+
+The four Inside presets constrain interactive movement against the observed mesh. A sphere of radius 0.02 model units sweeps from the last rendered eye to the requested eye. At contact the viewer shortens the movement and shifts the orbit target equally. This preserves the viewing direction and allows retreat. The inpainted layer supplies visual coverage only. Exterior presets and fixed evaluation shots retain their original positions.
+
+Run `node scripts/adaptive_eval/test_collision.mjs` for synthetic checks, or append a path to the pilot scene_03420/hybrid_high.glb for the real regression. With the viewer's X reflection applied, the original 0.25 and 0.50 moves now stop at 0.22133 along data +X, before the 0.24133 intersection. The table above deliberately measures unconstrained positions.
+
+The guard uses the exported surface. Missing triangles wider than the camera diameter may still permit passage. The radius is a model-space tolerance, not a guarantee of physical clearance.

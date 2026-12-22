@@ -2,6 +2,7 @@
 // All state comes from the URL hash, written by the existing Streamlit widgets:
 //   #src=<url>&fmt=glb|ply&mode=Surface|Points&color=RGB|Depth|Height
 //   &preset=<camera preset name>&hide=<y threshold or empty>&shot=<fixed camera id>
+import { buildCollider, constrainMove } from './collision.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
@@ -35,6 +36,8 @@ const D = (p) => [-p[0], p[1], p[2]];   // data coordinates -> three.js coordina
 const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e9);  // keeps y < constant
 const ramp = [new THREE.Color('#263e8a'), new THREE.Color('#22a6a1'), new THREE.Color('#f4d35e')];
 let root = null, bounds = null, state = {}, loadedSrc = null, pointsGroup = null;
+let collider = null, insideView = false;
+const lastEye = new THREE.Vector3();
 const sources = [];   // {mesh, map}
 
 function parseHash() {
@@ -127,7 +130,9 @@ function setPreset(name) {
     'Left (−X)': () => at([c.x - 1.9 * R, c.y + 0.1 * R, c.z], [c.x, c.y, c.z]),
     'Top (+Y)': () => at([c.x, c.y + 2.2 * R, c.z + 1e-3], [c.x, c.y, c.z], [0, 0, -1]),
   };
+  insideView = Boolean(presets[name]) && name.startsWith('Inside');
   (presets[name] || presets['Free rotate'])();
+  lastEye.copy(camera.position);
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -145,6 +150,7 @@ function lonlatDir(lonDeg, latDeg) {
   return [Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)];
 }
 function setShot(id) {
+  insideView = false;
   const c = bounds.center, R = bounds.radius;
   const at = (eye, target, up = [0, 1, 0], fov = 60) => {
     eye = D(eye); target = D(target); up = D(up);
@@ -288,6 +294,7 @@ async function sync() {
       return;
     }
     if (root) disposeObjects(root, pointsGroup);
+    collider = null;
     sources.length = 0;
     adopt(object);
     loadedSrc = next.src;
@@ -322,6 +329,10 @@ function frame(t) {
     camera.updateProjectionMatrix();
   }
   controls.update();
+  if (insideView && root && lastEye.distanceToSquared(camera.position) > 1e-16) {
+    collider ??= buildCollider(sources);
+    constrainMove(collider, lastEye, camera.position, controls.target);
+  }
   renderer.render(scene, camera);
   frameTimes.push(t); if (frameTimes.length > 120) frameTimes.shift();
   requestAnimationFrame(frame);

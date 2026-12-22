@@ -37,3 +37,5 @@ jobs:
         run: python -m pytest -q -p no:cacheprovider backend/tests/hifi backend/tests/test_api.py backend/tests/test_middleware.py backend/tests/test_hardening_api.py backend/tests/test_hardening_geometry.py backend/tests/test_hardening_models.py -m "not panoramas"
       - name: Test viewer resource lifecycle
         run: node --test backend/tests/test_viewer_lifecycle.cjs
+      - name: Test camera collision
+        run: node scripts/adaptive_eval/test_collision.mjs
