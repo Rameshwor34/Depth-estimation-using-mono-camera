@@ -55,3 +55,20 @@ One successful run per mode in separate processes on an RTX 5060 Laptop GPU, Hig
 | adaptive | 48.44 | 14.86 | 15.84 | 1,491,222 | 52,442,448 |
 
 Adaptive took 62% less time in this comparison. Both outputs had finite range on all grid samples and contained observed and inpainted nodes. These checks cannot rule out holes from translated viewpoints. The export test also exposed a polar texture mismatch when the background atlas was smaller than the panorama. The fix retains angular coverage and pitch while using the actual atlas dimensions.
+
+## Where depth error increases
+
+The [latitude results](latitude_scores.csv) split each of the same 100 scenes into six bands. For each scene we use a shared valid mask and a single median scale per method across the whole panorama. We average absolute relative error within each band using cosine latitude weights, then average the 100 scene values. Negative latitude points down.
+
+| Latitude | DAP | Full fusion | Adaptive | Boundary |
+|---|---:|---:|---:|---:|
+| -90 to -60 | 0.02577 | 0.02900 | 0.02554 | 0.02533 |
+| -60 to -30 | 0.03495 | 0.04395 | 0.03507 | 0.03672 |
+| -30 to 0 | 0.05279 | 0.06424 | 0.05312 | 0.05512 |
+| 0 to 30 | 0.04963 | 0.06283 | 0.04984 | 0.05328 |
+| 30 to 60 | 0.03221 | 0.04384 | 0.03253 | 0.03624 |
+| 60 to 90 | 0.03063 | 0.04160 | 0.03075 | 0.03414 |
+
+The two bands nearest the horizon account for 0.00608 of the 0.01070 excess area-weighted error of full fusion over DAP (56.9%). Boundary reduces that contribution to 0.00147. Adaptive is close to DAP throughout. These observations identify where to inspect local alignment. They do not establish the cause of the errors or justify choosing a latitude cutoff on the test set.
+
+Run `python -m scripts.adaptive_eval.latitude DATA_ROOT RESULTS_DIR > latitude_scores.csv` with the same inputs as above. For each scene and method, summing area_share times area_abs_rel across the six bands reproduces the published area-weighted score within 1e-12 for all 400 pairs. The original cached full fusion predictions are labeled ours. Hybrid needs fresh tangent predictions and is outside this replay.
