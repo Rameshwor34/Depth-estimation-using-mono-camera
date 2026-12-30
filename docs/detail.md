@@ -64,3 +64,5 @@ foreach ($mode in "anchored","detail") {
 }
 python -m scripts.adaptive_eval.coverage OUT --distances .1 .25 .5
 ~~~
+
+The [fine restoration study](fine.md) compares a post-cleanup correction against both detail and hybrid.

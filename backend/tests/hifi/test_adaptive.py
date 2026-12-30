@@ -71,7 +71,7 @@ def test_boundary_fusion_preserves_global_scale_and_accepts_local_edges():
     assert (result[:, 15] < 2.5).all()
 
 
-@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid", "anchored", "detail"])
+@pytest.mark.parametrize("mode", ["adaptive", "boundary", "hybrid", "anchored", "detail", "fine"])
 def test_experimental_export(tmp_path, monkeypatch, mode):
     from dataclasses import replace
     from app.hifi import config, depth_models, pipeline
@@ -85,7 +85,7 @@ def test_experimental_export(tmp_path, monkeypatch, mode):
                         lambda rgb, coverage: np.full((32, 64), 3, np.float32))
 
     def tangent(rgb):
-        assert mode in ("boundary", "hybrid", "anchored", "detail")
+        assert mode in ("boundary", "hybrid", "anchored", "detail", "fine")
         return np.full(rgb.shape[:2], 3, np.float32)
 
     result = pipeline.run_hifi(np.zeros((128, 256, 3), np.uint8), tmp_path,
@@ -225,3 +225,77 @@ def test_detail_polar_support_is_confined_to_full_panoramas():
     crop = ErpCoverage(128, 32, 90)
     partial, _, _ = background_layer(depth[:32], rgb[:32], crop, tex_width=128, polar_support=True)
     assert np.isnan(partial).all()
+
+
+def test_restore_edges_scale_seam_and_locality():
+    from app.hifi.adaptive import restore_edges
+    cleaned = np.full((32, 128), 3, np.float32)
+    ref = cleaned * 2
+    np.testing.assert_allclose(restore_edges(cleaned, ref), cleaned, rtol=1e-6)
+    ref[:, 0] = 4
+    out = restore_edges(cleaned, ref)
+    assert out[5, 0] < 3 and out[5, -1] > 3
+    np.testing.assert_allclose(out[:, 10:-10], 3, atol=1e-6)
+    np.testing.assert_allclose(restore_edges(cleaned * 5, ref * 3), 5 * out, rtol=1e-6)
+    np.testing.assert_allclose(restore_edges(cleaned, np.roll(ref, 5, axis=1)),
+                               np.roll(out, 5, axis=1), rtol=1e-6)
+
+
+def test_restore_edges_invalid_samples_and_poles():
+    from app.hifi.adaptive import restore_edges
+    cleaned = np.full((32, 128), 3, np.float32)
+    ref = cleaned * 2
+    ref[0] = 1
+    ref[1, 3] = np.nan
+    ref[4, 4] = 0
+    cleaned[2, 4] = np.nan
+    out = restore_edges(cleaned, ref)
+    assert out[1, 3] == 3 and out[4, 4] == 3 and np.isnan(out[2, 4])
+    np.testing.assert_allclose(out[-1], 3, atol=1e-6)
+    with pytest.raises(ValueError):
+        restore_edges(cleaned, ref[:-1])
+
+
+def test_paired_statistics_resample_whole_scenes():
+    from scripts.adaptive_eval.paired_stats import METRICS, summarize
+    rows = [dict(scene=s, method=m, valid_px=100, **dict.fromkeys(METRICS, value))
+            for s in ("a", "b") for m, value in (("hybrid", .5), ("detail", .4), ("fine", .75))]
+    result = list(summarize(rows, draws=100))
+    assert result[0]["low_95"] == result[0]["high_95"] == .25
+    assert result[0]["wins"] == 2 and result[-1]["wins"] == 0
+    with pytest.raises(ValueError, match="Incomplete"):
+        list(summarize(rows[:-1]))
+    with pytest.raises(ValueError, match="Duplicate"):
+        list(summarize(rows + rows[:1]))
+    rows[0]["valid_px"] = 99
+    with pytest.raises(ValueError, match="Different"):
+        list(summarize(rows))
+
+
+def test_fine_cap_extends_only_background_support():
+    from app.hifi.objects import background_layer
+    from app.hifi.sphere import ErpCoverage
+    depth = np.full((64, 128), 2, np.float32)
+    rgb = np.random.default_rng(1).integers(0, 256, (64, 128, 3), dtype=np.uint8)
+    args = depth, rgb, ErpCoverage(128, 64)
+    base, tex, _ = background_layer(*args, tex_width=128, polar_support=True)
+    fine, tex2, _ = background_layer(*args, tex_width=128, polar_support=True, cap_fraction=1 / 32)
+    assert np.isnan(base[3]).all() and np.isfinite(fine[3]).all()
+    assert np.isfinite(fine[-4]).all() and np.isnan(fine[4:-4]).all()
+    np.testing.assert_array_equal(tex, tex2)
+
+
+def test_coverage_requires_exact_camera_pairs():
+    from scripts.adaptive_eval.paired_coverage import compare, offsets
+    rows = [dict(scene="room", mode=mode, rays=6 * 512**2, missed_observed=2,
+                 missed_combined=0, first_observed_hit_m="",
+                 **dict(zip(("x_offset_m", "y_offset_m", "z_offset_m"), pose)))
+            for mode in ("detail", "fine") for pose in offsets()]
+    assert [r["fully_covered"] for r in compare(rows)] == [19, 19]
+    with pytest.raises(ValueError, match="Duplicate"):
+        list(compare(rows + rows[:1]))
+    with pytest.raises(ValueError, match="Incomplete"):
+        list(compare(rows[:-1]))
+    rows[-1]["missed_combined"] = 3
+    with pytest.raises(ValueError, match="Invalid"):
+        list(compare(rows))

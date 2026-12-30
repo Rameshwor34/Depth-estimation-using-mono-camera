@@ -139,6 +139,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
         pano = prepare(rgb)
     erp_w = cfg.geometry_width
     boundary_prior = None
+    edge_reference = None
     with timer("depth"):
         if depth_mode == "cube":
             range_erp = cube_range_erp(pano, model_for(90.0), erp_w)
@@ -170,17 +171,21 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                     tangent_fn = model_for(cfg.tangent_fov_deg)
                 return tangent_fn(image)
 
-            prior = global_prior() if depth_mode in ("adaptive", "boundary", "hybrid", "anchored", "detail") else None
-            if depth_mode in ("adaptive", "hybrid", "anchored", "detail") and global_used["model"] == "dap":
+            prior = global_prior() if depth_mode in ("adaptive", "boundary", "hybrid", "anchored", "detail", "fine") else None
+            if depth_mode in ("adaptive", "hybrid", "anchored", "detail", "fine") and global_used["model"] == "dap":
                 from app.hifi.adaptive import adaptive_range
                 height = max(2, round(erp_w * (pano.coverage.lat_top - pano.coverage.lat_bottom)
                                       / (2 * math.pi)))
-                if depth_mode in ("hybrid", "anchored", "detail"):
+                if depth_mode in ("hybrid", "anchored", "detail", "fine"):
                     from app.hifi.adaptive import hybrid_range
                     range_erp, details = hybrid_range(
                         pano.rgb, pano.coverage, prior, predict_tangent, erp_w, height,
                         cfg.depth_input_px, cfg.tangent_fov_deg, pano.gravity_rotation, progress,
                         anchored=depth_mode == "anchored", detail=depth_mode == "detail")
+                    if depth_mode == "fine" and details["views"]:
+                        from app.hifi.adaptive import detail_range
+                        base, _ = adaptive_range(prior, pano.rgb, erp_w, height)
+                        range_erp, edge_reference = detail_range(base, range_erp, return_reference=True)
                 else:
                     range_erp, details = adaptive_range(prior, pano.rgb, erp_w, height)
                 depth_diag = {"mode": depth_mode, "global_prior": global_used,
@@ -204,7 +209,10 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             from app.hifi.objects import refine_objects
             q, obj_info = refine_objects((1.0 / range_erp).astype(np.float64), pano.rgb, pano.coverage, model_for, objects)
             obj_info["objects_given"] = len(objects)
-            range_erp = (1.0 / np.maximum(q, 1e-6)).astype(np.float32)
+            refined = (1.0 / np.maximum(q, 1e-6)).astype(np.float32)
+            if edge_reference is not None and obj_info["objects_refined"]:
+                edge_reference[~np.isclose(refined, range_erp, rtol=1e-5)] = np.nan
+            range_erp = refined
             release()
     room = {"room_height_prior_m": room_height_m}
     if room_height_m and boundary_prior is None:
@@ -216,6 +224,10 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
             range_erp, clean_info["spikes"] = remove_spikes(range_erp)
             range_erp, clean_info["denoise"] = bilateral_normal_filter(range_erp, pano.coverage)
             range_erp, clean_info["planes"] = regularise_planes(range_erp, pano.coverage)
+    if edge_reference is not None:
+        from app.hifi.adaptive import restore_edges
+        with timer("restore_edges"):
+            range_erp = restore_edges(range_erp, edge_reference)
     if boundary_prior is not None:
         from app.hifi.adaptive import boundary_fusion
         with timer("boundary"):
@@ -225,7 +237,7 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
                 range_erp, room = scale_to_room_height(range_erp, pano, room_height_m)
     with timer("mesh"):
         # Avoid oversampling a low-resolution DAP field only to decimate it.
-        default_factor = "1.0" if depth_diag["mode"] in ("adaptive", "hybrid", "anchored", "detail") else "1.33"
+        default_factor = "1.0" if depth_diag["mode"] in ("adaptive", "hybrid", "anchored", "detail", "fine") else "1.33"
         oversample = float(os.getenv("DEPTHROOM_MESH_OVERSAMPLE", default_factor)) if _has_pyfqmr() else 1.0
         mesh = build_sphere_mesh(range_erp, pano.coverage, rows=int(range_erp.shape[0] * oversample),
                                  ring_width=int(erp_w * oversample))
@@ -258,10 +270,11 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
     if os.getenv("DEPTHROOM_HIFI_BACKGROUND", "1") != "0":
         with timer("background"):
             bg_prims, bg_info = background_primitives(range_erp, pano, cfg.texture_tile_px, rgb=tex_rgb, mesh=mesh, keep=keep,
-                                                        edge_tau=cut_tau if depth_diag["mode"] in ("hybrid", "anchored", "detail") else .08,
-                                                        guard=2 if depth_diag["mode"] in ("hybrid", "anchored", "detail") else 0,
-                                                        translation=.5 if depth_diag["mode"] in ("anchored", "detail") else 0.,
-                                                        polar_support=depth_diag["mode"] == "detail")
+                                                        edge_tau=cut_tau if depth_diag["mode"] in ("hybrid", "anchored", "detail", "fine") else .08,
+                                                        guard=2 if depth_diag["mode"] in ("hybrid", "anchored", "detail", "fine") else 0,
+                                                        translation=.5 if depth_diag["mode"] in ("anchored", "detail", "fine") else 0.,
+                                                        polar_support=depth_diag["mode"] in ("detail", "fine"),
+                                                        cap_fraction=1 / 32 if depth_diag["mode"] == "fine" else 1 / 64)
             if bg_prims:
                 nodes_extra.append(GlbNode("inpainted", bg_prims, {"layer": "inpainted", "measured": False}))
     with timer("texture"):
@@ -292,7 +305,8 @@ def run_hifi(rgb: np.ndarray, out_dir: Path, name: str, depth_fn: DepthFn | None
 def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: int,
                           push: float = 1.004, rgb: np.ndarray | None = None, mesh=None,
                           keep: np.ndarray | None = None, edge_tau: float = .08, guard: int = 0,
-                          translation: float = 0., polar_support: bool = False) -> tuple[list, dict]:
+                          translation: float = 0., polar_support: bool = False,
+                          cap_fraction: float = 1 / 64) -> tuple[list, dict]:
     """Inpainted background layer behind near-side depth edges (separate, unmeasured GLB node).
 
     Seen from the capture point it fills the strips that ``cut_discontinuities`` removes at
@@ -307,7 +321,7 @@ def background_primitives(range_erp: np.ndarray, pano: PanoramaInput, tile_px: i
         tris = mesh.triangles if keep is None else mesh.triangles[keep]
         cover = observed_cover(mesh.uv, tris, tw, th)
     r_bg, tex, info = background_layer(range_erp, src, pano.coverage, tex_width=tw, cover=cover, edge_tau=edge_tau, guard=guard,
-                                        translation=translation, polar_support=polar_support)
+                                        translation=translation, polar_support=polar_support, cap_fraction=cap_fraction)
     info = {"enabled": True, **info}
     if not np.isfinite(r_bg).any():
         return [], info

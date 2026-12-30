@@ -117,7 +117,7 @@ def anchor_range(global_depth, local):
     return np.where(edge == 1, np.where(vl, l, base), result).astype(np.float32)
 
 
-def detail_range(global_depth, local):
+def detail_range(global_depth, local, *, return_reference=False):
     """Remove low-frequency drift while retaining the tangent silhouettes."""
     if global_depth.shape != local.shape:
         raise ValueError("Global and local depth grids must match")
@@ -128,7 +128,28 @@ def detail_range(global_depth, local):
     valid = np.isfinite(global_depth) & (global_depth > 0)
     valid &= np.isfinite(local) & (local > 0)
     blended = np.sqrt(anchored) * np.sqrt(np.where(valid, calibrated, anchored))
-    return np.where(valid, blended, anchored)
+    result = np.where(valid, blended, anchored)
+    if return_reference:
+        return result, np.where(valid, calibrated, result)
+    return result
+
+
+def restore_edges(cleaned, reference):
+    """Transfer short-scale differences in log range without copying scale drift."""
+    if cleaned.shape != reference.shape:
+        raise ValueError("Cleaned and reference depth grids must match")
+    valid = np.isfinite(cleaned) & (cleaned > 0) & np.isfinite(reference) & (reference > 0)
+    delta = np.log(np.where(valid, reference, 1)) - np.log(np.where(valid, cleaned, 1))
+    radius = max(1, round(cleaned.shape[1] / 307))
+
+    def mean(a):
+        pad = cv2.copyMakeBorder(a, 0, 0, radius, radius, cv2.BORDER_WRAP)
+        return cv2.blur(pad, (2 * radius + 1,) * 2,
+                        borderType=cv2.BORDER_REPLICATE)[:, radius:-radius]
+
+    bias = mean(delta) / np.maximum(mean(valid.astype(np.float32)), 1e-6)
+    correction = np.where(valid, .75 * (delta - bias), 0)
+    return (cleaned * np.exp(correction)).astype(np.float32)
 
 
 def hybrid_range(rgb, coverage, prior, predict, width, height, size, fov,
